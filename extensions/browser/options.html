@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>One VPN — Extension Options</title>
+  <link rel="stylesheet" href="options.css" />
+</head>
+<body class="theme-light">
+  <div class="page-wrap">
+    <header class="page-header">
+      <div class="header-brand">
+        <img src="icons/icon-128.png" width="44" height="44" alt="" class="header-icon" />
+        <div>
+          <h1 class="page-title">One VPN</h1>
+          <p class="page-subtitle">Browser Companion &amp; Optional One Browser Privacy Shields</p>
+        </div>
+      </div>
+      <div class="theme-segmented" role="group" aria-label="Appearance theme">
+        <button id="themeLightBtn" class="seg-btn active" type="button">Light</button>
+        <button id="themeDarkBtn" class="seg-btn" type="button">Dark</button>
+      </div>
+    </header>
+
+    <main class="sections-grid">
+      <!-- Honest Scope Notice -->
+      <section class="glass-panel notice-panel" aria-label="Browser scope notice">
+        <div class="notice-badge">Browser Scope Notice</div>
+        <p class="notice-copy">
+          Browser extensions route <strong>browser traffic only</strong> through the local One VPN desktop companion
+          (<code>onevpn-core</code>) or a configured SOCKS5/HTTPS/HTTP proxy. They do <strong>not</strong> replace an
+          OS-level VPN tunnel for other desktop apps, system services, or non-browser traffic.
+        </p>
+      </section>
+
+      <!-- Proxy & Companion Configuration -->
+      <section class="glass-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Proxy &amp; Desktop Companion</h2>
+            <p class="panel-desc">Choose between the local One VPN desktop companion or your own proxy endpoint.</p>
+          </div>
+          <div class="status-chip">
+            <span id="optCompanionDot" class="dot dot-muted"></span>
+            <span id="optCompanionStatus">Checking…</span>
+          </div>
+        </div>
+
+        <form id="optionsForm" class="form-stack" novalidate>
+          <div class="field-row">
+            <span class="field-label">Routing Source</span>
+            <div class="source-segmented" role="group" aria-label="Proxy source">
+              <button id="sourceCompanionBtn" class="seg-btn active" type="button" data-source="companion">Desktop Companion</button>
+              <button id="sourceCustomBtn" class="seg-btn" type="button" data-source="custom">Custom Proxy</button>
+            </div>
+          </div>
+
+          <!-- Companion Settings -->
+          <div id="companionFields" class="sub-panel">
+            <div class="field-grid-3">
+              <label class="field-group">
+                <span class="field-label">Proxy Scheme</span>
+                <select id="companionScheme" class="input-control">
+                  <option value="socks5">SOCKS5 (recommended)</option>
+                  <option value="http">HTTP CONNECT</option>
+                  <option value="https">HTTPS</option>
+                </select>
+              </label>
+
+              <label class="field-group">
+                <span class="field-label">Local Proxy Port (127.0.0.1)</span>
+                <input id="companionProxyPort" class="input-control" type="number" min="1" max="65535" value="10808" />
+              </label>
+
+              <label class="field-group">
+                <span class="field-label">Control API Port (127.0.0.1)</span>
+                <input id="companionControlPort" class="input-control" type="number" min="1024" max="65535" value="10809" />
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <div class="row-title">Sync mode with desktop companion</div>
+                <div class="row-sub">Sends Off / DNS / Speed / Mask changes to <code>http://127.0.0.1:&lt;port&gt;/api/mode</code>.</div>
+              </div>
+              <button id="syncCompanionSwitch" class="ios-switch on" type="button" role="switch" aria-checked="true" aria-label="Sync mode with desktop companion"></button>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <div class="row-title">Require companion proxy (fail-closed)</div>
+                <div class="row-sub">Keep browser pointed at the loopback proxy even when the desktop companion is offline.</div>
+              </div>
+              <button id="failClosedSwitch" class="ios-switch" type="button" role="switch" aria-checked="false" aria-label="Require companion proxy fail-closed"></button>
+            </div>
+
+            <div class="inline-actions">
+              <button id="testCompanionBtn" class="btn-secondary" type="button">Test Companion Connection</button>
+              <span id="companionDetailText" class="muted-note">Loopback only (127.0.0.1)</span>
+            </div>
+          </div>
+
+          <!-- Custom Proxy Settings -->
+          <div id="customFields" class="sub-panel hidden">
+            <div class="field-grid-3">
+              <label class="field-group">
+                <span class="field-label">Proxy Scheme</span>
+                <select id="customScheme" class="input-control">
+                  <option value="socks5">SOCKS5</option>
+                  <option value="https">HTTPS</option>
+                  <option value="http">HTTP</option>
+                </select>
+              </label>
+
+              <label class="field-group">
+                <span class="field-label">Proxy Host</span>
+                <input id="customHost" class="input-control" type="text" placeholder="127.0.0.1" autocomplete="off" spellcheck="false" />
+              </label>
+
+              <label class="field-group">
+                <span class="field-label">Proxy Port</span>
+                <input id="customPort" class="input-control" type="number" min="1" max="65535" value="10808" />
+              </label>
+            </div>
+            <p class="muted-note">
+              Applies when Full Speed or Full Mask is active. DNS Only remains direct unless routed through the desktop companion.
+            </p>
+          </div>
+
+          <!-- LAN & Custom Bypass -->
+          <div class="divider"></div>
+
+          <div class="toggle-row">
+            <div>
+              <div class="row-title">Bypass LAN &amp; local addresses</div>
+              <div class="row-sub">Route <code>&lt;local&gt;</code>, <code>10.0.0.0/8</code>, <code>172.16.0.0/12</code>, and <code>192.168.0.0/16</code> directly (loopback <code>127.0.0.1</code> / <code>localhost</code> / <code>[::1]</code> is always bypassed).</div>
+            </div>
+            <button id="bypassLanSwitch" class="ios-switch on" type="button" role="switch" aria-checked="true" aria-label="Bypass LAN and local addresses"></button>
+          </div>
+
+          <label class="field-group">
+            <span class="field-label">Additional Bypass Domains or IPv4 CIDRs (one per line)</span>
+            <textarea id="customBypassInput" class="input-control textarea-control" rows="3" placeholder="intranet.example&#10;*.corp.local&#10;100.64.0.0/10" spellcheck="false"></textarea>
+          </label>
+
+          <div class="form-footer">
+            <span id="saveFeedback" class="feedback-text" role="status" aria-live="polite"></span>
+            <div class="footer-btns">
+              <button id="resetDefaultsBtn" class="btn-ghost" type="button">Reset Defaults</button>
+              <button id="saveOptionsBtn" class="btn-primary" type="submit">Save Settings</button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- Optional One Browser Privacy Shields -->
+      <section class="glass-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Optional Privacy Shields</h2>
+            <p class="panel-desc">All four Declarative Net Request rulesets are off by default and run locally inside your browser with zero external requests.</p>
+          </div>
+        </div>
+
+        <div class="shield-list">
+          <div class="toggle-row">
+            <div>
+              <div class="row-title">Block Ads &amp; Pop-ups</div>
+              <div class="row-sub">Blocks 78 ad and pop-under domains (<code>rules/ads.json</code>).</div>
+            </div>
+            <button id="optShieldAds" class="ios-switch" type="button" role="switch" aria-checked="false" aria-label="Block Ads and Pop-ups"></button>
+          </div>
+
+          <div class="toggle-row">
+            <div>
+              <div class="row-title">Block Trackers &amp; Analytics</div>
+              <div class="row-sub">Blocks 72 analytics, social-pixel, and data-broker domains (<code>rules/trackers.json</code>).</div>
+            </div>
+            <button id="optShieldTrackers" class="ios-switch" type="button" role="switch" aria-checked="false" aria-label="Block Trackers and Analytics"></button>
+          </div>
+
+          <div class="toggle-row">
+            <div>
+              <div class="row-title">Strip Tracking Parameters</div>
+              <div class="row-sub">Removes 23 tracking query parameters (<code>utm_*</code>, <code>fbclid</code>, <code>gclid</code>, <code>msclkid</code>, etc.) via One Browser's LinkCleaner rules.</div>
+            </div>
+            <button id="optShieldLinkCleaner" class="ios-switch" type="button" role="switch" aria-checked="false" aria-label="Strip Tracking Parameters"></button>
+          </div>
+
+          <div class="toggle-row">
+            <div>
+              <div class="row-title">Upgrade to HTTPS</div>
+              <div class="row-sub">Upgrades <code>http://</code> top-level navigations to <code>https://</code> while exempting <code>localhost</code>, loopback, and private RFC1918 hosts.</div>
+            </div>
+            <button id="optShieldHttpsUpgrade" class="ios-switch" type="button" role="switch" aria-checked="false" aria-label="Upgrade to HTTPS"></button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="page-footer">
+      One VPN Browser Extension 0.1.0 · Manifest V3 · MIT License · Zero Telemetry
+    </footer>
+  </div>
+
+  <script src="options.js"></script>
+</body>
+</html>

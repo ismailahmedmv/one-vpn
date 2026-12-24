@@ -1,0 +1,19 @@
+[Unit]
+Description=One VPN Local Non-GPL Core Companion
+Documentation=https://github.com/ismailahmedmv/one-vpn
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/onevpn-core --ui --no-open --mode speed --proxy-addr 127.0.0.1:10808 --control-addr 127.0.0.1:10809
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+MemoryMax=64M
+
+[Install]
+WantedBy=default.target

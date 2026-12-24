@@ -1,0 +1,1572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>One VPN — Desktop Console</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; min-height: 100%; }
+
+    :root, .theme-light {
+      --bg: #eef4f7;
+      --group-bg: rgba(255, 255, 255, 0.78);
+      --group-solid: #ffffff;
+      --label: #0b0d12;
+      --label-2: rgba(34, 40, 52, 0.64);
+      --label-3: rgba(34, 40, 52, 0.38);
+      --sep: rgba(34, 40, 52, 0.12);
+      --fill: rgba(118, 118, 128, 0.12);
+      --fill-strong: rgba(118, 118, 128, 0.22);
+      --tint: #007aff;
+      --teal: #0a8490;
+      --green: #34c759;
+      --amber: #ff9500;
+      --red: #ff3b30;
+      --switch-off: rgba(120, 120, 128, 0.22);
+      --glass-bg: rgba(255, 255, 255, 0.64);
+      --glass-bg-strong: rgba(255, 255, 255, 0.84);
+      --glass-border: rgba(255, 255, 255, 0.82);
+      --glass-ring: rgba(15, 23, 42, 0.08);
+      --glass-shadow: 0 14px 38px rgba(15, 23, 42, 0.08), 0 2px 8px rgba(15, 23, 42, 0.04);
+      --mesh-off:
+        radial-gradient(ellipse 75% 55% at 18% 12%, rgba(168, 218, 235, 0.52) 0%, transparent 62%),
+        radial-gradient(ellipse 65% 52% at 86% 20%, rgba(199, 210, 254, 0.44) 0%, transparent 60%),
+        linear-gradient(180deg, #edf4f8 0%, #f3f4f8 100%);
+      --mesh-dns:
+        radial-gradient(ellipse 78% 58% at 24% 16%, rgba(255, 211, 140, 0.56) 0%, transparent 62%),
+        radial-gradient(ellipse 68% 52% at 82% 24%, rgba(254, 226, 186, 0.48) 0%, transparent 60%),
+        linear-gradient(180deg, #fbf4ea 0%, #f4f2ee 100%);
+      --mesh-speed:
+        radial-gradient(ellipse 80% 58% at 24% 16%, rgba(110, 185, 255, 0.50) 0%, transparent 62%),
+        radial-gradient(ellipse 70% 54% at 82% 24%, rgba(147, 197, 253, 0.45) 0%, transparent 60%),
+        linear-gradient(180deg, #e8f3fe 0%, #f1f4f9 100%);
+      --mesh-mask:
+        radial-gradient(ellipse 82% 60% at 24% 16%, rgba(102, 224, 212, 0.52) 0%, transparent 62%),
+        radial-gradient(ellipse 72% 56% at 82% 22%, rgba(92, 198, 250, 0.42) 0%, transparent 60%),
+        linear-gradient(180deg, #e6f6f4 0%, #f0f5f5 100%);
+      --track-off: rgba(255, 255, 255, 0.62);
+      --track-dns: rgba(255, 149, 0, 0.16);
+      --track-speed: rgba(0, 122, 255, 0.16);
+      --track-mask: linear-gradient(90deg, rgba(10, 132, 144, 0.18) 0%, rgba(52, 199, 89, 0.22) 100%);
+      --thumb-off: linear-gradient(165deg, rgba(255, 255, 255, 0.98) 0%, rgba(242, 248, 252, 0.86) 100%);
+      --thumb-dns: linear-gradient(165deg, #f59e0b 0%, #d97706 100%);
+      --thumb-speed: linear-gradient(165deg, #2b92ff 0%, #0066e6 100%);
+      --thumb-mask: linear-gradient(165deg, #0d9488 0%, #0a7a85 100%);
+      --arc-muted: rgba(60, 60, 67, 0.24);
+    }
+
+    .theme-dark {
+      --bg: #05080c;
+      --group-bg: rgba(28, 30, 36, 0.76);
+      --group-solid: #1c1c1e;
+      --label: #f8fafc;
+      --label-2: rgba(235, 235, 245, 0.64);
+      --label-3: rgba(235, 235, 245, 0.36);
+      --sep: rgba(235, 235, 245, 0.13);
+      --fill: rgba(118, 118, 128, 0.28);
+      --fill-strong: rgba(118, 118, 128, 0.42);
+      --tint: #0a84ff;
+      --teal: #40c8e0;
+      --green: #30d158;
+      --amber: #ff9f0a;
+      --red: #ff453a;
+      --switch-off: rgba(120, 120, 128, 0.36);
+      --glass-bg: rgba(30, 32, 38, 0.64);
+      --glass-bg-strong: rgba(36, 38, 46, 0.84);
+      --glass-border: rgba(255, 255, 255, 0.16);
+      --glass-ring: rgba(255, 255, 255, 0.09);
+      --glass-shadow: 0 18px 42px rgba(0, 0, 0, 0.50), 0 2px 10px rgba(0, 0, 0, 0.34);
+      --mesh-off:
+        radial-gradient(ellipse 75% 55% at 20% 14%, rgba(30, 88, 116, 0.42) 0%, transparent 62%),
+        radial-gradient(ellipse 68% 52% at 84% 22%, rgba(44, 58, 112, 0.36) 0%, transparent 60%),
+        linear-gradient(180deg, #0a1218 0%, #030508 100%);
+      --mesh-dns:
+        radial-gradient(ellipse 78% 58% at 24% 16%, rgba(168, 102, 16, 0.42) 0%, transparent 62%),
+        radial-gradient(ellipse 68% 52% at 82% 24%, rgba(120, 74, 24, 0.32) 0%, transparent 60%),
+        linear-gradient(180deg, #161008 0%, #050507 100%);
+      --mesh-speed:
+        radial-gradient(ellipse 80% 58% at 24% 16%, rgba(14, 104, 212, 0.44) 0%, transparent 62%),
+        radial-gradient(ellipse 70% 54% at 82% 24%, rgba(30, 64, 175, 0.34) 0%, transparent 60%),
+        linear-gradient(180deg, #071324 0%, #04060a 100%);
+      --mesh-mask:
+        radial-gradient(ellipse 82% 60% at 24% 16%, rgba(16, 138, 128, 0.48) 0%, transparent 62%),
+        radial-gradient(ellipse 72% 56% at 82% 22%, rgba(14, 116, 174, 0.40) 0%, transparent 60%),
+        linear-gradient(180deg, #051817 0%, #040709 100%);
+      --track-off: rgba(34, 36, 42, 0.72);
+      --track-dns: rgba(255, 159, 10, 0.20);
+      --track-speed: rgba(10, 132, 255, 0.22);
+      --track-mask: linear-gradient(90deg, rgba(16, 138, 128, 0.34) 0%, rgba(48, 209, 88, 0.24) 100%);
+      --thumb-off: linear-gradient(165deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.08) 100%);
+      --thumb-dns: linear-gradient(165deg, #f59e0b 0%, #d97706 100%);
+      --thumb-speed: linear-gradient(165deg, #3399ff 0%, #0a84ff 100%);
+      --thumb-mask: linear-gradient(165deg, #24b6c4 0%, #10b981 100%);
+      --arc-muted: rgba(235, 235, 245, 0.24);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
+      color: var(--label);
+      background: var(--mesh-off);
+      background-attachment: fixed;
+      transition: background 0.45s ease, color 0.25s ease;
+      -webkit-font-smoothing: antialiased;
+    }
+    body[data-mode="dns"] { background: var(--mesh-dns); background-attachment: fixed; }
+    body[data-mode="speed"] { background: var(--mesh-speed); background-attachment: fixed; }
+    body[data-mode="mask"] { background: var(--mesh-mask); background-attachment: fixed; }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+    .shell {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 20px 18px 42px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(28px) saturate(195%);
+      -webkit-backdrop-filter: blur(28px) saturate(195%);
+      border-radius: 26px;
+      box-shadow:
+        inset 0 1px 0.5px var(--glass-border),
+        inset 0 -0.5px 0 rgba(255, 255, 255, 0.10),
+        0 0 0 0.5px var(--glass-ring),
+        var(--glass-shadow);
+    }
+    .glass-strong {
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(34px) saturate(210%);
+      -webkit-backdrop-filter: blur(34px) saturate(210%);
+      box-shadow:
+        inset 0 1px 0.5px var(--glass-border),
+        0 0 0 0.5px var(--glass-ring),
+        var(--glass-shadow);
+    }
+
+    /* Top Bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: 22px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      background: linear-gradient(155deg, #27b3c4 0%, #0a7a85 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 16px rgba(10, 122, 133, 0.28);
+    }
+    .brand-title { font-size: 20px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; }
+    .brand-sub { font-size: 12px; color: var(--label-2); margin-top: 2px; }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--fill);
+      color: var(--label-2);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--label-3);
+      display: inline-block;
+    }
+    .dot.ok { background: var(--green); }
+    .dot.warn { background: var(--amber); }
+
+    .btn {
+      border: none;
+      cursor: pointer;
+      font: inherit;
+      color: var(--label);
+      background: var(--fill);
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      transition: transform 0.14s ease, opacity 0.14s ease, background 0.2s ease;
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary {
+      background: var(--tint);
+      color: #fff;
+    }
+    .btn-danger {
+      background: rgba(255, 59, 48, 0.14);
+      color: var(--red);
+    }
+
+    /* Navigation Tabs */
+    .nav-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      padding: 5px;
+      border-radius: 999px;
+      max-width: 520px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .nav-tab {
+      border: none;
+      background: transparent;
+      color: var(--label-2);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+    .nav-tab.active {
+      background: var(--group-solid);
+      color: var(--label);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+
+    .panel { display: none; flex-direction: column; gap: 16px; }
+    .panel.active { display: flex; }
+
+    /* Hero Stage */
+    .hero-card {
+      padding: 24px 24px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .arc-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .arc-svg { width: 100%; max-width: 440px; height: 124px; }
+    @keyframes arcDash {
+      from { stroke-dashoffset: 24; }
+      to { stroke-dashoffset: 0; }
+    }
+    .arc-animated { animation: arcDash 1.3s linear infinite; }
+    @keyframes nodePulse {
+      0%, 100% { transform: scale(1); opacity: 0.68; }
+      50% { transform: scale(1.65); opacity: 0.14; }
+    }
+    .node-pulse {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: nodePulse 2s ease-in-out infinite;
+    }
+
+    .hero-status { text-align: center; }
+    .hero-title-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .hero-title {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+    .hero-sub {
+      margin: 4px 0 0;
+      font-size: 14px;
+      color: var(--label-2);
+    }
+
+    /* 4-Detent Horizontal Liquid Glass Master Switch */
+    .master-wrap { max-width: 560px; width: 100%; margin: 0 auto; }
+    .master-track {
+      position: relative;
+      height: 82px;
+      width: 100%;
+      border-radius: 26px;
+      padding: 6px;
+      background: var(--track-off);
+      backdrop-filter: blur(30px) saturate(210%);
+      -webkit-backdrop-filter: blur(30px) saturate(210%);
+      box-shadow:
+        inset 0 1px 1px var(--glass-border),
+        inset 0 2px 10px rgba(0, 0, 0, 0.06),
+        0 0 0 0.5px var(--glass-ring),
+        0 14px 36px -12px rgba(0, 0, 0, 0.14);
+      cursor: pointer;
+      user-select: none;
+      touch-action: none;
+      transition: background 0.32s ease, box-shadow 0.32s ease;
+    }
+    .master-track[data-mode="dns"] { background: var(--track-dns); }
+    .master-track[data-mode="speed"] { background: var(--track-speed); }
+    .master-track[data-mode="mask"] { background: var(--track-mask); }
+
+    .master-stops {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      height: 100%;
+      pointer-events: none;
+    }
+    .master-stop {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--label-2);
+      transition: color 0.22s ease;
+    }
+    .master-stop.active-light { color: var(--label); }
+    .master-stop.active-color { color: #ffffff; }
+    .master-stop svg { width: 18px; height: 18px; }
+
+    .master-thumb {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      width: calc((100% - 12px) / 4);
+      height: 70px;
+      border-radius: 20px;
+      z-index: 1;
+      background: var(--thumb-off);
+      box-shadow:
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.80),
+        inset 0 -2px 6px rgba(0, 0, 0, 0.08),
+        0 8px 22px -6px rgba(0, 0, 0, 0.24),
+        0 2px 5px rgba(0, 0, 0, 0.08);
+      transition: transform 0.36s cubic-bezier(0.22, 1.12, 0.36, 1), background 0.28s ease;
+    }
+    .master-thumb.dragging { transition: background 0.2s ease; }
+    .master-track[data-mode="dns"] .master-thumb { background: var(--thumb-dns); }
+    .master-track[data-mode="speed"] .master-thumb { background: var(--thumb-speed); }
+    .master-track[data-mode="mask"] .master-thumb { background: var(--thumb-mask); }
+
+    .stop-hint {
+      text-align: center;
+      font-size: 12px;
+      color: var(--label-2);
+      margin-top: 8px;
+    }
+
+    /* Grids & Cards */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 720px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    .stat-card {
+      padding: 15px 16px;
+      border-radius: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--label-2); font-weight: 600; }
+    .stat-value { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    .stat-meta { font-size: 12px; color: var(--label-2); }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--label-2);
+      padding: 0 10px;
+      margin: 0 0 6px;
+    }
+
+    .group {
+      background: var(--group-bg);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: inset 0 1px 0 var(--glass-border), 0 0 0 0.5px var(--glass-ring);
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 54px;
+      padding: 11px 16px;
+      position: relative;
+    }
+    .row + .row::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 16px;
+      right: 0;
+      height: 0.5px;
+      background: var(--sep);
+    }
+    .row-clickable {
+      cursor: pointer;
+      transition: background 0.16s ease;
+    }
+    .row-clickable:hover { background: var(--fill); }
+    .row-main { min-width: 0; flex: 1; }
+    .row-title { font-size: 15px; font-weight: 600; }
+    .row-sub { font-size: 12px; color: var(--label-2); margin-top: 2px; }
+
+    /* Apple Toggle Switch */
+    .toggle {
+      width: 50px;
+      height: 30px;
+      border-radius: 999px;
+      background: var(--switch-off);
+      border: none;
+      padding: 0;
+      position: relative;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.22s ease;
+    }
+    .toggle::after {
+      content: "";
+      position: absolute;
+      width: 26px;
+      height: 26px;
+      top: 2px;
+      left: 2px;
+      border-radius: 999px;
+      background: #ffffff;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.18);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .toggle.on { background: var(--green); }
+    .toggle.on::after { transform: translateX(20px); }
+    .toggle.locked { opacity: 0.82; }
+
+    /* Inputs & Controls */
+    .input, .textarea, .select {
+      width: 100%;
+      font: inherit;
+      font-size: 14px;
+      color: var(--label);
+      background: var(--fill);
+      border: 1px solid transparent;
+      border-radius: 14px;
+      padding: 10px 12px;
+      outline: none;
+      transition: border-color 0.2s ease;
+    }
+    .input:focus, .textarea:focus, .select:focus { border-color: var(--tint); }
+    .select { width: auto; min-width: 170px; cursor: pointer; }
+    .textarea { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; resize: vertical; min-height: 92px; }
+
+    .seg {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4px;
+      padding: 4px;
+      border-radius: 13px;
+      background: var(--fill);
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--label-2);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .seg-btn.active {
+      background: var(--group-solid);
+      color: var(--label);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.10);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--fill);
+      color: var(--label-2);
+    }
+    .badge-teal { background: rgba(10, 132, 144, 0.16); color: var(--teal); }
+    .badge-blue { background: rgba(0, 122, 255, 0.15); color: var(--tint); }
+    .badge-amber { background: rgba(255, 149, 0, 0.16); color: var(--amber); }
+
+    .banner {
+      padding: 10px 14px;
+      border-radius: 16px;
+      font-size: 12.5px;
+      background: rgba(255, 149, 0, 0.14);
+      color: var(--label);
+      display: none;
+    }
+    .banner.show { display: block; }
+
+    details.advanced-box {
+      border-radius: 22px;
+      overflow: hidden;
+      background: var(--group-bg);
+      box-shadow: inset 0 1px 0 var(--glass-border), 0 0 0 0.5px var(--glass-ring);
+    }
+    details.advanced-box > summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 14px 16px;
+      font-size: 15px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    details.advanced-box > summary::-webkit-details-marker { display: none; }
+
+    .inline-form { display: flex; gap: 8px; padding: 12px 16px; }
+    .hint { font-size: 12px; color: var(--label-2); padding: 0 10px; margin: 6px 0 0; line-height: 1.45; }
+    .check-mark { color: var(--tint); font-weight: 700; font-size: 15px; }
+    .footer-note { text-align: center; font-size: 12px; color: var(--label-3); padding-top: 6px; }
+  </style>
+</head>
+<body class="theme-light" data-mode="off">
+  <div class="shell">
+    <!-- Top Header -->
+    <header class="glass topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l7 3v5.8c0 4.4-2.9 7.8-7 9.2-4.1-1.4-7-4.8-7-9.2V6l7-3z"/>
+            <path d="M9.5 12l1.8 1.8 3.6-3.8"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">One VPN</div>
+          <div class="brand-sub">Desktop Companion · Zero-Server Non-GPL Core</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span class="pill" id="daemonPill"><span class="dot" id="daemonDot"></span><span id="daemonStateText">Connecting…</span></span>
+        <span class="pill tabular mono" id="proxyAddrPill">127.0.0.1:10808</span>
+        <button type="button" class="btn" id="themeToggleBtn">Dark</button>
+      </div>
+    </header>
+
+    <div id="offlineBanner" class="banner">
+      Running in standalone preview mode. Start <code>onevpn-core --ui</code> on <code>127.0.0.1:10809</code> for live daemon control and local HTTP/SOCKS5 proxy enforcement.
+    </div>
+
+    <!-- Navigation -->
+    <nav class="glass-strong nav-bar" aria-label="Primary sections">
+      <button type="button" class="nav-tab active" data-tab="vpn">VPN</button>
+      <button type="button" class="nav-tab" data-tab="routes">Routes</button>
+      <button type="button" class="nav-tab" data-tab="split">Split</button>
+      <button type="button" class="nav-tab" data-tab="settings">Settings</button>
+    </nav>
+
+    <!-- TAB 1: VPN -->
+    <section id="panel-vpn" class="panel active">
+      <div class="glass hero-card">
+        <div class="arc-wrap">
+          <svg class="arc-svg" viewBox="0 0 360 124" fill="none" aria-hidden="true">
+            <ellipse cx="180" cy="122" rx="164" ry="102" stroke="currentColor" stroke-opacity="0.06" stroke-width="1"/>
+            <ellipse cx="180" cy="122" rx="116" ry="74" stroke="currentColor" stroke-opacity="0.06" stroke-width="1"/>
+            <line x1="22" y1="94" x2="338" y2="94" stroke="currentColor" stroke-opacity="0.06" stroke-width="1"/>
+
+            <path id="arcBase" d="M 52 88 Q 180 6 308 88" stroke="var(--arc-muted)" stroke-width="2" stroke-linecap="round"/>
+            <path id="arcFlow" d="M 52 88 Q 180 6 308 88" stroke="var(--arc-muted)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="6 6" style="display:none;"/>
+
+            <!-- Midpoint Shield changes color across Off / DNS / Speed / Mask -->
+            <g id="midNode">
+              <circle id="midRing" cx="180" cy="48" r="16" fill="var(--group-solid)" fill-opacity="0.94" stroke="var(--arc-muted)" stroke-width="1.5"/>
+              <path id="midShield" d="M180 40.5l5.6 2.3v4.6c0 3.6-2.4 6.2-5.6 7.3-3.2-1.1-5.6-3.7-5.6-7.3v-4.6l5.6-2.3z" stroke="#8e8e93" stroke-width="1.6" fill="none"/>
+              <path id="midCheck" d="M177.5 47.6l1.7 1.8 3.5-3.7" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none" style="display:none;"/>
+            </g>
+
+            <circle cx="52" cy="88" r="5.5" fill="currentColor" fill-opacity="0.78"/>
+            <text x="52" y="112" text-anchor="middle" fill="var(--label-2)" font-size="12" font-weight="600">Desktop</text>
+
+            <circle id="relayPulse" cx="308" cy="88" r="10" fill="var(--teal)" fill-opacity="0.25" class="node-pulse" style="display:none;"/>
+            <circle id="relayDot" cx="308" cy="88" r="5.5" fill="var(--arc-muted)"/>
+            <text id="relayLabel" x="308" y="112" text-anchor="middle" fill="var(--label-2)" font-size="12" font-weight="600">Relay</text>
+          </svg>
+
+          <div class="hero-status">
+            <div class="hero-title-row">
+              <span class="dot" id="heroLed"></span>
+              <h1 class="hero-title" id="heroTitle">Standby</h1>
+            </div>
+            <p class="hero-sub" id="heroSubtitle">Slide or click below to choose Off, DNS, Full Speed, or Full Mask</p>
+          </div>
+        </div>
+
+        <!-- 4-Detent Liquid Glass Master Switch -->
+        <div class="master-wrap">
+          <div id="masterTrack" class="master-track" data-mode="off" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0" aria-label="VPN mode: Off, DNS Only, Full Speed, Full Mask">
+            <div class="master-stops">
+              <span class="master-stop" data-stop="0">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v9M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>
+                <span>Off</span>
+              </span>
+              <span class="master-stop" data-stop="1">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7.5 17H6a4 4 0 0 1-.4-7.98A5.5 5.5 0 0 1 16.4 7.5 3.8 3.8 0 0 1 18 15"/><rect x="10.5" y="13.5" width="7" height="5.5" rx="1.4"/></svg>
+                <span>DNS</span>
+              </span>
+              <span class="master-stop" data-stop="2">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>
+                <span>Speed</span>
+              </span>
+              <span class="master-stop" data-stop="3">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5.8c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6l7-3z"/><circle cx="12" cy="11.5" r="2.2"/></svg>
+                <span>Mask</span>
+              </span>
+            </div>
+            <div id="masterThumb" class="master-thumb"></div>
+          </div>
+          <div id="stopHint" class="stop-hint">Off · Normal network traffic</div>
+        </div>
+      </div>
+
+      <!-- Quick Summary Cards -->
+      <div class="grid-2">
+        <div class="glass stat-card row-clickable" id="quickRouteCard" role="button" tabindex="0">
+          <div class="stat-label">Active Route</div>
+          <div class="stat-value" id="activeRouteName">Automatic</div>
+          <div class="stat-meta" id="activeRouteSub">Zero-Server · Full Speed / Full Mask</div>
+        </div>
+        <div class="glass stat-card row-clickable" id="quickSplitCard" role="button" tabindex="0">
+          <div class="stat-label">Protection &amp; Split</div>
+          <div class="stat-value" id="activeProtectionSummary">Standard</div>
+          <div class="stat-meta" id="activeSplitSummary">Exclude · Regional Direct + LAN</div>
+        </div>
+      </div>
+
+      <!-- Live Telemetry -->
+      <div class="grid-3">
+        <div class="glass stat-card">
+          <div class="stat-label">Proxied Connections</div>
+          <div class="stat-value tabular" id="statProxied">0</div>
+          <div class="stat-meta">HTTP CONNECT &amp; SOCKS5</div>
+        </div>
+        <div class="glass stat-card">
+          <div class="stat-label">Bypassed Direct</div>
+          <div class="stat-value tabular" id="statBypassed">0</div>
+          <div class="stat-meta">Regional, LAN &amp; Split rules</div>
+        </div>
+        <div class="glass stat-card">
+          <div class="stat-label">Ads &amp; Trackers Blocked</div>
+          <div class="stat-value tabular" id="statBlocked">0</div>
+          <div class="stat-meta" id="statFilterMeta">One Browser filters: Off</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ROUTES & IMPORT -->
+    <section id="panel-routes" class="panel">
+      <div>
+        <h2 class="section-title">Zero-Server Free Routes</h2>
+        <div class="group" id="serversList"></div>
+        <p class="hint">Zero paid servers required. Automatic adapts between Cloudflare WARP / MASQUE in Full Speed and Tor WebTunnel / Snowflake bridges in Full Mask.</p>
+      </div>
+
+      <div>
+        <h2 class="section-title">My Custom Profiles</h2>
+        <div class="group" id="customProfilesList"></div>
+      </div>
+
+      <div>
+        <h2 class="section-title">Import Profile (.ovpn · .conf · vless:// · hy2://)</h2>
+        <div class="group" style="padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;">
+          <textarea id="importInput" class="textarea" placeholder="Paste vless://, hysteria2://, hy2://, WireGuard INI (.conf), or OpenVPN (.ovpn) config..."></textarea>
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+            <label class="btn" style="display:inline-flex; align-items:center; gap:6px;">
+              <span>Load File (.ovpn / .conf)</span>
+              <input id="importFileInput" type="file" accept=".ovpn,.conf,.txt" style="display:none;" />
+            </label>
+            <button type="button" class="btn btn-primary" id="importSubmitBtn">Import Profile</button>
+          </div>
+          <div id="importFeedback" class="row-sub"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SPLIT TUNNELING -->
+    <section id="panel-split" class="panel">
+      <div class="seg" role="tablist" aria-label="Split tunneling mode">
+        <button type="button" class="seg-btn active" id="splitExcludeBtn">Exclude</button>
+        <button type="button" class="seg-btn" id="splitIncludeBtn">Include Only</button>
+      </div>
+
+      <div>
+        <h2 class="section-title">Presets</h2>
+        <div class="group">
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title">Regional Direct</div>
+              <div class="row-sub" id="regionalCountSub">64 regional domain suffixes routed directly in Full Mask</div>
+            </div>
+            <button type="button" class="toggle on" id="regionalDirectToggle" aria-label="Toggle Regional Direct"></button>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title">Local Network (LAN)</div>
+              <div class="row-sub">Direct access to RFC1918, CGNAT, loopback, and .local hosts</div>
+            </div>
+            <button type="button" class="toggle on" id="lanBypassToggle" aria-label="Toggle LAN Bypass"></button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h2 class="section-title">Application Rule-Packs</h2>
+        <div style="margin-bottom: 8px;">
+          <input id="appSearchInput" class="input" type="search" placeholder="Filter app rule-packs..." />
+        </div>
+        <div class="group" id="appPacksList"></div>
+      </div>
+
+      <div>
+        <h2 class="section-title">Custom Domains &amp; CIDRs</h2>
+        <div class="group">
+          <form id="customRuleForm" class="inline-form">
+            <input id="customRuleInput" class="input" type="text" placeholder="e.g. nas.local or 192.168.10.0/24" />
+            <button type="submit" class="btn btn-primary">Add</button>
+          </form>
+          <div id="customRulesList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: SETTINGS -->
+    <section id="panel-settings" class="panel">
+      <div>
+        <h2 class="section-title">Account</h2>
+        <div class="group">
+          <div class="row">
+            <div class="row-main">
+              <div class="row-sub">Anonymous ID</div>
+              <div class="row-title tabular mono" id="anonymousIdText">0000 0000 0000 0000</div>
+            </div>
+            <button type="button" class="btn" id="regenIdBtn">New ID</button>
+          </div>
+        </div>
+        <p class="hint">Free forever. No email address, phone number, or browsing logs.</p>
+      </div>
+
+      <div>
+        <h2 class="section-title">DNS Protection</h2>
+        <div class="group">
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title">Encrypted DNS Provider</div>
+              <div class="row-sub" id="dnsEndpointSub">https://security.cloudflare-dns.com/dns-query</div>
+            </div>
+            <select id="dnsProviderSelect" class="select" aria-label="DNS Provider">
+              <option value="cloudflare-doh">1.1.1.1 Standard</option>
+              <option value="cloudflare-malware">1.1.1.2 Malware</option>
+              <option value="cloudflare-family">1.1.1.3 Family</option>
+              <option value="quad9-doh">Quad9 DoH</option>
+              <option value="adguard-doh">AdGuard DNS</option>
+              <option value="system">System Default</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h2 class="section-title">One Browser Ad &amp; Tracker Blocking (Optional)</h2>
+        <div class="group">
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title">Block Ads &amp; Pop-ups</div>
+              <div class="row-sub" id="adListSub">78 ad &amp; pop-under domains (off by default)</div>
+            </div>
+            <button type="button" class="toggle" id="blockAdsToggle" aria-label="Toggle Block Ads"></button>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title">Block Trackers &amp; Analytics</div>
+              <div class="row-sub" id="trackerListSub">72 analytics &amp; pixel domains (off by default)</div>
+            </div>
+            <button type="button" class="toggle" id="blockTrackersToggle" aria-label="Toggle Block Trackers"></button>
+          </div>
+        </div>
+        <p class="hint">Enforced directly inside the local desktop proxy for all connected desktop apps and the One VPN browser extension.</p>
+      </div>
+
+      <div>
+        <h2 class="section-title">Privacy &amp; Transport</h2>
+        <div class="group">
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title">Preferred Protocol</div>
+              <div class="row-sub">Automatic runs the Full Speed / Full Mask failover ladder</div>
+            </div>
+            <select id="protocolSelect" class="select" aria-label="Preferred Protocol">
+              <option value="auto-stealth">Automatic</option>
+              <option value="masque">Cloudflare MASQUE</option>
+              <option value="tor-webtunnel">Tor WebTunnel</option>
+              <option value="tor-snowflake">Tor Snowflake</option>
+              <option value="vless-reality">VLESS Reality</option>
+              <option value="vless-xhttp-cdn">VLESS XHTTP CDN</option>
+              <option value="hysteria2">Hysteria 2</option>
+              <option value="wireguard">WireGuard</option>
+              <option value="openvpn">OpenVPN</option>
+            </select>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title">Traffic Padding <span id="paddingAutoBadge" class="badge badge-teal" style="display:none; margin-left:6px;">Auto-On in Full Mask</span></div>
+              <div class="row-sub">Adds dummy packets (~20–100%+ extra data). Automatically enforced in Full Mask.</div>
+            </div>
+            <button type="button" class="toggle" id="trafficPaddingToggle" aria-label="Toggle Traffic Padding"></button>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title">Kill Switch</div>
+              <div class="row-sub">Block unencrypted fallback when full-tunnel mode drops</div>
+            </div>
+            <button type="button" class="toggle on" id="killSwitchToggle" aria-label="Toggle Kill Switch"></button>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title">Post-Quantum Keys</div>
+              <div class="row-sub">Prefer hybrid X25519 + ML-KEM-768 key exchange where supported</div>
+            </div>
+            <button type="button" class="toggle on" id="postQuantumToggle" aria-label="Toggle Post-Quantum Keys"></button>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title">TLS Fragmentation</div>
+              <div class="row-sub">Split initial TLS ClientHello across restricted networks</div>
+            </div>
+            <button type="button" class="toggle on" id="tlsFragToggle" aria-label="Toggle TLS Fragmentation"></button>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title">Reconnect on Network Change</div>
+              <div class="row-sub">Automatically hot-swap transports across Wi-Fi / Ethernet transitions</div>
+            </div>
+            <button type="button" class="toggle on" id="hotSwapToggle" aria-label="Toggle Auto Hot-Swap"></button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h2 class="section-title">Advanced Options</h2>
+        <details class="advanced-box">
+          <summary>
+            <span>Advanced Options</span>
+            <span class="badge" id="multiHopSummaryBadge">Multi-Hop Off</span>
+          </summary>
+          <div class="row" style="border-top: 0.5px solid var(--sep);">
+            <div class="row-main">
+              <div class="row-title">Multi-Hop Routing</div>
+              <div class="row-sub" id="multiHopSub">Route through two independent relays. Effective only in Full Mask mode.</div>
+            </div>
+            <button type="button" class="toggle" id="multiHopToggle" aria-label="Toggle Multi-Hop Routing"></button>
+          </div>
+        </details>
+      </div>
+
+      <div class="footer-note" id="footerVersion">One VPN Core 0.1.0 · Non-GPL (MIT / Apache-2.0 / MPL-2.0) · Loopback Only</div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const MODES = ["off", "dns", "speed", "mask"];
+      const MODE_META = {
+        off: {
+          title: "Standby",
+          hint: "Off · Normal network traffic",
+          color: "#8e8e93",
+          fillShield: "none"
+        },
+        dns: {
+          title: "DNS Protected",
+          hint: "DNS Only · Encrypted DNS queries & optional One Browser filters",
+          color: "#ff9500",
+          fillShield: "#ff9500"
+        },
+        speed: {
+          title: "Full Speed",
+          hint: "Full Speed · Low-latency encrypted tunnel via Cloudflare MASQUE / WireGuard",
+          color: "#007aff",
+          fillShield: "#007aff"
+        },
+        mask: {
+          title: "Full Mask",
+          hint: "Full Mask · Obfuscated failover, Regional Direct & automatic Traffic Padding",
+          color: "#0a8490",
+          fillShield: "#0a8490"
+        }
+      };
+
+      const FALLBACK_STATUS = {
+        version: "0.1.0",
+        mode: "off",
+        connected: false,
+        state: "disconnected",
+        tunnelMode: "full-tunnel",
+        routingProfile: "full-speed",
+        activeProtocol: "auto-stealth",
+        activeRouteId: "auto-stealth-cn",
+        activeRouteName: "Automatic",
+        activeRouteSubtitle: "Zero-Server · Full Speed / Full Mask",
+        adapterName: "direct-fallback",
+        adapterLicense: "MIT",
+        simulated: true,
+        proxyAddr: "127.0.0.1:10808",
+        controlAddr: "127.0.0.1:10809",
+        effectiveTrafficPadding: false,
+        effectiveMultiHop: false,
+        anonymousId: "4829 1037 5512 8046",
+        settings: {
+          serverId: "auto-stealth-cn",
+          protocol: "auto-stealth",
+          dns: { provider: "cloudflare-malware", endpoint: "https://security.cloudflare-dns.com/dns-query" },
+          killSwitch: true,
+          postQuantum: true,
+          trafficPadding: false,
+          blockAds: false,
+          blockTrackers: false,
+          multiHop: { enabled: false },
+          routing: {
+            splitMode: "exclude",
+            bypassRegionalDirect: true,
+            bypassLan: true,
+            selectedAppIds: ["wechat", "alipay", "taobao"],
+            customRules: ["home-nas.local", "192.168.10.0/24"]
+          },
+          tactics: { tlsFragment: true, autoHotSwapOnNetworkChange: true }
+        },
+        servers: [
+          { id: "auto-stealth-cn", name: "Automatic", city: "Zero-Server · Full Speed / Full Mask", protocols: ["masque", "tor-webtunnel", "tor-snowflake"], stealthRecommended: true },
+          { id: "hybrid-warp-tor", name: "Cloudflare + Tor Hybrid", city: "Adaptive · Fewer CAPTCHAs", protocols: ["tor-webtunnel", "tor-snowflake", "masque"], stealthRecommended: true },
+          { id: "cf-warp-masque", name: "Cloudflare WARP", city: "Full Speed · Global Edge", protocols: ["masque", "wireguard"], stealthRecommended: false },
+          { id: "tor-webtunnel-cn", name: "Tor Bridge · WebTunnel", city: "Full Mask · HTTPS Camouflage", protocols: ["tor-webtunnel"], stealthRecommended: true },
+          { id: "tor-snowflake-cn", name: "Tor Bridge · Snowflake", city: "Full Mask · Volunteer WebRTC", protocols: ["tor-snowflake"], stealthRecommended: true }
+        ],
+        customProfiles: [],
+        appPacks: [
+          { id: "wechat", name: "WeChat", subtitle: "14 domains" },
+          { id: "alipay", name: "Alipay", subtitle: "11 domains" },
+          { id: "taobao", name: "Taobao", subtitle: "9 domains" },
+          { id: "youtube", name: "YouTube", subtitle: "8 domains" },
+          { id: "telegram", name: "Telegram", subtitle: "5 IP ranges" }
+        ],
+        lists: { regionalDirectCount: 64, adDomainCount: 78, trackerDomainCount: 72 },
+        stats: { proxiedRequests: 0, bypassedRequests: 0, blockedAdsAndTrackers: 0 }
+      };
+
+      const apiBase = window.location.protocol === "http:" ? "" : "http://127.0.0.1:10809";
+      let currentStatus = JSON.parse(JSON.stringify(FALLBACK_STATUS));
+      let daemonOnline = false;
+      let dragging = false;
+      let dragStop = 0;
+
+      const $ = (id) => document.getElementById(id);
+
+      // Theme persistence (Light default)
+      function applyTheme(theme) {
+        const dark = theme === "dark";
+        document.body.classList.toggle("theme-dark", dark);
+        document.body.classList.toggle("theme-light", !dark);
+        $("themeToggleBtn").textContent = dark ? "Light" : "Dark";
+        try { localStorage.setItem("onevpn-theme", dark ? "dark" : "light"); } catch (_) {}
+      }
+      let savedTheme = "light";
+      try { savedTheme = localStorage.getItem("onevpn-theme") || "light"; } catch (_) {}
+      applyTheme(savedTheme);
+      $("themeToggleBtn").addEventListener("click", () => {
+        applyTheme(document.body.classList.contains("theme-dark") ? "light" : "dark");
+      });
+
+      // Tabs
+      function setTab(tabName) {
+        document.querySelectorAll(".nav-tab").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.tab === tabName);
+        });
+        document.querySelectorAll(".panel").forEach((panel) => {
+          panel.classList.toggle("active", panel.id === "panel-" + tabName);
+        });
+      }
+      document.querySelectorAll(".nav-tab").forEach((btn) => {
+        btn.addEventListener("click", () => setTab(btn.dataset.tab));
+      });
+      $("quickRouteCard").addEventListener("click", () => setTab("routes"));
+      $("quickSplitCard").addEventListener("click", () => setTab("split"));
+
+      // Safe DOM helpers (zero innerHTML with untrusted data)
+      function clearEl(el) {
+        while (el.firstChild) el.removeChild(el.firstChild);
+      }
+
+      function makeBadge(text, cls) {
+        const span = document.createElement("span");
+        span.className = "badge" + (cls ? " " + cls : "");
+        span.textContent = text;
+        return span;
+      }
+
+      function setToggleState(el, isOn, locked) {
+        el.classList.toggle("on", !!isOn);
+        el.classList.toggle("locked", !!locked);
+        el.setAttribute("aria-pressed", isOn ? "true" : "false");
+      }
+
+      function updateSwitchThumb(stopIndex, immediate) {
+        const track = $("masterTrack");
+        const thumb = $("masterThumb");
+        const mode = MODES[stopIndex] || "off";
+        track.setAttribute("data-mode", mode);
+        track.setAttribute("aria-valuenow", String(stopIndex));
+        if (immediate) thumb.classList.add("dragging");
+        else thumb.classList.remove("dragging");
+        thumb.style.transform = "translateX(" + (stopIndex * 100) + "%)";
+
+        track.querySelectorAll(".master-stop").forEach((el) => {
+          const idx = Number(el.dataset.stop);
+          el.classList.remove("active-light", "active-color");
+          if (idx === stopIndex) {
+            el.classList.add(stopIndex === 0 ? "active-light" : "active-color");
+          }
+        });
+      }
+
+      function render(status) {
+        currentStatus = status;
+        const mode = MODES.includes(status.mode) ? status.mode : "off";
+        const stopIndex = MODES.indexOf(mode);
+        const meta = MODE_META[mode];
+        const s = status.settings || FALLBACK_STATUS.settings;
+        const routing = s.routing || FALLBACK_STATUS.settings.routing;
+        const tactics = s.tactics || FALLBACK_STATUS.settings.tactics;
+        const lists = status.lists || FALLBACK_STATUS.lists;
+        const stats = status.stats || FALLBACK_STATUS.stats;
+
+        document.body.setAttribute("data-mode", mode);
+        if (!dragging) updateSwitchThumb(stopIndex, false);
+
+        // Header status
+        $("daemonDot").className = "dot " + (daemonOnline ? "ok" : "warn");
+        $("daemonStateText").textContent = daemonOnline ? "Companion Live" : "Preview Mode";
+        $("proxyAddrPill").textContent = status.proxyAddr || "127.0.0.1:10808";
+        $("offlineBanner").classList.toggle("show", !daemonOnline);
+
+        // Hero Arc + Midpoint Shield colors across all 4 modes
+        const isActive = mode !== "off";
+        const arcFlow = $("arcFlow");
+        const relayPulse = $("relayPulse");
+        const relayDot = $("relayDot");
+        const midRing = $("midRing");
+        const midShield = $("midShield");
+        const midCheck = $("midCheck");
+
+        arcFlow.style.display = isActive ? "block" : "none";
+        arcFlow.setAttribute("stroke", meta.color);
+        arcFlow.classList.toggle("arc-animated", isActive);
+        relayPulse.style.display = isActive ? "block" : "none";
+        relayPulse.setAttribute("fill", meta.color);
+        relayDot.setAttribute("fill", isActive ? meta.color : "var(--arc-muted)");
+
+        midRing.setAttribute("stroke", isActive ? meta.color : "var(--arc-muted)");
+        midShield.setAttribute("stroke", meta.color);
+        midShield.setAttribute("fill", meta.fillShield);
+        midCheck.style.display = isActive ? "block" : "none";
+
+        $("heroLed").style.background = isActive ? meta.color : "var(--label-3)";
+        $("heroTitle").textContent = meta.title;
+        if (isActive) {
+          const simLabel = status.simulated ? " · Fallback Engine" : "";
+          $("heroSubtitle").textContent =
+            (status.activeRouteName || "Automatic") + " · " +
+            (status.activeProtocol || "auto-stealth") + simLabel;
+        } else {
+          $("heroSubtitle").textContent = "Slide or click below to choose Off, DNS, Full Speed, or Full Mask";
+        }
+        $("stopHint").textContent = meta.hint;
+        $("relayLabel").textContent = mode === "dns" ? "DoH" : (status.activeRouteName || "Relay").slice(0, 12);
+
+        // Summary cards & stats
+        $("activeRouteName").textContent = status.activeRouteName || "Automatic";
+        $("activeRouteSub").textContent = status.activeRouteSubtitle || "Zero-Server · Full Speed / Full Mask";
+
+        const badges = [];
+        if (status.effectiveTrafficPadding) badges.push("Traffic Padding");
+        if (status.effectiveMultiHop) badges.push("Multi-Hop");
+        if (s.blockAds) badges.push("Ads");
+        if (s.blockTrackers) badges.push("Trackers");
+        $("activeProtectionSummary").textContent = badges.length ? badges.join(" · ") : "Standard";
+        const splitLabel = routing.splitMode === "include" ? "Include Only" : "Exclude";
+        const appCount = (routing.selectedAppIds || []).length;
+        $("activeSplitSummary").textContent = splitLabel + " · " + appCount + " apps · " + ((routing.customRules || []).length) + " custom rules";
+
+        $("statProxied").textContent = String(stats.proxiedRequests || 0);
+        $("statBypassed").textContent = String(stats.bypassedRequests || 0);
+        $("statBlocked").textContent = String(stats.blockedAdsAndTrackers || 0);
+        const filterParts = [];
+        if (s.blockAds) filterParts.push("Ads");
+        if (s.blockTrackers) filterParts.push("Trackers");
+        $("statFilterMeta").textContent = "One Browser filters: " + (filterParts.length ? filterParts.join(" + ") : "Off");
+
+        // Zero-server routes
+        const serversList = $("serversList");
+        clearEl(serversList);
+        (status.servers || []).forEach((srv) => {
+          const row = document.createElement("div");
+          row.className = "row row-clickable";
+          const main = document.createElement("div");
+          main.className = "row-main";
+          const title = document.createElement("div");
+          title.className = "row-title";
+          title.textContent = srv.name + " ";
+          if (srv.stealthRecommended) {
+            title.appendChild(makeBadge("Full Mask", "badge-teal"));
+          }
+          const sub = document.createElement("div");
+          sub.className = "row-sub";
+          sub.textContent = srv.city;
+          main.appendChild(title);
+          main.appendChild(sub);
+          row.appendChild(main);
+
+          if (status.activeRouteId === srv.id) {
+            const chk = document.createElement("span");
+            chk.className = "check-mark";
+            chk.textContent = "✓";
+            row.appendChild(chk);
+          }
+          row.addEventListener("click", () => patchSettings({ serverId: srv.id }));
+          serversList.appendChild(row);
+        });
+
+        // Custom Profiles
+        const profilesList = $("customProfilesList");
+        clearEl(profilesList);
+        const customProfiles = status.customProfiles || [];
+        if (customProfiles.length === 0) {
+          const emptyRow = document.createElement("div");
+          emptyRow.className = "row";
+          const sub = document.createElement("div");
+          sub.className = "row-sub";
+          sub.textContent = "No custom profiles imported yet. Paste or load a .ovpn, .conf, vless://, or hy2:// config below.";
+          emptyRow.appendChild(sub);
+          profilesList.appendChild(emptyRow);
+        } else {
+          customProfiles.forEach((prof) => {
+            const row = document.createElement("div");
+            row.className = "row row-clickable";
+            const main = document.createElement("div");
+            main.className = "row-main";
+            const title = document.createElement("div");
+            title.className = "row-title";
+            title.textContent = prof.name + " ";
+            if (prof.isFullMaskCapable) title.appendChild(makeBadge("Full Mask", "badge-teal"));
+            const sub = document.createElement("div");
+            sub.className = "row-sub";
+            sub.textContent = prof.protocol + " · " + prof.host + ":" + prof.port;
+            main.appendChild(title);
+            main.appendChild(sub);
+            row.appendChild(main);
+
+            const actions = document.createElement("div");
+            actions.style.display = "flex";
+            actions.style.alignItems = "center";
+            actions.style.gap = "8px";
+            if (status.activeRouteId === prof.id) {
+              const chk = document.createElement("span");
+              chk.className = "check-mark";
+              chk.textContent = "✓";
+              actions.appendChild(chk);
+            }
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "btn btn-danger";
+            delBtn.textContent = "Remove";
+            delBtn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              patchSettings({ removeProfileId: prof.id });
+            });
+            actions.appendChild(delBtn);
+            row.appendChild(actions);
+            row.addEventListener("click", () => patchSettings({ serverId: prof.id }));
+            profilesList.appendChild(row);
+          });
+        }
+
+        // Split Tunneling
+        $("splitExcludeBtn").classList.toggle("active", routing.splitMode !== "include");
+        $("splitIncludeBtn").classList.toggle("active", routing.splitMode === "include");
+        $("regionalCountSub").textContent = (lists.regionalDirectCount || 64) + " regional domain suffixes routed directly in Full Mask";
+        setToggleState($("regionalDirectToggle"), !!routing.bypassRegionalDirect, false);
+        setToggleState($("lanBypassToggle"), !!routing.bypassLan, false);
+        renderAppPacks();
+        renderCustomRules();
+
+        // Settings
+        $("anonymousIdText").textContent = status.anonymousId || "0000 0000 0000 0000";
+        if (s.dns) {
+          $("dnsProviderSelect").value = s.dns.provider || "cloudflare-malware";
+          $("dnsEndpointSub").textContent = s.dns.endpoint || "";
+        }
+        $("adListSub").textContent = (lists.adDomainCount || 78) + " ad & pop-under domains (off by default)";
+        $("trackerListSub").textContent = (lists.trackerDomainCount || 72) + " analytics & pixel domains (off by default)";
+        setToggleState($("blockAdsToggle"), !!s.blockAds, false);
+        setToggleState($("blockTrackersToggle"), !!s.blockTrackers, false);
+
+        $("protocolSelect").value = s.protocol || "auto-stealth";
+        const autoPadding = mode === "mask";
+        $("paddingAutoBadge").style.display = autoPadding ? "inline-flex" : "none";
+        setToggleState($("trafficPaddingToggle"), !!status.effectiveTrafficPadding, autoPadding);
+        setToggleState($("killSwitchToggle"), !!s.killSwitch, false);
+        setToggleState($("postQuantumToggle"), !!s.postQuantum, false);
+        setToggleState($("tlsFragToggle"), !!tactics.tlsFragment, false);
+        setToggleState($("hotSwapToggle"), !!tactics.autoHotSwapOnNetworkChange, false);
+
+        const multiHopLocked = mode !== "mask";
+        setToggleState($("multiHopToggle"), !!status.effectiveMultiHop, multiHopLocked);
+        $("multiHopToggle").disabled = multiHopLocked;
+        const hopBadge = $("multiHopSummaryBadge");
+        if (status.effectiveMultiHop) {
+          hopBadge.textContent = "Multi-Hop Active";
+          hopBadge.className = "badge badge-teal";
+        } else if (multiHopLocked) {
+          hopBadge.textContent = "Full Mask Only";
+          hopBadge.className = "badge";
+        } else {
+          hopBadge.textContent = "Multi-Hop Off";
+          hopBadge.className = "badge";
+        }
+        $("multiHopSub").textContent = multiHopLocked
+          ? "Switch to Full Mask mode to enable Multi-Hop routing through two independent relays."
+          : "Route through two independent relays in Full Mask mode.";
+        $("footerVersion").textContent =
+          "One VPN Core " + (status.version || "0.1.0") + " · Non-GPL (" + (status.adapterLicense || "MIT") + ") · Loopback " + (status.controlAddr || "127.0.0.1:10809");
+      }
+
+      function renderAppPacks() {
+        const query = ($("appSearchInput").value || "").trim().toLowerCase();
+        const container = $("appPacksList");
+        clearEl(container);
+        const selected = new Set(((currentStatus.settings || {}).routing || {}).selectedAppIds || []);
+        (currentStatus.appPacks || []).forEach((pack) => {
+          if (query && !pack.name.toLowerCase().includes(query) && !pack.id.toLowerCase().includes(query)) return;
+          const row = document.createElement("div");
+          row.className = "row";
+          const main = document.createElement("div");
+          main.className = "row-main";
+          const title = document.createElement("div");
+          title.className = "row-title";
+          title.textContent = pack.name;
+          const sub = document.createElement("div");
+          sub.className = "row-sub";
+          sub.textContent = pack.subtitle;
+          main.appendChild(title);
+          main.appendChild(sub);
+          const toggle = document.createElement("button");
+          toggle.type = "button";
+          toggle.className = "toggle" + (selected.has(pack.id) ? " on" : "");
+          toggle.setAttribute("aria-label", "Toggle " + pack.name);
+          toggle.addEventListener("click", () => {
+            const next = new Set(selected);
+            if (next.has(pack.id)) next.delete(pack.id);
+            else next.add(pack.id);
+            patchSettings({ selectedAppIds: Array.from(next).sort() });
+          });
+          row.appendChild(main);
+          row.appendChild(toggle);
+          container.appendChild(row);
+        });
+      }
+
+      function renderCustomRules() {
+        const container = $("customRulesList");
+        clearEl(container);
+        const rules = ((currentStatus.settings || {}).routing || {}).customRules || [];
+        rules.forEach((rule) => {
+          const row = document.createElement("div");
+          row.className = "row";
+          const label = document.createElement("div");
+          label.className = "row-title mono";
+          label.style.fontSize = "13.5px";
+          label.textContent = rule;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn btn-danger";
+          btn.textContent = "Remove";
+          btn.addEventListener("click", () => {
+            patchSettings({ customRules: rules.filter((r) => r !== rule) });
+          });
+          row.appendChild(label);
+          row.appendChild(btn);
+          container.appendChild(row);
+        });
+      }
+
+      async function fetchStatus() {
+        try {
+          const res = await fetch(apiBase + "/api/status", { cache: "no-store" });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const data = await res.json();
+          daemonOnline = true;
+          render(data);
+        } catch (_) {
+          daemonOnline = false;
+          render(currentStatus);
+        }
+      }
+
+      async function setMode(mode) {
+        if (!daemonOnline) {
+          const copy = JSON.parse(JSON.stringify(currentStatus));
+          copy.mode = mode;
+          copy.connected = mode !== "off";
+          copy.tunnelMode = mode === "dns" ? "dns-only" : "full-tunnel";
+          copy.routingProfile = mode === "mask" ? "full-mask" : "full-speed";
+          copy.effectiveTrafficPadding = !!copy.settings.trafficPadding || mode === "mask";
+          copy.effectiveMultiHop = !!(copy.settings.multiHop && copy.settings.multiHop.enabled) && mode === "mask";
+          render(copy);
+          return;
+        }
+        try {
+          const res = await fetch(apiBase + "/api/mode", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ mode: mode })
+          });
+          if (res.ok) {
+            render(await res.json());
+          }
+        } catch (_) {
+          fetchStatus();
+        }
+      }
+
+      async function patchSettings(patch) {
+        if (!daemonOnline) {
+          const copy = JSON.parse(JSON.stringify(currentStatus));
+          const s = copy.settings;
+          if (patch.serverId) {
+            s.serverId = patch.serverId;
+            copy.activeRouteId = patch.serverId;
+            const found = (copy.servers || []).find((x) => x.id === patch.serverId);
+            if (found) {
+              copy.activeRouteName = found.name;
+              copy.activeRouteSubtitle = found.city;
+            }
+          }
+          if (patch.blockAds !== undefined) s.blockAds = patch.blockAds;
+          if (patch.blockTrackers !== undefined) s.blockTrackers = patch.blockTrackers;
+          if (patch.trafficPadding !== undefined) s.trafficPadding = patch.trafficPadding;
+          if (patch.killSwitch !== undefined) s.killSwitch = patch.killSwitch;
+          if (patch.postQuantum !== undefined) s.postQuantum = patch.postQuantum;
+          if (patch.tlsFragmentation !== undefined) s.tactics.tlsFragment = patch.tlsFragmentation;
+          if (patch.autoHotSwap !== undefined) s.tactics.autoHotSwapOnNetworkChange = patch.autoHotSwap;
+          if (patch.multiHop !== undefined) s.multiHop.enabled = patch.multiHop;
+          if (patch.splitMode !== undefined) s.routing.splitMode = patch.splitMode;
+          if (patch.regionalDirectBypass !== undefined) s.routing.bypassRegionalDirect = patch.regionalDirectBypass;
+          if (patch.lanBypass !== undefined) s.routing.bypassLan = patch.lanBypass;
+          if (patch.selectedAppIds !== undefined) s.routing.selectedAppIds = patch.selectedAppIds;
+          if (patch.customRules !== undefined) s.routing.customRules = patch.customRules;
+          if (patch.preferredProtocol !== undefined) s.protocol = patch.preferredProtocol;
+          if (patch.dnsProvider !== undefined) s.dns.provider = patch.dnsProvider;
+          copy.effectiveTrafficPadding = !!s.trafficPadding || copy.mode === "mask";
+          copy.effectiveMultiHop = !!s.multiHop.enabled && copy.mode === "mask";
+          render(copy);
+          return;
+        }
+        try {
+          const res = await fetch(apiBase + "/api/settings", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(patch)
+          });
+          if (res.ok) {
+            render(await res.json());
+          }
+        } catch (_) {
+          fetchStatus();
+        }
+      }
+
+      // 4-detent Master Switch pointer & keyboard interaction
+      const track = $("masterTrack");
+      function stopFromClientX(clientX) {
+        const rect = track.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(0.9999, (clientX - rect.left) / rect.width));
+        return Math.min(3, Math.max(0, Math.floor(ratio * 4)));
+      }
+      track.addEventListener("pointerdown", (e) => {
+        dragging = true;
+        track.setPointerCapture(e.pointerId);
+        dragStop = stopFromClientX(e.clientX);
+        updateSwitchThumb(dragStop, true);
+      });
+      track.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        dragStop = stopFromClientX(e.clientX);
+        updateSwitchThumb(dragStop, true);
+      });
+      track.addEventListener("pointerup", (e) => {
+        if (!dragging) return;
+        dragging = false;
+        dragStop = stopFromClientX(e.clientX);
+        updateSwitchThumb(dragStop, false);
+        setMode(MODES[dragStop]);
+      });
+      track.addEventListener("keydown", (e) => {
+        const idx = MODES.indexOf(currentStatus.mode || "off");
+        if (e.key === "ArrowRight") { e.preventDefault(); setMode(MODES[Math.min(3, idx + 1)]); }
+        else if (e.key === "ArrowLeft") { e.preventDefault(); setMode(MODES[Math.max(0, idx - 1)]); }
+        else if (e.key === "Home") { e.preventDefault(); setMode("off"); }
+        else if (e.key === "End") { e.preventDefault(); setMode("mask"); }
+      });
+
+      // Import config (paste or file picker)
+      $("importFileInput").addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          $("importInput").value = String(reader.result || "");
+        };
+        reader.readAsText(file);
+      });
+
+      $("importSubmitBtn").addEventListener("click", async () => {
+        const raw = $("importInput").value.trim();
+        const feedback = $("importFeedback");
+        if (!raw) {
+          feedback.textContent = "Paste a configuration or load a .ovpn / .conf file first.";
+          return;
+        }
+        if (!daemonOnline) {
+          feedback.textContent = "Start onevpn-core --ui to validate and import profiles.";
+          return;
+        }
+        try {
+          const res = await fetch(apiBase + "/api/import", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ config: raw })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            feedback.textContent = data.error || "Import failed.";
+            return;
+          }
+          $("importInput").value = "";
+          let msg = "Imported " + data.profile.name + " (" + data.profile.protocol + ").";
+          if (data.profile.warnings && data.profile.warnings.length) {
+            msg += " Notes: " + data.profile.warnings.join("; ");
+          }
+          feedback.textContent = msg;
+          if (data.status) render(data.status);
+        } catch (_) {
+          feedback.textContent = "Could not reach onevpn-core companion API.";
+        }
+      });
+
+      // Split controls
+      $("splitExcludeBtn").addEventListener("click", () => patchSettings({ splitMode: "exclude" }));
+      $("splitIncludeBtn").addEventListener("click", () => patchSettings({ splitMode: "include" }));
+      $("regionalDirectToggle").addEventListener("click", () => {
+        const cur = !!((currentStatus.settings || {}).routing || {}).bypassRegionalDirect;
+        patchSettings({ regionalDirectBypass: !cur });
+      });
+      $("lanBypassToggle").addEventListener("click", () => {
+        const cur = !!((currentStatus.settings || {}).routing || {}).bypassLan;
+        patchSettings({ lanBypass: !cur });
+      });
+      $("appSearchInput").addEventListener("input", renderAppPacks);
+      $("customRuleForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const val = $("customRuleInput").value.trim().toLowerCase();
+        if (!val) return;
+        const rules = (((currentStatus.settings || {}).routing || {}).customRules || []).slice();
+        if (!rules.includes(val)) rules.push(val);
+        $("customRuleInput").value = "";
+        patchSettings({ customRules: rules });
+      });
+
+      // Settings controls
+      $("regenIdBtn").addEventListener("click", () => patchSettings({ regenerateAnonymousId: true }));
+      $("dnsProviderSelect").addEventListener("change", (e) => patchSettings({ dnsProvider: e.target.value }));
+      $("protocolSelect").addEventListener("change", (e) => patchSettings({ preferredProtocol: e.target.value }));
+      $("blockAdsToggle").addEventListener("click", () => patchSettings({ blockAds: !((currentStatus.settings || {}).blockAds) }));
+      $("blockTrackersToggle").addEventListener("click", () => patchSettings({ blockTrackers: !((currentStatus.settings || {}).blockTrackers) }));
+      $("trafficPaddingToggle").addEventListener("click", () => {
+        if (currentStatus.mode === "mask") return;
+        patchSettings({ trafficPadding: !((currentStatus.settings || {}).trafficPadding) });
+      });
+      $("killSwitchToggle").addEventListener("click", () => patchSettings({ killSwitch: !((currentStatus.settings || {}).killSwitch) }));
+      $("postQuantumToggle").addEventListener("click", () => patchSettings({ postQuantum: !((currentStatus.settings || {}).postQuantum) }));
+      $("tlsFragToggle").addEventListener("click", () => {
+        const cur = !!((currentStatus.settings || {}).tactics || {}).tlsFragment;
+        patchSettings({ tlsFragmentation: !cur });
+      });
+      $("hotSwapToggle").addEventListener("click", () => {
+        const cur = !!((currentStatus.settings || {}).tactics || {}).autoHotSwapOnNetworkChange;
+        patchSettings({ autoHotSwap: !cur });
+      });
+      $("multiHopToggle").addEventListener("click", () => {
+        if (currentStatus.mode !== "mask") return;
+        const cur = !!((currentStatus.settings || {}).multiHop || {}).enabled;
+        patchSettings({ multiHop: !cur });
+      });
+
+      render(currentStatus);
+      fetchStatus();
+      setInterval(fetchStatus, 2000);
+    })();
+  </script>
+</body>
+</html>

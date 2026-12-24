@@ -138,12 +138,23 @@ enum DNSProvider: String, CaseIterable, Identifiable, Codable {
 
     var endpoint: String {
         switch self {
-        case .cloudflareStandard: "https://cloudflare-dns.com/dns-query"
-        case .cloudflareMalware: "https://security.cloudflare-dns.com/dns-query"
-        case .cloudflareFamily: "https://family.cloudflare-dns.com/dns-query"
-        case .quad9: "https://dns.quad9.net/dns-query"
-        case .adguard: "https://dns.adguard-dns.com/dns-query"
-        case .system: "system"
+        case .cloudflareStandard: return "https://cloudflare-dns.com/dns-query"
+        case .cloudflareMalware: return "https://security.cloudflare-dns.com/dns-query"
+        case .cloudflareFamily: return "https://family.cloudflare-dns.com/dns-query"
+        case .quad9: return "https://dns.quad9.net/dns-query"
+        case .adguard: return "https://dns.adguard-dns.com/dns-query"
+        case .system: return "system"
+        }
+    }
+
+    var shortLabel: String {
+        switch self {
+        case .cloudflareStandard: return "1.1.1.1"
+        case .cloudflareMalware: return "1.1.1.2"
+        case .cloudflareFamily: return "1.1.1.3"
+        case .quad9: return "Quad9"
+        case .adguard: return "AdGuard"
+        case .system: return "DNS"
         }
     }
 }

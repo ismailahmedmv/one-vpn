@@ -1,0 +1,61 @@
+name: Browser Extension build
+
+# Uses the standard ubuntu-latest GitHub-hosted runner (free and unlimited on public repos).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "extensions/browser/**"
+      - "tools/routing/ad-domains.txt"
+      - "tools/routing/tracker-domains.txt"
+      - ".github/workflows/browser-ext.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "extensions/browser/**"
+      - "tools/routing/ad-domains.txt"
+      - "tools/routing/tracker-domains.txt"
+      - ".github/workflows/browser-ext.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-and-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate MV3 extension manifest, rulesets, and assets
+        run: python3 extensions/browser/validate_extension.py
+
+      - name: Package MV3 extension archive
+        run: |
+          (
+            cd extensions/browser
+            zip -r ../../one-vpn-browser-extension-mv3.zip \
+              manifest.json \
+              background.js \
+              popup.html \
+              popup.css \
+              popup.js \
+              options.html \
+              options.css \
+              options.js \
+              icons/ \
+              rules/ \
+              -x '*.DS_Store'
+          )
+          ls -lh one-vpn-browser-extension-mv3.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: one-vpn-browser-extension-mv3
+          retention-days: 7
+          if-no-files-found: error
+          path: one-vpn-browser-extension-mv3.zip

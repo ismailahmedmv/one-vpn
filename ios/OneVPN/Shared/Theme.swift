@@ -1,8 +1,12 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
-/// Explicit Light and Dark themes for One VPN, matching the Apple iOS 26
-/// Liquid Glass mockup (current pearl/aqua palette for Light, true OLED
-/// obsidian/emerald-teal palette for Dark).
+/// Explicit Light and Dark themes for One VPN, matching the Apple Liquid Glass
+/// palette (pearl/aqua for Light, true OLED obsidian/emerald-teal for Dark).
 enum AppTheme: String, CaseIterable, Identifiable {
     case light
     case dark
@@ -11,15 +15,15 @@ enum AppTheme: String, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .light: "Light"
-        case .dark: "Dark"
+        case .light: return "Light"
+        case .dark: return "Dark"
         }
     }
 
     var colorScheme: ColorScheme {
         switch self {
-        case .light: .light
-        case .dark: .dark
+        case .light: return .light
+        case .dark: return .dark
         }
     }
 }
@@ -27,6 +31,36 @@ enum AppTheme: String, CaseIterable, Identifiable {
 enum OnePalette {
     static let tealLight = Color(red: 0.04, green: 0.52, blue: 0.56)
     static let tealDark = Color(red: 0.25, green: 0.78, blue: 0.88)
+
+    static var groupedBackground: Color {
+        #if canImport(UIKit)
+        return Color(uiColor: .systemGroupedBackground)
+        #elseif canImport(AppKit)
+        return Color(nsColor: .windowBackgroundColor)
+        #else
+        return Color.white
+        #endif
+    }
+
+    static var secondaryCardBackground: Color {
+        #if canImport(UIKit)
+        return Color(uiColor: .secondarySystemGroupedBackground)
+        #elseif canImport(AppKit)
+        return Color(nsColor: .controlBackgroundColor)
+        #else
+        return Color.white
+        #endif
+    }
+
+    static var tertiaryLabel: Color {
+        #if canImport(UIKit)
+        return Color(uiColor: .tertiaryLabel)
+        #elseif canImport(AppKit)
+        return Color(nsColor: .tertiaryLabelColor)
+        #else
+        return Color.secondary
+        #endif
+    }
 
     static func teal(for scheme: ColorScheme) -> Color {
         scheme == .dark ? tealDark : tealLight
@@ -45,7 +79,7 @@ enum OnePalette {
                 colors: [
                     Color(red: 0.84, green: 0.96, blue: 0.94),
                     Color(red: 0.87, green: 0.95, blue: 0.98),
-                    Color(uiColor: .systemGroupedBackground)
+                    groupedBackground
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottom
@@ -55,7 +89,7 @@ enum OnePalette {
                 colors: [
                     Color(red: 0.99, green: 0.94, blue: 0.85),
                     Color(red: 0.98, green: 0.96, blue: 0.92),
-                    Color(uiColor: .systemGroupedBackground)
+                    groupedBackground
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottom
@@ -65,7 +99,7 @@ enum OnePalette {
                 colors: [
                     Color(red: 0.91, green: 0.95, blue: 0.97),
                     Color(red: 0.92, green: 0.93, blue: 0.98),
-                    Color(uiColor: .systemGroupedBackground)
+                    groupedBackground
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottom
@@ -100,6 +134,16 @@ enum OnePalette {
                 startPoint: .topLeading,
                 endPoint: .bottom
             )
+        @unknown default:
+            return LinearGradient(
+                colors: [
+                    Color(red: 0.91, green: 0.95, blue: 0.97),
+                    Color(red: 0.92, green: 0.93, blue: 0.98),
+                    groupedBackground
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottom
+            )
         }
     }
 }
@@ -111,12 +155,12 @@ enum ConnectionVisualState {
 }
 
 extension View {
-    /// Liquid Glass on iOS 26 and later, frosted material with subtle specular
-    /// rim highlight on iOS 17–25.
+    /// Liquid Glass on iOS 26 / macOS 26 and later, frosted material with subtle
+    /// specular rim highlight on earlier versions.
     @ViewBuilder
     func oneGlass<S: InsettableShape>(in shape: S) -> some View {
         #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, macOS 26.0, *) {
             self.glassEffect(.regular.interactive(), in: shape)
         } else {
             self.background(.regularMaterial, in: shape)

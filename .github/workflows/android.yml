@@ -1,27 +1,52 @@
 name: Android build
 
 # Uses the standard ubuntu-latest GitHub-hosted runner (free and unlimited on public repos).
-# Kept manual until the Android Kotlin/Compose source files are added.
 on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - "tools/**"
+      - ".github/workflows/android.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "android/**"
+      - "tools/**"
+      - ".github/workflows/android.yml"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build:
+  build-and-test:
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: android
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build debug APK
-        run: ./gradlew --no-daemon :app:assembleDebug
+
+      - name: Run unit tests and build debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+
       - uses: actions/upload-artifact@v4
         with:
           name: one-vpn-debug-apk
           retention-days: 7
+          if-no-files-found: error
           path: android/app/build/outputs/apk/debug/*.apk

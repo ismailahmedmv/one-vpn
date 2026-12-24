@@ -4,9 +4,24 @@ name: iOS build
 on:
   push:
     branches: [main]
+    paths:
+      - "ios/**"
+      - "tools/**"
+      - ".github/workflows/ios.yml"
   pull_request:
     branches: [main]
+    paths:
+      - "ios/**"
+      - "tools/**"
+      - ".github/workflows/ios.yml"
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-and-test:
@@ -20,7 +35,7 @@ jobs:
       - name: Generate Xcode project
         working-directory: ios
         run: |
-          brew install xcodegen
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen generate
 
       - name: Build and run unit tests on iOS Simulator

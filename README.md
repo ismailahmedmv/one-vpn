@@ -1,6 +1,6 @@
 # One VPN
 
-An open-source, free, zero-server-cost privacy VPN built with native Apple iOS 26 Liquid Glass aesthetics and adaptive routing for restricted networks. Currently implemented for **iPhone & iPad**, scaffolded for **Android**, and architected for **macOS, Windows, Linux, and MV3 browser extensions (Chrome/Edge/Brave/Firefox)**.
+An open-source, free, zero-server-cost privacy VPN with native **iPhone, iPad, macOS, and Android** apps, a zero-dependency non-GPL **Go core & desktop console** (**Windows, Linux, macOS**), and a **Manifest V3 browser extension** (**Chrome, Edge, Brave, Firefox**).
 
 - **Full Speed** (default): Direct, low-latency encrypted routing via Cloudflare MASQUE / WARP and WireGuard.
 - **Full Mask**: Obfuscated transport routing via Tor bridges (`WebTunnel` HTTPS camouflage and `Snowflake` WebRTC), optional `VLESS + Reality` / `Hysteria 2` custom profiles, TLS fragmentation, **automatic Traffic Padding**, optional **Multi-Hop** (under `Advanced Options`), and regional direct routing.
@@ -17,13 +17,15 @@ Licensed under the [MIT License](LICENSE). All shipping dependencies follow a st
   open OneVPN.xcodeproj
   ```
   Configure your Apple `DEVELOPMENT_TEAM` locally inside Xcode or in a gitignored `ios/LocalSigning.xcconfig` file for Release/TestFlight signing. Debug Simulator builds and unit tests run with no signing profile required.
-- **Android** (planned client; Gradle wrapper & shared assets ready):
-  Open `android/` in Android Studio once Android source files are added.
-- **GitHub Actions**: `.github/workflows/ios.yml` (`macos-15`, standard runner), `.github/workflows/testflight.yml` (`macos-15`, manual release), and `.github/workflows/android.yml` (`ubuntu-latest`, standard runner) all use **standard GitHub-hosted runners**, which are free with unlimited minutes on public repositories.
+- **macOS** (macOS 14+, SwiftUI + `MenuBarExtra` + `NEPacketTunnelProvider`): `cd macos && xcodegen generate && open OneVPNMac.xcodeproj`.
+- **Android** (`minSdk 26`, `compileSdk 36`, Kotlin / Jetpack Compose + `VpnService`): `cd android && ./gradlew :app:testDebugUnitTest :app:assembleDebug`.
+- **Go Core & Desktop Console** (Go 1.22, zero external deps): `cd core/go && go test -race ./... && go run ./cmd/onevpn-core --ui`.
+- **Browser Extension (MV3 — Chrome, Edge, Brave, Firefox)**: Load unpacked `extensions/browser/` (validate with `python3 extensions/browser/validate_extension.py`).
+- **GitHub Actions (7 workflows, free standard runners only)**: `ios.yml`, `macos.yml`, `android.yml`, `desktop-core.yml`, `browser-ext.yml`, `guardrails.yml`, and manual `testflight.yml` (`macos-15`, `ubuntu-latest`, `windows-latest`, all artifacts `retention-days: 7`).
 
 ## Shared Routing Lists & Zero-Server Catalog
 
-`tools/build_routing_lists.py` validates and syncs the shared files into both `ios/OneVPN/Resources/` and `android/app/src/main/assets/`:
+`tools/build_routing_lists.py` validates and syncs the shared files across `ios/OneVPN/Resources/`, `android/app/src/main/assets/`, `core/go/pkg/routing/lists/`, and verifies DNR parity in `extensions/browser/rules/`:
 
 - `tools/routing/regional-direct-domains.txt` — 64 regional domain suffixes routed directly when **Full Mask** regional split routing is enabled.
 - `tools/routing/ad-domains.txt` — 78 ad & pop-under domains (optional DNS blocklist adapted from One Browser).
@@ -36,12 +38,14 @@ python3 tools/build_routing_lists.py
 
 ## Layout
 
-- `ios/` — Native Swift / SwiftUI app (`OneVPN`, Light & Dark Liquid Glass themes, 4-detent `Off / DNS / Speed / Mask` master switch), `NEPacketTunnelProvider` extension (`OneVPNTunnel`), Dynamic Island Live Activity (`OneVPNWidgets`), unit tests (`OneVPNTests`), and UI tests (`OneVPNUITests`).
-- `android/` — Gradle wrapper and synced assets for the upcoming Kotlin / Jetpack Compose client (`VpnService`).
-- `docs/plan.md` — Full roadmap, **Universal OS Coverage Matrix** (iOS/iPadOS, Android, macOS, Windows, Linux, Chrome/MV3 extensions), license audit, and open-source learnings.
-- `core/` — Non-GPL tunnel core JSON contract (`schemas/tunnel-config.schema.json`) and open-source engine architecture notes.
-- `tools/` — Shared routing validator and generator.
-- `docs/` — Roadmap (`plan.md`), license audit, open-source reference learnings (`orbot-apple`, `usque`), visual switch mockups (`mockups/`), and interactive prototype (`mockup.html`).
+- `ios/` — Native Swift / SwiftUI app (`OneVPN`, Light & Dark Liquid Glass themes, 4-detent `Off / DNS / Speed / Mask` master switch), `NEPacketTunnelProvider` (`OneVPNTunnel`), Dynamic Island Live Activity (`OneVPNWidgets`), `OneVPNTests`, and `OneVPNUITests`.
+- `macos/` — Native SwiftUI macOS client (`OneVPNMac` + `MenuBarExtra`), `OneVPNMacTunnel`, and `OneVPNMacTests` sharing `ios/OneVPN/` core logic.
+- `android/` — Native Kotlin / Jetpack Compose client (`app.onevpn`), dual-stack `VpnService` with OS-level per-app split tunneling, Quick Settings tile, and JVM unit tests.
+- `core/` — Non-GPL zero-dependency Go 1.22 core (`core/go/`), loopback Control API + HTTP CONNECT / SOCKS5 proxy, tunnel JSON contract, and open-source engine architecture notes.
+- `desktop/` — Self-contained Liquid Glass desktop console (`desktop/ui/index.html`) plus Windows (`Wintun` launcher) and Linux (`systemd` / `.desktop`) packaging templates.
+- `extensions/browser/` — Manifest V3 extension for Chrome, Edge, Brave, and Firefox with 4 optional One Browser privacy shields (off by default) and `validate_extension.py`.
+- `tools/` — Shared routing validator/sync (`build_routing_lists.py --check`) and repo guardrail checker (`check_guardrails.py`).
+- `docs/` — Roadmap (`plan.md`), Security/Speed/Feature QA report (`qa-report.md`), icon & switch mockups (`mockups/`), and interactive prototype (`mockup.html`).
 
 ## Project Principles
 

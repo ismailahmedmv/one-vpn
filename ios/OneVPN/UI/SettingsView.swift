@@ -6,6 +6,10 @@ struct SettingsView: View {
 
     @State private var showAdvanced = false
 
+    private var isFullMaskActive: Bool {
+        settings.routingProfile == .fullMask && settings.tunnelMode == .fullTunnel
+    }
+
     var body: some View {
         @Bindable var settings = settings
         NavigationStack {
@@ -114,7 +118,6 @@ struct SettingsView: View {
                 }
 
                 Section("Privacy & Security") {
-                    let fullMaskActive = settings.routingProfile == .fullMask && settings.tunnelMode == .fullTunnel
                     iconToggle(
                         "Kill Switch",
                         systemName: "shield.slash.fill",
@@ -129,7 +132,7 @@ struct SettingsView: View {
                         bottom: Color(red: 0.35, green: 0.34, blue: 0.84),
                         isOn: $settings.postQuantum
                     )
-                    Toggle(isOn: fullMaskActive ? .constant(true) : $settings.trafficPadding) {
+                    Toggle(isOn: isFullMaskActive ? .constant(true) : $settings.trafficPadding) {
                         HStack(spacing: 12) {
                             settingsIcon(
                                 systemName: "waveform.path",
@@ -139,7 +142,7 @@ struct SettingsView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Traffic Padding")
                                 Text(
-                                    fullMaskActive
+                                    isFullMaskActive
                                         ? "Active automatically in Full Mask (~20–100%+ extra data)"
                                         : "Adds dummy packets to hide timing (~20–100%+ extra data)"
                                 )
@@ -149,7 +152,7 @@ struct SettingsView: View {
                         }
                     }
                     .tint(OnePalette.accentGreen(for: colorScheme))
-                    .disabled(fullMaskActive)
+                    .disabled(isFullMaskActive)
                     iconToggle(
                         "Face ID Lock",
                         systemName: "faceid",
@@ -161,11 +164,11 @@ struct SettingsView: View {
 
                 Section("Advanced") {
                     DisclosureGroup("Advanced Options", isExpanded: $showAdvanced) {
-                        Toggle(isOn: $settings.multiHop) {
+                        Toggle(isOn: isFullMaskActive ? $settings.multiHop : .constant(false)) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Multi-Hop Routing")
                                 Text(
-                                    settings.routingProfile == .fullMask
+                                    isFullMaskActive
                                         ? "Route through two independent relays"
                                         : "Available in Full Mask mode only"
                                 )
@@ -174,7 +177,7 @@ struct SettingsView: View {
                             }
                         }
                         .tint(OnePalette.accentGreen(for: colorScheme))
-                        .disabled(settings.routingProfile != .fullMask || settings.tunnelMode != .fullTunnel)
+                        .disabled(!isFullMaskActive)
                     }
                 }
 

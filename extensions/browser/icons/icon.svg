@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="16" y1="8" x2="112" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#27b3c4"/>
+      <stop offset="52%" stop-color="#0d9488"/>
+      <stop offset="100%" stop-color="#0a74eb"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="64" y1="8" x2="64" y2="68" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.44"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.0"/>
+    </linearGradient>
+    <linearGradient id="shieldFill" x1="64" y1="28" x2="64" y2="100" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#e4f7f8" stop-opacity="0.88"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bg)"/>
+  <rect x="6.75" y="6.75" width="114.5" height="114.5" rx="27.25" stroke="#ffffff" stroke-opacity="0.42" stroke-width="1.5"/>
+  <path d="M34 10h60c14 0 24 10 24 24v16c-22 14-86 14-108 0V34c0-14 10-24 24-24z" fill="url(#sheen)"/>
+  <path d="M64 27L94 39.5V63.5C94 82.5 81.2 95.8 64 101.5C46.8 95.8 34 82.5 34 63.5V39.5L64 27Z" fill="url(#shieldFill)"/>
+  <path d="M53.5 64.5L61 72L75.5 56" stroke="#0d8b8c" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

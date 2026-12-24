@@ -1,0 +1,114 @@
+name: OneVPNMac
+options:
+  bundleIdPrefix: app.onevpn.mac
+  deploymentTarget:
+    macOS: "14.0"
+targets:
+  OneVPNMac:
+    type: application
+    platform: macOS
+    sources:
+      - path: OneVPNMac
+      - path: ../ios/OneVPN/Shared/ProtocolModels.swift
+      - path: ../ios/OneVPN/Shared/ProtocolParser.swift
+      - path: ../ios/OneVPN/Shared/AppRulePacks.swift
+      - path: ../ios/OneVPN/Shared/RoutingRules.swift
+      - path: ../ios/OneVPN/Shared/Theme.swift
+      - path: ../ios/OneVPN/Settings/AppSettings.swift
+      - path: ../ios/OneVPN/VPN/ServerCatalog.swift
+      - path: ../ios/OneVPN/Resources
+        buildPhase: resources
+    dependencies:
+      - target: OneVPNMacTunnel
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.onevpn.mac
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: "One VPN"
+        INFOPLIST_KEY_LSApplicationCategoryType: "public.app-category.utilities"
+        SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        COMBINE_HIDPI_IMAGES: YES
+      configs:
+        Debug:
+          CODE_SIGNING_ALLOWED: NO
+          CODE_SIGNING_REQUIRED: NO
+          CODE_SIGN_IDENTITY: ""
+          ENABLE_HARDENED_RUNTIME: NO
+          ENABLE_APP_SANDBOX: NO
+        Release:
+          CODE_SIGN_STYLE: Automatic
+          CODE_SIGN_ENTITLEMENTS: OneVPNMac/OneVPNMac.entitlements
+          ENABLE_HARDENED_RUNTIME: YES
+
+  OneVPNMacTunnel:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: OneVPNMacTunnel
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.onevpn.mac.tunnel
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: OneVPNMacTunnel/Info.plist
+        SWIFT_VERSION: "5.0"
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks"
+      configs:
+        Debug:
+          CODE_SIGNING_ALLOWED: NO
+          CODE_SIGNING_REQUIRED: NO
+          CODE_SIGN_IDENTITY: ""
+          ENABLE_HARDENED_RUNTIME: NO
+          ENABLE_APP_SANDBOX: NO
+        Release:
+          CODE_SIGN_STYLE: Automatic
+          CODE_SIGN_ENTITLEMENTS: OneVPNMacTunnel/OneVPNMacTunnel.entitlements
+          ENABLE_HARDENED_RUNTIME: YES
+
+  OneVPNMacTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: OneVPNMacTests
+      - path: OneVPNMac/VPN/VPNStore.swift
+      - path: ../ios/OneVPN/Shared/ProtocolModels.swift
+      - path: ../ios/OneVPN/Shared/ProtocolParser.swift
+      - path: ../ios/OneVPN/Shared/AppRulePacks.swift
+      - path: ../ios/OneVPN/Shared/RoutingRules.swift
+      - path: ../ios/OneVPN/Shared/Theme.swift
+      - path: ../ios/OneVPN/Settings/AppSettings.swift
+      - path: ../ios/OneVPN/VPN/ServerCatalog.swift
+      - path: ../ios/OneVPN/Resources
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.onevpn.mac.tests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+      configs:
+        Debug:
+          CODE_SIGNING_ALLOWED: NO
+          CODE_SIGNING_REQUIRED: NO
+          CODE_SIGN_IDENTITY: ""
+          ENABLE_HARDENED_RUNTIME: NO
+          ENABLE_APP_SANDBOX: NO
+
+schemes:
+  OneVPNMac:
+    build:
+      targets:
+        OneVPNMac: all
+        OneVPNMacTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - OneVPNMacTests
+    archive:
+      config: Release

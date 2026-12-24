@@ -1,0 +1,4 @@
+# Keep One VPN model classes and service entrypoints intact under R8.
+-keep class app.onevpn.model.** { *; }
+-keep class app.onevpn.vpn.OneVpnService { *; }
+-keep class app.onevpn.vpn.OneVpnTileService { *; }

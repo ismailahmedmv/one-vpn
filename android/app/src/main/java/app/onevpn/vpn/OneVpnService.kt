@@ -1,0 +1,380 @@
+package app.onevpn.vpn
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.net.IpPrefix
+import android.net.VpnService
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import app.onevpn.MainActivity
+import app.onevpn.R
+import app.onevpn.data.AppSettings
+import app.onevpn.data.RoutingRules
+import app.onevpn.data.ServerCatalog
+import app.onevpn.data.SettingsSnapshot
+import app.onevpn.model.ConnectionState
+import app.onevpn.model.MasterStop
+import app.onevpn.model.SplitTunnelMode
+import app.onevpn.model.TunnelMode
+import java.net.InetAddress
+
+/**
+ * Native Android [VpnService] providing OS-level per-app split tunneling
+ * (`addDisallowedApplication` / `addAllowedApplication`), LAN route exclusions,
+ * encrypted DNS selection, and a clean [TunnelCoreAdapter] boundary for future
+ * non-GPL `.aar` transport cores.
+ */
+class OneVpnService : VpnService() {
+
+    private var tunnelInterface: ParcelFileDescriptor? = null
+    private var coreAdapter: TunnelCoreAdapter = LocalFallbackTunnelAdapter()
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopTunnel()
+                return START_NOT_STICKY
+            }
+
+            ACTION_START -> {
+                val stopIndex = intent.getIntExtra(EXTRA_MASTER_STOP, MasterStop.FULL_SPEED.index)
+                val requestedStop = MasterStop.fromIndex(stopIndex)
+                if (requestedStop == MasterStop.OFF) {
+                    stopTunnel()
+                    return START_NOT_STICKY
+                }
+                startTunnel(requestedStop)
+                return START_STICKY
+            }
+
+            else -> {
+                // Handle Android "Always-on VPN" starts where action may be null or SERVICE_INTERFACE.
+                val settings = AppSettings.fromContext(this)
+                val snap = settings.current
+                val restoredStop = when {
+                    snap.tunnelMode == TunnelMode.DNS_ONLY -> MasterStop.DNS_ONLY
+                    snap.routingProfile.isFullMask -> MasterStop.FULL_MASK
+                    else -> MasterStop.FULL_SPEED
+                }
+                startTunnel(restoredStop)
+                return START_STICKY
+            }
+        }
+    }
+
+    override fun onRevoke() {
+        stopTunnel()
+        super.onRevoke()
+    }
+
+    override fun onDestroy() {
+        stopTunnel()
+        super.onDestroy()
+    }
+
+    private fun startTunnel(stop: MasterStop) {
+        val settings = AppSettings.fromContext(this)
+        val catalog = ServerCatalog.fromAssets(assets)
+        val rules = RoutingRules.fromAssets(assets)
+        val controller = VpnSessionController(settings, catalog, rules)
+        val snap = settings.current
+        val target = controller.resolveTarget()
+
+        OneVpnRuntime.publish(
+            state = ConnectionState.Connecting(
+                attempt = 1,
+                protocolUsed = target.protocol,
+                message = if (stop == MasterStop.DNS_ONLY) {
+                    "Starting ${target.routeName}…"
+                } else {
+                    "Connecting via ${target.protocol.displayName}…"
+                },
+            ),
+            stop = stop,
+        )
+
+        ensureNotificationChannel()
+        val notification = buildNotification(
+            title = "One VPN · ${stop.displayName}",
+            subtitle = "${target.routeName} · ${target.protocol.displayName}",
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+
+        // Tear down any previous interface before building a fresh TUN session.
+        closeTunnelResources()
+
+        try {
+            val builder = buildVpnInterface(snap, stop)
+            val tun = builder.establish()
+                ?: throw IllegalStateException("VPN permission not granted or tunnel interface unavailable.")
+            tunnelInterface = tun
+
+            val coreConfig = TunnelCoreConfig(
+                tunnelMode = snap.tunnelMode,
+                routingProfile = snap.routingProfile,
+                protocol = target.protocol,
+                endpointHost = target.endpointHost,
+                endpointPort = target.endpointPort,
+                dnsProvider = snap.dnsProvider,
+                killSwitch = snap.killSwitch,
+                postQuantum = snap.postQuantum,
+                effectiveTrafficPadding = snap.effectiveTrafficPadding,
+                effectiveMultiHop = snap.effectiveMultiHop,
+                tlsFragmentation = snap.tlsFragmentation,
+                blockAds = snap.blockAds,
+                blockTrackers = snap.blockTrackers,
+                regionalDirectBypass = snap.regionalDirectBypass,
+                lanBypass = snap.lanBypass,
+                rawCustomConfig = target.rawCustomConfig,
+                tunFd = tun.fd,
+            )
+            coreAdapter.start(coreConfig, rules).getOrThrow()
+
+            val connectedState = ConnectionState.Connected(
+                sinceEpochMs = System.currentTimeMillis(),
+                routeName = target.routeName,
+                protocolUsed = target.protocol,
+                activeStop = stop,
+            )
+            OneVpnRuntime.publish(connectedState, stop)
+            updateNotification(
+                title = "One VPN · ${stop.displayName}",
+                subtitle = if (stop == MasterStop.DNS_ONLY) {
+                    "${target.routeName} · Encrypted DoH"
+                } else {
+                    "${target.routeName} · ${target.protocol.displayName}"
+                },
+            )
+            OneVpnTileService.requestRefresh(this)
+        } catch (t: Throwable) {
+            closeTunnelResources()
+            OneVpnRuntime.publish(
+                state = ConnectionState.Error(t.message ?: "Unable to establish VPN tunnel."),
+                stop = MasterStop.OFF,
+            )
+            stopForegroundCompat()
+            stopSelf()
+            OneVpnTileService.requestRefresh(this)
+        }
+    }
+
+    private fun buildVpnInterface(snap: SettingsSnapshot, stop: MasterStop): Builder {
+        val enforceKillSwitch = (stop != MasterStop.DNS_ONLY) && snap.killSwitch
+        val builder = Builder()
+            .setSession("One VPN · ${stop.displayName}")
+            .setMtu(1280)
+            .addAddress("10.8.0.2", 32)
+            .setBlocking(enforceKillSwitch)
+
+        if (!enforceKillSwitch) {
+            builder.allowBypass()
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            builder.setMetered(false)
+        }
+
+        // Configure DNS servers for both Full Tunnel and DNS-Only protection.
+        val dnsServers = snap.dnsProvider.dnsIpv4Servers
+        if (dnsServers.isNotEmpty()) {
+            dnsServers.forEach { server -> builder.addDnsServer(server) }
+        } else if (stop == MasterStop.DNS_ONLY) {
+            // Fallback resolver when DNS Only is selected with System DNS.
+            builder.addDnsServer("1.1.1.2")
+        }
+
+        if (stop == MasterStop.DNS_ONLY) {
+            // Route only the configured DNS resolver IPs into the local TUN interface.
+            val targetDns = dnsServers.ifEmpty { listOf("1.1.1.2") }
+            targetDns.forEach { ip -> builder.addRoute(ip, 32) }
+        } else {
+            // Dual-stack IPv4 + IPv6 tunnel prevents IPv6 traffic from bypassing the VPN.
+            builder.addAddress("fd00:1::2", 128)
+            if (snap.lanBypass) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    builder.addRoute("0.0.0.0", 0)
+                    for (cidr in RoutingRules.LAN_EXCLUDED_CIDRS) {
+                        val addr = InetAddress.getByName(cidr.address)
+                        builder.excludeRoute(IpPrefix(addr, cidr.prefixLength))
+                    }
+                    builder.addRoute("::", 0)
+                    for ((addrText, prefixLen) in IPV6_LAN_EXCLUDED_PREFIXES) {
+                        val addr = InetAddress.getByName(addrText)
+                        builder.excludeRoute(IpPrefix(addr, prefixLen))
+                    }
+                } else {
+                    for (cidr in RoutingRules.computePublicIpv4RoutesExcludingLan()) {
+                        builder.addRoute(cidr.address, cidr.prefixLength)
+                    }
+                    // Route global unicast IPv6 while naturally bypassing ::1, fe80::/10, and fc00::/7.
+                    builder.addRoute("2000::", 3)
+                }
+            } else {
+                builder.addRoute("0.0.0.0", 0)
+                builder.addRoute("::", 0)
+            }
+        }
+
+        applyPerAppSplitTunneling(builder, snap)
+        return builder
+    }
+
+    private fun applyPerAppSplitTunneling(builder: Builder, snap: SettingsSnapshot) {
+        val selfPackage = packageName
+        when (snap.splitMode) {
+            SplitTunnelMode.EXCLUDE -> {
+                safeDisallowPackage(builder, selfPackage)
+                for (pkg in snap.selectedAppPackages) {
+                    if (pkg != selfPackage) {
+                        safeDisallowPackage(builder, pkg)
+                    }
+                }
+            }
+
+            SplitTunnelMode.INCLUDE -> {
+                var addedAllowed = 0
+                for (pkg in snap.selectedAppPackages) {
+                    if (pkg != selfPackage && safeAllowPackage(builder, pkg)) {
+                        addedAllowed++
+                    }
+                }
+                if (addedAllowed == 0) {
+                    // Android VpnService.Builder forbids mixing allowed and disallowed lists;
+                    // when no allowed packages exist on device, disallow self to avoid a loop.
+                    safeDisallowPackage(builder, selfPackage)
+                }
+            }
+        }
+    }
+
+    private fun safeDisallowPackage(builder: Builder, pkg: String) {
+        try {
+            builder.addDisallowedApplication(pkg)
+        } catch (_: PackageManager.NameNotFoundException) {
+            // Ignore uninstalled packages saved in preferences.
+        }
+    }
+
+    private fun safeAllowPackage(builder: Builder, pkg: String): Boolean =
+        try {
+            builder.addAllowedApplication(pkg)
+            true
+        } catch (_: PackageManager.NameNotFoundException) {
+            // Ignore uninstalled packages saved in preferences.
+            false
+        }
+
+    private fun stopTunnel() {
+        closeTunnelResources()
+        OneVpnRuntime.publish(ConnectionState.Disconnected, MasterStop.OFF)
+        stopForegroundCompat()
+        stopSelf()
+        OneVpnTileService.requestRefresh(this)
+    }
+
+    private fun closeTunnelResources() {
+        coreAdapter.stop()
+        try {
+            tunnelInterface?.close()
+        } catch (_: Exception) {
+            // Ignore close errors during teardown.
+        } finally {
+            tunnelInterface = null
+        }
+    }
+
+    private fun stopForegroundCompat() {
+        stopForeground(STOP_FOREGROUND_REMOVE)
+    }
+
+    private fun ensureNotificationChannel() {
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            getString(R.string.vpn_channel_name),
+            NotificationManager.IMPORTANCE_LOW,
+        ).apply {
+            description = getString(R.string.vpn_channel_description)
+            setShowBadge(false)
+        }
+        manager.createNotificationChannel(channel)
+    }
+
+    private fun buildNotification(title: String, subtitle: String): Notification {
+        val openAppIntent = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val stopIntent = PendingIntent.getService(
+            this,
+            1,
+            Intent(this, OneVpnService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_tile_shield)
+            .setContentTitle(title)
+            .setContentText(subtitle)
+            .setContentIntent(openAppIntent)
+            .setOngoing(true)
+            .setSilent(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .addAction(0, getString(R.string.vpn_notification_disconnect), stopIntent)
+            .build()
+    }
+
+    private fun updateNotification(title: String, subtitle: String) {
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        manager.notify(NOTIFICATION_ID, buildNotification(title, subtitle))
+    }
+
+    companion object {
+        private const val CHANNEL_ID = "one_vpn_tunnel"
+        private const val NOTIFICATION_ID = 1042
+        private const val ACTION_START = "app.onevpn.action.START_VPN"
+        private const val ACTION_STOP = "app.onevpn.action.STOP_VPN"
+        private const val EXTRA_MASTER_STOP = "app.onevpn.extra.MASTER_STOP"
+
+        private val IPV6_LAN_EXCLUDED_PREFIXES = listOf(
+            "::1" to 128,
+            "fe80::" to 10,
+            "fc00::" to 7,
+        )
+
+        fun start(context: Context, stop: MasterStop) {
+            val intent = Intent(context, OneVpnService::class.java).apply {
+                action = ACTION_START
+                putExtra(EXTRA_MASTER_STOP, stop.index)
+            }
+            ContextCompat.startForegroundService(context, intent)
+        }
+
+        fun stop(context: Context) {
+            val intent = Intent(context, OneVpnService::class.java).setAction(ACTION_STOP)
+            try {
+                context.startService(intent)
+            } catch (_: IllegalStateException) {
+                OneVpnRuntime.publish(ConnectionState.Disconnected, MasterStop.OFF)
+            }
+        }
+    }
+}

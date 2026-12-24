@@ -1,0 +1,94 @@
+name: Desktop Core build
+
+# Uses standard free GitHub-hosted runners across Linux, Windows, and macOS.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "core/**"
+      - "desktop/**"
+      - "tools/**"
+      - ".github/workflows/desktop-core.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "core/**"
+      - "desktop/**"
+      - "tools/**"
+      - ".github/workflows/desktop-core.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            goos: linux
+            goarch: amd64
+            ext: ""
+            test_flags: "-race"
+            artifact: onevpn-core-linux
+          - os: windows-latest
+            goos: windows
+            goarch: amd64
+            ext: ".exe"
+            test_flags: ""
+            artifact: onevpn-core-windows
+          - os: macos-15
+            goos: darwin
+            goarch: arm64
+            ext: ""
+            test_flags: "-race"
+            artifact: onevpn-core-macos
+    defaults:
+      run:
+        shell: bash
+        working-directory: core/go
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+          cache: false
+
+      - name: Run Go unit tests
+        run: go test ${{ matrix.test_flags }} -v ./...
+
+      - name: Build onevpn-core release binaries
+        run: |
+          mkdir -p dist
+          CGO_ENABLED=0 GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} \
+            go build -trimpath -ldflags="-s -w" \
+            -o "dist/onevpn-core-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}" \
+            ./cmd/onevpn-core
+          if [ "${{ matrix.goos }}" = "linux" ]; then
+            CGO_ENABLED=0 GOOS=linux GOARCH=arm64 \
+              go build -trimpath -ldflags="-s -w" \
+              -o "dist/onevpn-core-linux-arm64" \
+              ./cmd/onevpn-core
+          fi
+          if [ "${{ matrix.goos }}" = "darwin" ]; then
+            CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 \
+              go build -trimpath -ldflags="-s -w" \
+              -o "dist/onevpn-core-darwin-amd64" \
+              ./cmd/onevpn-core
+          fi
+          "./dist/onevpn-core-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}" --version
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          retention-days: 7
+          if-no-files-found: error
+          path: core/go/dist/*

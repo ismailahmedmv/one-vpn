@@ -170,32 +170,35 @@ struct HomeView: View {
 
     private var statusTitle: String {
         switch vpnStore.state {
-        case .disconnected: "Standby"
-        case .connecting: "Connecting…"
+        case .disconnected:
+            return "Standby"
+        case .connecting:
+            return "Connecting…"
         case .connected:
-            return switch vpnStore.currentStop {
-            case .dnsOnly: "DNS Protected"
-            case .fullSpeed: "Full Speed"
-            case .fullMask: "Full Mask"
-            case .off: "Standby"
+            switch vpnStore.currentStop {
+            case .dnsOnly: return "DNS Protected"
+            case .fullSpeed: return "Full Speed"
+            case .fullMask: return "Full Mask"
+            case .off: return "Standby"
             }
-        case .error: "Connection Error"
+        case .error:
+            return "Connection Error"
         }
     }
 
     private var statusSubtitle: String {
         switch vpnStore.state {
         case .disconnected:
-            "Slide or tap to lock into any of the 4 modes"
+            return "Slide or tap to lock into any of the 4 modes"
         case .connecting(_, _, let message):
-            message
+            return message
         case .connected(_, let routeName, let proto, let simulated):
             let base = vpnStore.currentStop == .dnsOnly
                 ? "\(routeName) · Encrypted DoH"
                 : "\(routeName) · \(proto.displayName)"
             return simulated ? "\(base) (Simulated)" : base
         case .error(let message):
-            message
+            return message
         }
     }
 
@@ -205,19 +208,6 @@ struct HomeView: View {
         case .dnsOnly: "DNS Only · Encrypted \(settings.dnsProvider.shortLabel) queries only"
         case .fullSpeed: "Full Speed · Fastest direct encrypted tunnel"
         case .fullMask: "Full Mask · Obfuscated transport & regional direct rules"
-        }
-    }
-}
-
-private extension DNSProvider {
-    var shortLabel: String {
-        switch self {
-        case .cloudflareStandard: "1.1.1.1"
-        case .cloudflareMalware: "1.1.1.2"
-        case .cloudflareFamily: "1.1.1.3"
-        case .quad9: "Quad9"
-        case .adguard: "AdGuard"
-        case .system: "DNS"
         }
     }
 }

@@ -37,23 +37,38 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 NEIPv4Route(destinationAddress: "172.16.0.0", subnetMask: "255.240.0.0"),
                 NEIPv4Route(destinationAddress: "192.168.0.0", subnetMask: "255.255.0.0"),
                 NEIPv4Route(destinationAddress: "100.64.0.0", subnetMask: "255.192.0.0"),
-                NEIPv4Route(destinationAddress: "127.0.0.0", subnetMask: "255.0.0.0")
+                NEIPv4Route(destinationAddress: "127.0.0.0", subnetMask: "255.0.0.0"),
+                NEIPv4Route(destinationAddress: "169.254.0.0", subnetMask: "255.255.0.0")
             ]
         }
         settings.ipv4Settings = ipv4
 
-        let dnsSettings: NEDNSSettings
-        if dnsServer == "system" {
-            dnsSettings = NEDNSSettings(servers: [])
-        } else if let dohURL = URL(string: dnsServer), dnsServer.hasPrefix("https://") {
-            let doh = NEDNSOverHTTPSSettings(servers: ["1.1.1.2", "1.0.0.2"])
-            doh.serverURL = dohURL
-            dnsSettings = doh
-        } else {
-            dnsSettings = NEDNSSettings(servers: [dnsServer])
+        if tunnelMode == "full-tunnel" {
+            let ipv6 = NEIPv6Settings(addresses: ["fd00:1::2"], networkPrefixLengths: [128])
+            ipv6.includedRoutes = [NEIPv6Route.default()]
+            if bypassLAN {
+                ipv6.excludedRoutes = [
+                    NEIPv6Route(destinationAddress: "::1", networkPrefixLength: 128),
+                    NEIPv6Route(destinationAddress: "fe80::", networkPrefixLength: 10),
+                    NEIPv6Route(destinationAddress: "fc00::", networkPrefixLength: 7)
+                ]
+            }
+            settings.ipv6Settings = ipv6
         }
-        dnsSettings.matchDomains = [""]
-        settings.dnsSettings = dnsSettings
+
+        if dnsServer != "system" && !dnsServer.isEmpty {
+            let dnsSettings: NEDNSSettings
+            if let dohURL = URL(string: dnsServer), dnsServer.hasPrefix("https://") {
+                let bootstrapServers = Self.dohBootstrapServers(for: dohURL.host?.lowercased())
+                let doh = NEDNSOverHTTPSSettings(servers: bootstrapServers)
+                doh.serverURL = dohURL
+                dnsSettings = doh
+            } else {
+                dnsSettings = NEDNSSettings(servers: [dnsServer])
+            }
+            dnsSettings.matchDomains = [""]
+            settings.dnsSettings = dnsSettings
+        }
 
         setTunnelNetworkSettings(settings) { [weak self] error in
             if let error {
@@ -80,5 +95,22 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     ) {
         let status = isCoreRunning ? "running" : "stopped"
         completionHandler?(Data(status.utf8))
+    }
+
+    private static func dohBootstrapServers(for host: String?) -> [String] {
+        switch host {
+        case "cloudflare-dns.com":
+            return ["1.1.1.1", "1.0.0.1"]
+        case "security.cloudflare-dns.com":
+            return ["1.1.1.2", "1.0.0.2"]
+        case "family.cloudflare-dns.com":
+            return ["1.1.1.3", "1.0.0.3"]
+        case "dns.quad9.net":
+            return ["9.9.9.9", "149.112.112.112"]
+        case "dns.adguard-dns.com":
+            return ["94.140.14.14", "94.140.15.15"]
+        default:
+            return []
+        }
     }
 }

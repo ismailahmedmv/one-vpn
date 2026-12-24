@@ -91,6 +91,47 @@ final class ProtocolParserTests: XCTestCase {
         XCTAssertEqual(parsedOVPN.port, 1194)
         XCTAssertFalse(parsedOVPN.isFullMaskCapable)
     }
+
+    func testRejectsUnsafeOpenVPNDirectivesLoopbackAndInvalidPorts() {
+        let unsafeOvpn = """
+        client
+        remote de100.example-vpn.net 1194
+        script-security 2
+        up /bin/sh -c id
+        """
+        XCTAssertThrowsError(try ProtocolParser.parse(unsafeOvpn))
+
+        let loopbackVless = "vless://11111111-2222-3333-4444-555555555555@127.0.0.1:443?security=reality&sni=example.com&pbk=abc"
+        XCTAssertThrowsError(try ProtocolParser.parse(loopbackVless))
+
+        let badWgPort = """
+        [Interface]
+        PrivateKey = abc
+        [Peer]
+        PublicKey = def
+        Endpoint = 198.51.100.10:notaport
+        """
+        XCTAssertThrowsError(try ProtocolParser.parse(badWgPort))
+
+        let unsafeWgHook = """
+        [Interface]
+        PrivateKey = abc
+        PostUp = /bin/sh -c id
+        [Peer]
+        PublicKey = def
+        Endpoint = 198.51.100.10:51820
+        """
+        XCTAssertThrowsError(try ProtocolParser.parse(unsafeWgHook))
+
+        let badOvpnPort = """
+        client
+        remote de100.example-vpn.net 99999
+        """
+        XCTAssertThrowsError(try ProtocolParser.parse(badOvpnPort))
+
+        let linkLocalHy2 = "hy2://secret@169.254.169.254:443"
+        XCTAssertThrowsError(try ProtocolParser.parse(linkLocalHy2))
+    }
 }
 
 @MainActor

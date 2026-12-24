@@ -45,10 +45,10 @@ final class RoutingRules {
     ) -> Bool {
         let normalized = Self.normalize(host)
         guard !normalized.isEmpty else { return false }
-        if blockAds && adDomains.contains(where: { matches(normalized, suffix: $0) }) {
+        if blockAds && Self.containsSuffix(normalized, in: adDomains) {
             return true
         }
-        if blockTrackers && trackerDomains.contains(where: { matches(normalized, suffix: $0) }) {
+        if blockTrackers && Self.containsSuffix(normalized, in: trackerDomains) {
             return true
         }
         return false
@@ -72,11 +72,12 @@ final class RoutingRules {
         let normalized = Self.normalize(host)
         if normalized.isEmpty { return false }
 
-        let matchedCustom = customRules.contains { matches(normalized, suffix: Self.normalize($0)) }
+        let customSet = Set(customRules.map(Self.normalize).filter { !$0.isEmpty })
+        let matchedCustom = Self.containsSuffix(normalized, in: customSet)
         let appDomains = AppRulePacks.domains(forAppIDs: selectedAppIDs)
-        let matchedApp = appDomains.contains { matches(normalized, suffix: $0) }
+        let matchedApp = Self.containsSuffix(normalized, in: appDomains)
         let matchedRegional = profile.isFullMask && regionalDirectEnabled &&
-            regionalDirectDomains.contains { matches(normalized, suffix: $0) }
+            Self.containsSuffix(normalized, in: regionalDirectDomains)
 
         switch splitMode {
         case .exclude:
@@ -84,6 +85,26 @@ final class RoutingRules {
         case .include:
             return !(matchedCustom || matchedApp)
         }
+    }
+
+    /// O(labels) dot-suffix lookup against a pre-normalized domain set.
+    static func containsSuffix(_ normalizedHost: String, in domains: Set<String>) -> Bool {
+        guard !normalizedHost.isEmpty, !domains.isEmpty else { return false }
+        if domains.contains(normalizedHost) {
+            return true
+        }
+        var cursor = normalizedHost.startIndex
+        while let dot = normalizedHost[cursor...].firstIndex(of: ".") {
+            let next = normalizedHost.index(after: dot)
+            if next < normalizedHost.endIndex {
+                let suffix = String(normalizedHost[next...])
+                if domains.contains(suffix) {
+                    return true
+                }
+            }
+            cursor = next
+        }
+        return false
     }
 
     func matches(_ host: String, suffix: String) -> Bool {

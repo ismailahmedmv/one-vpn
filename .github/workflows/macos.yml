@@ -1,0 +1,55 @@
+name: macOS build
+
+# Uses the standard macos-15 GitHub-hosted runner (free and unlimited on public repos).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "macos/**"
+      - "ios/OneVPN/Shared/**"
+      - "ios/OneVPN/Settings/**"
+      - "ios/OneVPN/VPN/ServerCatalog.swift"
+      - "ios/OneVPN/Resources/**"
+      - ".github/workflows/macos.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "macos/**"
+      - "ios/OneVPN/Shared/**"
+      - "ios/OneVPN/Settings/**"
+      - "ios/OneVPN/VPN/ServerCatalog.swift"
+      - "ios/OneVPN/Resources/**"
+      - ".github/workflows/macos.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate macOS Xcode project
+        working-directory: macos
+        run: |
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+          xcodegen generate
+
+      - name: Build and run macOS unit tests
+        working-directory: macos
+        run: |
+          xcodebuild test \
+            -project OneVPNMac.xcodeproj \
+            -scheme OneVPNMac \
+            -destination "platform=macOS" \
+            -parallel-testing-enabled NO \
+            -only-testing:OneVPNMacTests \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""

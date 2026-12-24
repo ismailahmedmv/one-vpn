@@ -1,0 +1,44 @@
+name: Repository guardrails
+
+# Fast standard ubuntu-latest runner check executed on every push and pull request.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guardrails:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run repository guardrails
+        run: python3 tools/check_guardrails.py
+
+      - name: Validate workflow YAML syntax
+        run: |
+          if python3 -c "import yaml" 2>/dev/null; then
+            python3 - <<'PY'
+          import glob, yaml
+          for path in sorted(glob.glob(".github/workflows/*.y*ml")):
+              with open(path, encoding="utf-8") as fh:
+                  data = yaml.safe_load(fh)
+              assert isinstance(data, dict) and isinstance(data.get("jobs"), dict), f"Invalid workflow: {path}"
+              print(f"YAML OK: {path}")
+          PY
+          else
+            ruby -ryaml -e '
+              Dir.glob(".github/workflows/*.{yml,yaml}").sort.each do |f|
+                data = YAML.safe_load(File.read(f), permitted_classes: [Symbol], aliases: true)
+                raise "Invalid workflow: #{f}" unless data.is_a?(Hash) && data["jobs"].is_a?(Hash)
+                puts "YAML OK: #{f}"
+              end
+            '
+          fi

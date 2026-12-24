@@ -1,5 +1,5 @@
 import Foundation
-import NetworkExtension
+@preconcurrency import NetworkExtension
 import Observation
 #if canImport(ActivityKit)
 import ActivityKit
@@ -144,10 +144,15 @@ final class VPNStore {
         if settings.tunnelMode == .dnsOnly {
             #if targetEnvironment(simulator)
             connectTask = Task {
-                state = .connecting(attempt: 1, protocolUsed: .automatic, message: "Starting \(settings.dnsProvider.displayName)…")
+                let providerName = settings.dnsProvider.displayName
+                let startingMessage = "Starting \(providerName)…"
+                state = .connecting(attempt: 1, protocolUsed: .automatic, message: startingMessage)
+                updateLiveActivity(routeName: providerName, statusText: startingMessage, isConnected: false, startedAt: nil)
                 try? await Task.sleep(for: .milliseconds(550))
                 guard !Task.isCancelled else { return }
-                state = .connected(since: Date(), routeName: settings.dnsProvider.displayName, protocolUsed: .automatic, simulated: true)
+                let now = Date()
+                state = .connected(since: now, routeName: providerName, protocolUsed: .automatic, simulated: true)
+                updateLiveActivity(routeName: providerName, statusText: "Encrypted DoH", isConnected: true, startedAt: now)
             }
             return
             #else
@@ -277,7 +282,8 @@ final class VPNStore {
                     "remoteAddress": host
                 ]
                 proto.disconnectOnSleep = false
-                proto.includeAllNetworks = self.settings.killSwitch
+                proto.includeAllNetworks = (self.settings.tunnelMode == .fullTunnel) && self.settings.killSwitch
+                proto.excludeLocalNetworks = self.settings.lanBypass
 
                 manager.protocolConfiguration = proto
                 manager.localizedDescription = "One VPN"

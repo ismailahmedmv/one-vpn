@@ -11,10 +11,54 @@ name: TestFlight Release
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight-release
+  cancel-in-progress: false
+
 jobs:
   upload-testflight:
     runs-on: macos-15
     steps:
+      - name: Verify required TestFlight secrets
+        shell: bash
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+        run: |
+          required=(
+            APPLE_TEAM_ID
+            APP_STORE_CONNECT_KEY_ID
+            APP_STORE_CONNECT_ISSUER_ID
+            APP_STORE_CONNECT_PRIVATE_KEY
+            BUILD_CERTIFICATE_BASE64
+            P12_PASSWORD
+          )
+          missing=()
+          for var in "${required[@]}"; do
+            if [ -z "${!var:-}" ]; then
+              missing+=("$var")
+            fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing ${#missing[@]} required TestFlight GitHub Actions secret(s): ${missing[*]}"
+            echo ""
+            echo "Add the missing secret(s) in GitHub:"
+            echo "  Repository -> Settings -> Secrets and variables -> Actions -> New repository secret"
+            echo ""
+            for var in "${missing[@]}"; do
+              echo "  - $var"
+            done
+            exit 1
+          fi
+          echo "All 6 required TestFlight secrets are configured."
+
       - uses: actions/checkout@v4
 
       - name: Validate shared routing lists
@@ -23,7 +67,7 @@ jobs:
       - name: Install XcodeGen and generate project
         working-directory: ios
         run: |
-          brew install xcodegen
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen generate
 
       - name: Import Apple Distribution certificate
@@ -39,7 +83,9 @@ jobs:
           security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security import "$CERT_PATH" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security list-keychain -d user -s "$KEYCHAIN_PATH"
+          security default-keychain -d user -s "$KEYCHAIN_PATH"
 
       - name: Write App Store Connect API key
         env:
@@ -98,3 +144,9 @@ jobs:
             -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: Clean up temporary signing files
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/app-signing.keychain-db" 2>/dev/null || true
+          rm -rf "$RUNNER_TEMP/dist_cert.p12" "$RUNNER_TEMP/asc" "$RUNNER_TEMP/ExportOptions.plist"
