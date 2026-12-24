@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "zeroServerCost": true,
+  "bootstrapPlaceholder": false,
+  "signatureNote": "Optional Ed25519-signed remote route updates hosted on GitHub Pages or Cloudflare Workers free tier (no VPS required).",
+  "tactics": {
+    "handshakeTimeoutMs": 4000,
+    "staggerDelayMs": 350,
+    "tlsFragment": true,
+    "replayLastKnownGood": true,
+    "autoHotSwapOnNetworkChange": true,
+    "fullMaskFailoverOrder": [
+      "masque",
+      "tor-webtunnel",
+      "tor-snowflake",
+      "vless-reality",
+      "vless-xhttp-cdn",
+      "hysteria2",
+      "wireguard"
+    ],
+    "fullSpeedFailoverOrder": [
+      "masque",
+      "wireguard",
+      "tor-webtunnel",
+      "tor-snowflake",
+      "vless-reality",
+      "hysteria2",
+      "vless-xhttp-cdn"
+    ]
+  },
+  "servers": [
+    {
+      "id": "auto-stealth-cn",
+      "name": "Automatic",
+      "countryCode": "AUTO",
+      "city": "Zero-Server · Full Speed / Full Mask",
+      "endpointHint": "auto.onevpn.local",
+      "protocols": ["masque", "tor-webtunnel", "tor-snowflake"],
+      "stealthRecommended": true,
+      "freeTier": true,
+      "zeroServerCost": true
+    },
+    {
+      "id": "cf-warp-masque",
+      "name": "Cloudflare WARP",
+      "countryCode": "CF",
+      "city": "Full Speed · Global Edge",
+      "endpointHint": "engage.cloudflareclient.com",
+      "protocols": ["masque", "wireguard"],
+      "stealthRecommended": false,
+      "freeTier": true,
+      "zeroServerCost": true
+    },
+    {
+      "id": "tor-webtunnel-cn",
+      "name": "Tor Bridge · WebTunnel",
+      "countryCode": "TOR",
+      "city": "Full Mask · HTTPS Camouflage",
+      "endpointHint": "bridges.torproject.org",
+      "protocols": ["tor-webtunnel"],
+      "stealthRecommended": true,
+      "freeTier": true,
+      "zeroServerCost": true
+    },
+    {
+      "id": "tor-snowflake-cn",
+      "name": "Tor Bridge · Snowflake",
+      "countryCode": "TOR",
+      "city": "Full Mask · Volunteer WebRTC",
+      "endpointHint": "snowflake-broker.torproject.net",
+      "protocols": ["tor-snowflake"],
+      "stealthRecommended": true,
+      "freeTier": true,
+      "zeroServerCost": true
+    }
+  ]
+}

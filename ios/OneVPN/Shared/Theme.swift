@@ -1,0 +1,150 @@
+import SwiftUI
+
+/// Explicit Light and Dark themes for One VPN, matching the Apple iOS 26
+/// Liquid Glass mockup (current pearl/aqua palette for Light, true OLED
+/// obsidian/emerald-teal palette for Dark).
+enum AppTheme: String, CaseIterable, Identifiable {
+    case light
+    case dark
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .light: "Light"
+        case .dark: "Dark"
+        }
+    }
+
+    var colorScheme: ColorScheme {
+        switch self {
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+}
+
+enum OnePalette {
+    static let tealLight = Color(red: 0.04, green: 0.52, blue: 0.56)
+    static let tealDark = Color(red: 0.25, green: 0.78, blue: 0.88)
+
+    static func teal(for scheme: ColorScheme) -> Color {
+        scheme == .dark ? tealDark : tealLight
+    }
+
+    static func accentGreen(for scheme: ColorScheme) -> Color {
+        scheme == .dark
+            ? Color(red: 0.19, green: 0.82, blue: 0.35)
+            : Color(red: 0.20, green: 0.78, blue: 0.35)
+    }
+
+    static func ambientGradient(for scheme: ColorScheme, state: ConnectionVisualState) -> LinearGradient {
+        switch (scheme, state) {
+        case (.light, .connected):
+            return LinearGradient(
+                colors: [
+                    Color(red: 0.84, green: 0.96, blue: 0.94),
+                    Color(red: 0.87, green: 0.95, blue: 0.98),
+                    Color(uiColor: .systemGroupedBackground)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottom
+            )
+        case (.light, .connecting):
+            return LinearGradient(
+                colors: [
+                    Color(red: 0.99, green: 0.94, blue: 0.85),
+                    Color(red: 0.98, green: 0.96, blue: 0.92),
+                    Color(uiColor: .systemGroupedBackground)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottom
+            )
+        case (.light, .disconnected):
+            return LinearGradient(
+                colors: [
+                    Color(red: 0.91, green: 0.95, blue: 0.97),
+                    Color(red: 0.92, green: 0.93, blue: 0.98),
+                    Color(uiColor: .systemGroupedBackground)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottom
+            )
+        case (.dark, .connected):
+            return LinearGradient(
+                colors: [
+                    Color(red: 0.02, green: 0.16, blue: 0.15),
+                    Color(red: 0.02, green: 0.10, blue: 0.14),
+                    Color.black
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottom
+            )
+        case (.dark, .connecting):
+            return LinearGradient(
+                colors: [
+                    Color(red: 0.16, green: 0.10, blue: 0.03),
+                    Color(red: 0.09, green: 0.06, blue: 0.03),
+                    Color.black
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottom
+            )
+        case (.dark, .disconnected):
+            return LinearGradient(
+                colors: [
+                    Color(red: 0.04, green: 0.09, blue: 0.12),
+                    Color(red: 0.04, green: 0.05, blue: 0.10),
+                    Color.black
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottom
+            )
+        }
+    }
+}
+
+enum ConnectionVisualState {
+    case disconnected
+    case connecting
+    case connected
+}
+
+extension View {
+    /// Liquid Glass on iOS 26 and later, frosted material with subtle specular
+    /// rim highlight on iOS 17–25.
+    @ViewBuilder
+    func oneGlass<S: InsettableShape>(in shape: S) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            self.glassEffect(.regular.interactive(), in: shape)
+        } else {
+            self.background(.regularMaterial, in: shape)
+                .overlay(
+                    shape.strokeBorder(
+                        LinearGradient(
+                            colors: [.white.opacity(0.45), .white.opacity(0.08)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 0.6
+                    )
+                )
+                .shadow(color: .black.opacity(0.08), radius: 14, x: 0, y: 6)
+        }
+        #else
+        self.background(.regularMaterial, in: shape)
+            .overlay(
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [.white.opacity(0.45), .white.opacity(0.08)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 0.6
+                )
+            )
+            .shadow(color: .black.opacity(0.08), radius: 14, x: 0, y: 6)
+        #endif
+    }
+}

@@ -1,0 +1,140 @@
+import XCTest
+@testable import OneVPN
+
+@MainActor
+private func freshDefaults(_ name: String = #function) -> UserDefaults {
+    let suite = "onevpn-tests-\(name)-\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite)!
+    defaults.removePersistentDomain(forName: suite)
+    return defaults
+}
+
+@MainActor
+final class AppSettingsTests: XCTestCase {
+    func testDefaultsMatchZeroServerLightThemePlan() {
+        let settings = AppSettings(defaults: freshDefaults())
+        XCTAssertEqual(settings.theme, .light)
+        XCTAssertEqual(settings.tunnelMode, .fullTunnel)
+        XCTAssertEqual(settings.routingProfile, .fullSpeed)
+        XCTAssertTrue(settings.regionalDirectBypass)
+        XCTAssertTrue(settings.lanBypass)
+        XCTAssertTrue(settings.killSwitch)
+        XCTAssertTrue(settings.postQuantum)
+        XCTAssertFalse(settings.trafficPadding)
+        XCTAssertEqual(settings.dnsProvider, .cloudflareMalware)
+        XCTAssertEqual(settings.selectedAppIDs, AppRulePacks.defaultExcludedIds)
+        XCTAssertEqual(settings.anonymousID.split(separator: " ").count, 4)
+    }
+
+    func testThemeProfileAndSplitSettingsPersist() {
+        let defaults = freshDefaults()
+        let settings = AppSettings(defaults: defaults)
+        settings.theme = .dark
+        settings.routingProfile = .fullMask
+        settings.splitMode = .include
+        settings.toggleApp("youtube")
+        settings.addCustomRule("WWW.Example.CN.")
+
+        let reloaded = AppSettings(defaults: defaults)
+        XCTAssertEqual(reloaded.theme, .dark)
+        XCTAssertEqual(reloaded.routingProfile, .fullMask)
+        XCTAssertEqual(reloaded.splitMode, .include)
+        XCTAssertTrue(reloaded.isAppSelected("youtube"))
+        XCTAssertTrue(reloaded.customRules.contains("example.cn"))
+    }
+}
+
+final class ProtocolParserTests: XCTestCase {
+    func testParsesVlessReality() throws {
+        let uri = "vless://11111111-2222-3333-4444-555555555555@relay.example:443?security=reality&sni=www.microsoft.com&pbk=abc123&type=tcp#Tokyo-Reality"
+        let parsed = try ProtocolParser.parse(uri)
+        XCTAssertEqual(parsed.vpnProtocol, .vlessReality)
+        XCTAssertEqual(parsed.host, "relay.example")
+        XCTAssertEqual(parsed.port, 443)
+        XCTAssertTrue(parsed.isFullMaskCapable)
+        XCTAssertEqual(parsed.name, "Tokyo Reality")
+    }
+
+    func testRejectsRealityWithoutPublicKey() {
+        let bad = "vless://11111111-2222-3333-4444-555555555555@relay.example:443?security=reality&sni=example.com"
+        XCTAssertThrowsError(try ProtocolParser.parse(bad))
+    }
+
+    func testParsesHysteria2AndWireGuard() throws {
+        let hy2 = try ProtocolParser.parse("hy2://secret@hy.example:8443?sni=hy.example#Edge-Hy2")
+        XCTAssertEqual(hy2.vpnProtocol, .hysteria2)
+        XCTAssertTrue(hy2.isFullMaskCapable)
+
+        let wg = """
+        [Interface]
+        PrivateKey = abc
+        [Peer]
+        PublicKey = def
+        Endpoint = 198.51.100.10:51820
+        """
+        let parsedWG = try ProtocolParser.parse(wg)
+        XCTAssertEqual(parsedWG.vpnProtocol, .wireGuard)
+        XCTAssertEqual(parsedWG.port, 51820)
+        XCTAssertFalse(parsedWG.isFullMaskCapable)
+    }
+}
+
+@MainActor
+final class RoutingAndCatalogTests: XCTestCase {
+    func testRegionalDirectAndPrivateIPv4() {
+        let rules = RoutingRules()
+        XCTAssertGreaterThanOrEqual(rules.regionalDirectDomains.count, 50)
+        XCTAssertTrue(rules.shouldBypass(host: "pay.alipay.com", profile: .fullMask))
+        XCTAssertTrue(rules.shouldBypass(host: "sub.example.cn", profile: .fullMask))
+        XCTAssertFalse(rules.shouldBypass(host: "pay.alipay.com", profile: .fullSpeed))
+        XCTAssertFalse(rules.shouldBypass(host: "google.com", profile: .fullMask))
+        XCTAssertTrue(
+            rules.shouldBypass(
+                host: "www.youtube.com",
+                profile: .fullMask,
+                selectedAppIDs: ["youtube"],
+                splitMode: .exclude
+            )
+        )
+        XCTAssertFalse(
+            rules.shouldBypass(
+                host: "www.youtube.com",
+                profile: .fullMask,
+                selectedAppIDs: ["youtube"],
+                splitMode: .include
+            )
+        )
+        XCTAssertTrue(RoutingRules.isPrivateIPv4("192.168.1.1"))
+        XCTAssertTrue(RoutingRules.isPrivateIPv4("10.0.0.5"))
+        XCTAssertTrue(RoutingRules.isPrivateIPv4("100.64.0.1"))
+        XCTAssertFalse(RoutingRules.isPrivateIPv4("1.1.1.1"))
+    }
+
+    func testZeroServerCatalogAndParityWithAndroid() throws {
+        let catalog = ServerCatalog()
+        XCTAssertGreaterThanOrEqual(catalog.servers.count, 4)
+        let fullMaskOrder = VPNProtocol.failoverOrder(profile: .fullMask)
+        XCTAssertEqual(fullMaskOrder.prefix(3), [.masque, .torWebTunnel, .torSnowflake])
+        let fullSpeedOrder = VPNProtocol.failoverOrder(profile: .fullSpeed)
+        XCTAssertEqual(fullSpeedOrder.prefix(2), [.masque, .wireGuard])
+
+        let store = VPNStore(settings: AppSettings(defaults: freshDefaults()), catalog: catalog, routingRules: RoutingRules())
+        store.selectArmedMode(.dnsOnly)
+        XCTAssertEqual(store.armedMode, .dnsOnly)
+        store.selectArmedMode(.fullMask)
+        XCTAssertEqual(store.armedMode, .fullMask)
+        store.selectArmedMode(.fullSpeed)
+        XCTAssertEqual(store.armedMode, .fullSpeed)
+
+        let repo = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let androidDomains = repo.appending(path: "android/app/src/main/assets/regional-direct-domains.txt")
+        let iosDomains = try XCTUnwrap(Bundle.main.url(forResource: "regional-direct-domains", withExtension: "txt"))
+        guard FileManager.default.fileExists(atPath: androidDomains.path) else {
+            throw XCTSkip("Android assets folder not present.")
+        }
+        XCTAssertEqual(try String(contentsOf: iosDomains, encoding: .utf8), try String(contentsOf: androidDomains, encoding: .utf8))
+    }
+}

@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://onevpn.app/schemas/tunnel-config.schema.json",
+  "title": "One VPN Tunnel Config",
+  "description": "JSON contract handed from the native iOS/Android host app to the non-GPL TunnelCoreAdapter (Xray-core MPL-2.0 / MASQUE / Hysteria 2 MIT / wireguard-go MIT).",
+  "type": "object",
+  "required": ["version", "serverId", "tunnelMode", "protocol", "routingProfile", "killSwitch", "dns", "routing"],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1
+    },
+    "serverId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tunnelMode": {
+      "type": "string",
+      "enum": ["full-tunnel", "dns-only"]
+    },
+    "protocol": {
+      "type": "string",
+      "enum": ["auto-stealth", "tor-webtunnel", "tor-snowflake", "masque", "vless-reality", "vless-xhttp-cdn", "hysteria2", "wireguard"]
+    },
+    "failoverLadder": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["tor-webtunnel", "tor-snowflake", "masque", "vless-reality", "vless-xhttp-cdn", "hysteria2", "wireguard"]
+      },
+      "minItems": 1
+    },
+    "routingProfile": {
+      "type": "string",
+      "enum": ["full-speed", "full-mask"]
+    },
+    "killSwitch": {
+      "type": "boolean"
+    },
+    "postQuantum": {
+      "type": "boolean",
+      "description": "Prefer hybrid post-quantum key exchange (X25519 + ML-KEM-768) where supported."
+    },
+    "trafficPadding": {
+      "type": "boolean",
+      "description": "Enable DAITA-style dummy traffic and packet-size padding where supported."
+    },
+    "multiHop": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "entryServerId": { "type": "string" },
+        "exitServerId": { "type": "string" }
+      }
+    },
+    "mtu": {
+      "type": "integer",
+      "minimum": 1200,
+      "maximum": 1500,
+      "default": 1280
+    },
+    "dns": {
+      "type": "object",
+      "required": ["provider", "endpoint"],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": ["cloudflare-doh", "cloudflare-malware", "cloudflare-family", "quad9-doh", "adguard-doh", "system"]
+        },
+        "endpoint": {
+          "type": "string"
+        }
+      }
+    },
+    "routing": {
+      "type": "object",
+      "required": ["bypassRegionalDirect", "bypassPrivateCidrs"],
+      "properties": {
+        "bypassRegionalDirect": {
+          "type": "boolean"
+        },
+        "bypassPrivateCidrs": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "bypassDomainsFile": {
+          "type": "string",
+          "default": "regional-direct-domains.txt"
+        }
+      }
+    },
+    "outbound": {
+      "type": "object",
+      "description": "Protocol-specific outbound parameters for Xray-core, MASQUE, Hysteria 2, or WireGuard.",
+      "properties": {
+        "host": { "type": "string" },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "uuid": { "type": "string" },
+        "sni": { "type": "string" },
+        "publicKey": { "type": "string" },
+        "shortId": { "type": "string" },
+        "fingerprint": { "type": "string", "default": "chrome" },
+        "transport": { "type": "string", "enum": ["tcp", "xhttp", "ws", "grpc", "quic", "h3", "udp"] },
+        "path": { "type": "string" },
+        "obfs": { "type": "string" },
+        "obfsPassword": { "type": "string" },
+        "endpoint": { "type": "string" }
+      }
+    },
+    "tactics": {
+      "type": "object",
+      "description": "Adaptive network-resilience tuning parameters.",
+      "properties": {
+        "handshakeTimeoutMs": { "type": "integer", "default": 4000 },
+        "staggerDelayMs": { "type": "integer", "default": 350 },
+        "tlsFragment": { "type": "boolean", "default": true },
+        "replayLastKnownGood": { "type": "boolean", "default": true },
+        "autoHotSwapOnNetworkChange": { "type": "boolean", "default": true }
+      }
+    }
+  }
+}

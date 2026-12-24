@@ -1,0 +1,91 @@
+name: OneVPN
+options:
+  bundleIdPrefix: app.onevpn
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  OneVPN:
+    type: application
+    platform: iOS
+    sources: [OneVPN]
+    dependencies:
+      - target: OneVPNTunnel
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.onevpn
+        CODE_SIGN_STYLE: Automatic
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: "One VPN"
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_NSFaceIDUsageDescription: "Use Face ID to lock One VPN settings and imported profiles."
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      # Scope entitlements to Release so Debug Simulator builds and unit tests
+      # compile and run cleanly before a NetworkExtension profile is issued.
+      # Configure your personal DEVELOPMENT_TEAM in Xcode or a gitignored
+      # ios/LocalSigning.xcconfig file.
+      configs:
+        Release:
+          CODE_SIGN_ENTITLEMENTS: OneVPN/OneVPN.entitlements
+  OneVPNTunnel:
+    type: app-extension
+    platform: iOS
+    sources: [OneVPNTunnel]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.onevpn.tunnel
+        CODE_SIGN_STYLE: Automatic
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: OneVPNTunnel/Info.plist
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+      configs:
+        Release:
+          CODE_SIGN_ENTITLEMENTS: OneVPNTunnel/OneVPNTunnel.entitlements
+  OneVPNTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [OneVPNTests]
+    dependencies:
+      - target: OneVPN
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.onevpn.tests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/OneVPN.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/OneVPN"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+  OneVPNUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [OneVPNUITests]
+    dependencies:
+      - target: OneVPN
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.onevpn.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+        TEST_TARGET_NAME: OneVPN
+schemes:
+  OneVPN:
+    build:
+      targets:
+        OneVPN: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - OneVPNTests
+        - OneVPNUITests
+    archive:
+      config: Release

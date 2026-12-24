@@ -1,0 +1,22 @@
+.DS_Store
+# iOS
+ios/*.xcodeproj
+ios/LocalSigning.xcconfig
+xcuserdata/
+DerivedData/
+build/
+# Android
+android/.gradle/
+android/local.properties
+android/**/build/
+*.iml
+.idea/
+# Rust / native cores
+core/target/
+*.xcframework/
+*.so
+
+# Signing keys stay outside the repo
+*.jks
+*.keystore
+*.pass

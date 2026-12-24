@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>One VPN — Premium iOS 26 Liquid Glass Mockup</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .ios-font {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    .iphone-bezel {
+      background: linear-gradient(145deg, #2c2c2e 0%, #141416 45%, #242426 100%);
+      box-shadow:
+        0 38px 80px -24px rgba(0, 0, 0, 0.42),
+        0 10px 28px -10px rgba(0, 0, 0, 0.22),
+        inset 0 0 0 1.5px rgba(255, 255, 255, 0.14);
+    }
+
+    .ios-light {
+      --bg: #f2f2f7;
+      --group-bg: #ffffff;
+      --label: #000000;
+      --label-2: rgba(60, 60, 67, 0.62);
+      --label-3: rgba(60, 60, 67, 0.36);
+      --sep: rgba(60, 60, 67, 0.14);
+      --fill: rgba(118, 118, 128, 0.12);
+      --fill-strong: rgba(118, 118, 128, 0.20);
+      --tint: #007aff;
+      --teal: #0a8490;
+      --green: #34c759;
+      --amber: #ff9500;
+      --red: #ff3b30;
+      --switch-off: rgba(120, 120, 128, 0.18);
+      --glass-bg: rgba(255, 255, 255, 0.64);
+      --glass-bg-strong: rgba(255, 255, 255, 0.80);
+      --glass-border: rgba(255, 255, 255, 0.78);
+      --glass-ring: rgba(0, 0, 0, 0.06);
+      --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04);
+      --pill-active: rgba(0, 0, 0, 0.065);
+      --sheet-bg: #f2f2f7;
+      --mesh-off:
+        radial-gradient(ellipse 85% 58% at 22% 18%, rgba(168, 218, 235, 0.55) 0%, transparent 62%),
+        radial-gradient(ellipse 70% 55% at 84% 26%, rgba(199, 210, 254, 0.48) 0%, transparent 60%),
+        radial-gradient(ellipse 90% 55% at 50% 62%, rgba(233, 245, 248, 0.72) 0%, transparent 72%),
+        linear-gradient(180deg, #eef5f8 0%, #f2f2f7 100%);
+      --mesh-try:
+        radial-gradient(ellipse 85% 58% at 30% 22%, rgba(255, 214, 153, 0.58) 0%, transparent 64%),
+        radial-gradient(ellipse 70% 55% at 80% 34%, rgba(254, 226, 200, 0.52) 0%, transparent 60%),
+        linear-gradient(180deg, #fbf4ea 0%, #f2f2f7 100%);
+      --mesh-on:
+        radial-gradient(ellipse 88% 62% at 26% 18%, rgba(110, 225, 214, 0.52) 0%, transparent 62%),
+        radial-gradient(ellipse 78% 58% at 80% 24%, rgba(92, 198, 250, 0.44) 0%, transparent 60%),
+        radial-gradient(ellipse 90% 55% at 50% 58%, rgba(198, 246, 225, 0.52) 0%, transparent 68%),
+        linear-gradient(180deg, #e7f6f4 0%, #f2f2f7 100%);
+      --track-off: rgba(255, 255, 255, 0.56);
+      --track-try: rgba(255, 196, 102, 0.24);
+      --track-on: linear-gradient(90deg, rgba(10, 132, 144, 0.20) 0%, rgba(52, 199, 89, 0.26) 100%);
+      --thumb-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 250, 252, 0.80) 100%);
+      --thumb-on-bg: linear-gradient(165deg, #0d9488 0%, #0a7a85 100%);
+      --thumb-try-bg: linear-gradient(165deg, #f59e0b 0%, #d97706 100%);
+      --arc-muted: rgba(60, 60, 67, 0.22);
+      --arc-active: #0a8490;
+      --arc-try: #e08200;
+    }
+
+    .ios-dark {
+      --bg: #000000;
+      --group-bg: #1c1c1e;
+      --label: #ffffff;
+      --label-2: rgba(235, 235, 245, 0.62);
+      --label-3: rgba(235, 235, 245, 0.34);
+      --sep: rgba(235, 235, 245, 0.14);
+      --fill: rgba(118, 118, 128, 0.28);
+      --fill-strong: rgba(118, 118, 128, 0.38);
+      --tint: #0a84ff;
+      --teal: #40c8e0;
+      --green: #30d158;
+      --amber: #ff9f0a;
+      --red: #ff453a;
+      --switch-off: rgba(120, 120, 128, 0.34);
+      --glass-bg: rgba(34, 34, 38, 0.64);
+      --glass-bg-strong: rgba(40, 40, 45, 0.80);
+      --glass-border: rgba(255, 255, 255, 0.18);
+      --glass-ring: rgba(255, 255, 255, 0.08);
+      --glass-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.32);
+      --pill-active: rgba(255, 255, 255, 0.14);
+      --sheet-bg: #1c1c1e;
+      --mesh-off:
+        radial-gradient(ellipse 85% 58% at 24% 18%, rgba(30, 88, 116, 0.48) 0%, transparent 62%),
+        radial-gradient(ellipse 75% 55% at 82% 28%, rgba(44, 58, 112, 0.42) 0%, transparent 60%),
+        linear-gradient(180deg, #0b141a 0%, #000000 100%);
+      --mesh-try:
+        radial-gradient(ellipse 85% 58% at 30% 22%, rgba(168, 102, 16, 0.42) 0%, transparent 64%),
+        radial-gradient(ellipse 70% 55% at 80% 34%, rgba(120, 74, 24, 0.34) 0%, transparent 60%),
+        linear-gradient(180deg, #161008 0%, #000000 100%);
+      --mesh-on:
+        radial-gradient(ellipse 88% 62% at 26% 18%, rgba(16, 138, 128, 0.52) 0%, transparent 62%),
+        radial-gradient(ellipse 78% 58% at 80% 24%, rgba(14, 116, 174, 0.44) 0%, transparent 60%),
+        radial-gradient(ellipse 90% 55% at 50% 58%, rgba(28, 128, 86, 0.28) 0%, transparent 68%),
+        linear-gradient(180deg, #051817 0%, #000000 100%);
+      --track-off: rgba(36, 36, 40, 0.68);
+      --track-try: rgba(255, 159, 10, 0.18);
+      --track-on: linear-gradient(90deg, rgba(16, 138, 128, 0.36) 0%, rgba(48, 209, 88, 0.26) 100%);
+      --thumb-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.10) 100%);
+      --thumb-on-bg: linear-gradient(165deg, #24b6c4 0%, #10b981 100%);
+      --thumb-try-bg: linear-gradient(165deg, #f59e0b 0%, #d97706 100%);
+      --arc-muted: rgba(235, 235, 245, 0.24);
+      --arc-active: #40c8e0;
+      --arc-try: #ff9f0a;
+    }
+
+    .liquid-glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(28px) saturate(195%);
+      -webkit-backdrop-filter: blur(28px) saturate(195%);
+      box-shadow:
+        inset 0 1px 0.5px var(--glass-border),
+        inset 0 -0.5px 0 rgba(255, 255, 255, 0.10),
+        0 0 0 0.5px var(--glass-ring),
+        var(--glass-shadow);
+    }
+    .liquid-glass-strong {
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(34px) saturate(210%);
+      -webkit-backdrop-filter: blur(34px) saturate(210%);
+      box-shadow:
+        inset 0 1px 0.5px var(--glass-border),
+        inset 0 -0.5px 0 rgba(255, 255, 255, 0.12),
+        0 0 0 0.5px var(--glass-ring),
+        var(--glass-shadow);
+    }
+
+    /* Signature Horizontal Liquid Glass Master Switch */
+    .master-track {
+      position: relative;
+      height: 76px;
+      width: 100%;
+      border-radius: 9999px;
+      background: var(--track-off);
+      backdrop-filter: blur(30px) saturate(210%);
+      -webkit-backdrop-filter: blur(30px) saturate(210%);
+      box-shadow:
+        inset 0 1px 1px var(--glass-border),
+        inset 0 2px 10px rgba(0, 0, 0, 0.06),
+        0 0 0 0.5px var(--glass-ring),
+        0 14px 36px -12px rgba(0, 0, 0, 0.14);
+      padding: 6px;
+      cursor: pointer;
+      user-select: none;
+      touch-action: none;
+      transition: background 0.35s ease, box-shadow 0.35s ease;
+    }
+    .master-track.is-on {
+      background: var(--track-on);
+      box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.55),
+        inset 0 2px 12px rgba(10, 132, 144, 0.14),
+        0 0 0 0.5px rgba(10, 132, 144, 0.28),
+        0 16px 38px -10px rgba(10, 132, 144, 0.28);
+    }
+    .master-track.is-try {
+      background: var(--track-try);
+    }
+    .master-thumb {
+      width: 96px;
+      height: 64px;
+      border-radius: 9999px;
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      background: var(--thumb-bg);
+      box-shadow:
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.85),
+        inset 0 -2px 6px rgba(0, 0, 0, 0.06),
+        0 8px 22px -6px rgba(0, 0, 0, 0.22),
+        0 2px 5px rgba(0, 0, 0, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.38s cubic-bezier(0.22, 1.12, 0.36, 1), background 0.3s ease;
+      z-index: 2;
+    }
+    .ios-dark .master-thumb {
+      box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.40),
+        inset 0 -2px 6px rgba(0, 0, 0, 0.28),
+        0 10px 24px -6px rgba(0, 0, 0, 0.55);
+    }
+    .master-thumb.dragging {
+      transition: background 0.2s ease;
+    }
+    .master-track.is-on .master-thumb {
+      background: var(--thumb-on-bg);
+    }
+    .master-track.is-try .master-thumb {
+      background: var(--thumb-try-bg);
+    }
+
+    @keyframes arcDash {
+      from { stroke-dashoffset: 24; }
+      to { stroke-dashoffset: 0; }
+    }
+    .arc-animated {
+      animation: arcDash 1.4s linear infinite;
+    }
+    @keyframes nodePulse {
+      0%, 100% { transform: scale(1); opacity: 0.7; }
+      50% { transform: scale(1.65); opacity: 0.15; }
+    }
+    .node-pulse {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: nodePulse 2s ease-in-out infinite;
+    }
+
+    .ios-switch {
+      width: 51px;
+      height: 31px;
+      border-radius: 9999px;
+      background: var(--switch-off);
+      position: relative;
+      transition: background-color 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .ios-switch::after {
+      content: "";
+      position: absolute;
+      width: 27px;
+      height: 27px;
+      top: 2px;
+      left: 2px;
+      border-radius: 9999px;
+      background: #ffffff;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15), 0 1px 1px rgba(0, 0, 0, 0.08);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .ios-switch.on { background: var(--green); }
+    .ios-switch.on::after { transform: translateX(20px); }
+
+    .ios-group {
+      background: var(--group-bg);
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: 0 0 0 0.5px var(--glass-ring);
+    }
+    .ios-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 50px;
+      padding: 10px 16px;
+      position: relative;
+    }
+    .ios-row + .ios-row::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 16px;
+      right: 0;
+      height: 0.5px;
+      background: var(--sep);
+    }
+    .ios-row-icon + .ios-row-icon::before { left: 57px; }
+
+    .squircle {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      flex-shrink: 0;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 1px 2px rgba(0, 0, 0, 0.12);
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    #phoneCanvas { transition: background 0.55s ease; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 sm:p-6">
+  <div class="max-w-3xl mx-auto flex flex-col items-center gap-5">
+
+    <!-- Minimal Studio Control Bar -->
+    <div class="w-full flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button data-tab="home" class="studio-tab px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer border border-[var(--border)]">VPN</button>
+        <button data-tab="servers" class="studio-tab px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer border border-[var(--border)]">Servers</button>
+        <button data-tab="split" class="studio-tab px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer border border-[var(--border)]">Split</button>
+        <button data-tab="settings" class="studio-tab px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer border border-[var(--border)]">Settings</button>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="themeBtn" type="button" class="px-3 py-1.5 rounded-full text-xs font-medium bg-[var(--card)] border border-[var(--border)] cursor-pointer">Dark</button>
+        <button id="simFailoverBtn" type="button" class="px-3 py-1.5 rounded-full text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Simulate Full Mask Failover</button>
+      </div>
+    </div>
+
+    <!-- Centered iPhone 17 Pro Frame -->
+    <div id="phoneRoot" class="ios-light ios-font iphone-bezel w-full max-w-[396px] rounded-[54px] p-[12px]">
+      <div id="phoneCanvas" class="rounded-[43px] overflow-hidden relative flex flex-col" style="height: 812px; background: var(--mesh-off); color: var(--label);">
+
+        <!-- Status Bar + Dynamic Island -->
+        <div class="px-7 pt-3.5 pb-1.5 flex items-center justify-between text-[13px] font-semibold shrink-0 z-20">
+          <span class="tabular w-12">23:34</span>
+          <div class="w-[116px] h-[32px] rounded-full bg-black flex items-center justify-center gap-2 px-3">
+            <span id="islandDot" class="w-2 h-2 rounded-full transition-colors" style="background: rgba(255,255,255,0.22);"></span>
+            <span id="islandText" class="text-[12px] font-medium text-white/85 tracking-tight">One VPN</span>
+          </div>
+          <div class="flex items-center justify-end gap-1.5 w-12">
+            <svg class="w-4 h-3" viewBox="0 0 18 12" fill="currentColor">
+              <rect x="0" y="7" width="3" height="5" rx="1"/>
+              <rect x="4.5" y="5" width="3" height="7" rx="1"/>
+              <rect x="9" y="2.5" width="3" height="9.5" rx="1"/>
+              <rect x="13.5" y="0" width="3" height="12" rx="1"/>
+            </svg>
+            <div class="w-[22px] h-[11px] rounded-[3.5px] border flex items-center p-[1.5px]" style="border-color: currentColor; opacity: 0.9;">
+              <div class="h-full w-3.5 rounded-[1.5px]" style="background: currentColor;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Screen Scroll Container -->
+        <main class="flex-1 overflow-y-auto no-scrollbar px-5 pb-28 pt-2">
+
+          <!-- ==================== TAB 1: VPN ==================== -->
+          <section id="screen-home" class="flex flex-col justify-between" style="min-height: 628px;">
+            <!-- Top Nav Row -->
+            <div class="flex items-center justify-between pt-2">
+              <h1 class="text-[30px] font-bold tracking-[-0.03em]">One VPN</h1>
+              <span id="topModeBadge" class="liquid-glass px-3 py-1.5 rounded-full text-[12px] font-semibold" style="color: var(--label-2);">Off</span>
+            </div>
+
+            <!-- Minimal Atmospheric Route Stage + Typography -->
+            <div class="py-5 space-y-5">
+              <div class="liquid-glass rounded-[28px] px-4 py-6 relative overflow-hidden">
+                <!-- Architectural Route Arc SVG -->
+                <svg class="w-full h-[118px]" viewBox="0 0 320 118" fill="none" aria-hidden="true">
+                  <!-- Subtle meridian ellipses -->
+                  <ellipse cx="160" cy="116" rx="145" ry="96" stroke="currentColor" stroke-opacity="0.06" stroke-width="1"/>
+                  <ellipse cx="160" cy="116" rx="102" ry="70" stroke="currentColor" stroke-opacity="0.06" stroke-width="1"/>
+                  <line x1="20" y1="92" x2="300" y2="92" stroke="currentColor" stroke-opacity="0.06" stroke-width="1"/>
+
+                  <!-- Encrypted Path Arc -->
+                  <path id="routeArcBase" d="M 48 86 Q 160 8 272 86" stroke="var(--arc-muted)" stroke-width="2" stroke-linecap="round"/>
+                  <path id="routeArcFlow" d="M 48 86 Q 160 8 272 86" stroke="var(--arc-active)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="6 6" class="hidden"/>
+
+                  <!-- Midpoint Stealth Node -->
+                  <g id="arcMidNode" opacity="0.55">
+                    <circle cx="160" cy="47" r="14" fill="var(--group-bg)" fill-opacity="0.85" stroke="var(--arc-muted)" stroke-width="1"/>
+                    <path d="M160 40.5l5 2.1v4.1c0 3.2-2.1 5.6-5 6.5-2.9-.9-5-3.3-5-6.5v-4.1l5-2.1z" stroke="currentColor" stroke-opacity="0.7" stroke-width="1.5" fill="none"/>
+                  </g>
+
+                  <!-- Device Endpoint -->
+                  <circle cx="48" cy="86" r="5" fill="currentColor" fill-opacity="0.75"/>
+                  <text x="48" y="108" text-anchor="middle" fill="var(--label-2)" font-size="12" font-weight="500">iPhone</text>
+
+                  <!-- Exit Relay Endpoint -->
+                  <circle id="relayPulse" cx="272" cy="86" r="9" fill="var(--arc-active)" fill-opacity="0.25" class="hidden node-pulse"/>
+                  <circle id="relayDot" cx="272" cy="86" r="5.5" fill="var(--arc-muted)"/>
+                  <text id="relayLabel" x="272" y="108" text-anchor="middle" fill="var(--label-2)" font-size="12" font-weight="500">Relay</text>
+                </svg>
+
+                <!-- Calm Status Readout -->
+                <div class="text-center space-y-1 pt-2">
+                  <div class="flex items-center justify-center gap-2">
+                    <span id="statusLed" class="w-2 h-2 rounded-full" style="background: var(--label-3);"></span>
+                    <h2 id="heroTitle" class="text-[26px] font-semibold tracking-[-0.03em]">Standby</h2>
+                  </div>
+                  <p id="heroSubtitle" class="text-[14px]" style="color: var(--label-2);">Slide or tap below to connect</p>
+                </div>
+              </div>
+
+              <!-- Option B: Unified Dual-Deck Liquid Glass Switch Console -->
+              <div class="liquid-glass rounded-[34px] overflow-hidden">
+                <!-- Top Deck: Master Slider -->
+                <div class="p-4">
+                  <div id="masterTrack" class="master-track" style="height: 68px;" role="button" tabindex="0" aria-label="Slide or tap to connect">
+                    <div class="absolute inset-0 flex items-center pointer-events-none px-6">
+                      <span id="trackHintRight" class="ml-auto text-[14px] font-medium pr-3" style="color: var(--label-2);">Slide to connect</span>
+                      <span id="trackHintLeft" class="hidden mr-auto text-[14px] font-semibold pl-3" style="color: var(--teal);">Protected · Slide off</span>
+                    </div>
+                    <div id="masterThumb" class="master-thumb" style="width: 78px; height: 56px; top: 6px; left: 6px;">
+                      <svg id="thumbEmblem" class="w-6 h-6 transition-colors duration-300" viewBox="0 0 28 28" fill="none" style="color: var(--teal);">
+                        <path d="M14 3L23.5 7.1V14.2C23.5 19.9 19.4 23.9 14 25.5C8.6 23.9 4.5 19.9 4.5 14.2V7.1L14 3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                        <path d="M14 7.6L19.6 10V14.2C19.6 17.5 17.2 19.9 14 21C10.8 19.9 8.4 17.5 8.4 14.2V10L14 7.6Z" fill="currentColor" fill-opacity="0.22"/>
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+                <div style="height: 0.5px; margin: 0 18px; background: var(--sep);"></div>
+                <!-- Bottom Deck: 3 Fused Mode Stops -->
+                <div class="p-3 grid grid-cols-3 gap-2">
+                  <button id="deckDnsBtn" type="button" class="py-3 rounded-[18px] flex flex-col items-center gap-1.5 text-[12px] font-semibold cursor-pointer transition-all">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 17H6a4 4 0 0 1-.4-7.98A5.5 5.5 0 0 1 16.4 7.5 3.8 3.8 0 0 1 18 15"/><rect x="10.5" y="13.5" width="7" height="5.5" rx="1.4"/><path d="M12 13.5V12a2 2 0 1 1 4 0v1.5"/></svg>
+                    <span>DNS Only</span>
+                  </button>
+                  <button id="deckSpeedBtn" type="button" class="py-3 rounded-[18px] flex flex-col items-center gap-1.5 text-[12px] font-semibold cursor-pointer transition-all">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>
+                    <span>Full Speed</span>
+                  </button>
+                  <button id="deckMaskBtn" type="button" class="py-3 rounded-[18px] flex flex-col items-center gap-1.5 text-[12px] font-semibold cursor-pointer transition-all">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5.8c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6l7-3z"/><circle cx="12" cy="11.5" r="2.2"/></svg>
+                    <span>Full Mask</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Two Serene Floating Liquid Glass Cards -->
+            <div class="space-y-3 pb-1">
+              <button type="button" onclick="setTab('servers')" class="liquid-glass w-full rounded-[24px] px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="squircle" id="homeRouteIcon" style="width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(155deg, #27b3c4 0%, #0a7a85 100%);"></div>
+                  <div class="min-w-0">
+                    <div id="homeRouteTitle" class="text-[16px] font-semibold tracking-[-0.015em] truncate">Automatic</div>
+                    <div id="homeRouteSub" class="text-[13px] truncate" style="color: var(--label-2);">Zero-server free · Adaptive stealth</div>
+                  </div>
+                </div>
+                <svg class="w-4 h-4 shrink-0" style="color: var(--label-3);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+              </button>
+
+              <button type="button" onclick="setTab('split')" class="liquid-glass w-full rounded-[24px] px-4 py-3.5 flex items-center justify-between gap-2 text-left cursor-pointer">
+                <span class="text-[16px] font-medium tracking-[-0.01em]">Split Tunneling</span>
+                <div class="flex items-center gap-1.5">
+                  <span id="homeSplitMeta" class="text-[14px]" style="color: var(--label-2);">Exclude · 3 apps</span>
+                  <svg class="w-4 h-4" style="color: var(--label-3);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+                </div>
+              </button>
+            </div>
+          </section>
+
+          <!-- ==================== TAB 2: SERVERS ==================== -->
+          <section id="screen-servers" class="hidden space-y-5 pt-2">
+            <div class="flex items-center justify-between">
+              <h1 class="text-[34px] font-bold tracking-[-0.03em] leading-none">Servers</h1>
+              <button id="openImportBtn" type="button" class="liquid-glass w-9 h-9 rounded-full flex items-center justify-center cursor-pointer" aria-label="Import profile" style="color: var(--tint);">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
+            </div>
+
+            <div class="flex items-center gap-2 px-3 py-2 rounded-[14px]" style="background: var(--fill);">
+              <svg class="w-4 h-4 shrink-0" style="color: var(--label-2);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+              <input id="serverSearch" type="text" placeholder="Search routes" class="w-full bg-transparent outline-none text-[15px]" style="color: var(--label);" />
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="px-4 text-[12px] font-medium uppercase tracking-wide" style="color: var(--label-2);">Zero-Server Free</div>
+              <div id="freeServersGroup" class="ios-group"></div>
+              <p class="px-4 text-[12px]" style="color: var(--label-2);">No paid server required. Automatic picks Full Speed routes or switches to Full Mask Tor bridges when restricted.</p>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="px-4 text-[12px] font-medium uppercase tracking-wide" style="color: var(--label-2);">Multi-Hop</div>
+              <div class="ios-group">
+                <div class="ios-row">
+                  <div>
+                    <div class="text-[16px]">Multi-Hop Routing</div>
+                    <div class="text-[12px]" style="color: var(--label-2);">Route through two independent relays</div>
+                  </div>
+                  <div id="multiHopSwitch" class="ios-switch"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="px-4 text-[12px] font-medium uppercase tracking-wide" style="color: var(--label-2);">My Profiles</div>
+              <div id="customProfilesGroup" class="ios-group"></div>
+            </div>
+          </section>
+
+          <!-- ==================== TAB 3: SPLIT TUNNELING ==================== -->
+          <section id="screen-split" class="hidden space-y-5 pt-2">
+            <h1 class="text-[32px] font-bold tracking-[-0.03em] leading-none">Split Tunneling</h1>
+
+            <div class="p-1 rounded-[12px] grid grid-cols-2 text-[13px] font-semibold" style="background: var(--fill);">
+              <button data-split="exclude" class="split-seg py-1.5 rounded-[9px] cursor-pointer transition-all">Exclude</button>
+              <button data-split="include" class="split-seg py-1.5 rounded-[9px] cursor-pointer transition-all">Include Only</button>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="px-4 text-[12px] font-medium uppercase tracking-wide" style="color: var(--label-2);">Presets</div>
+              <div class="ios-group">
+                <div class="ios-row">
+                  <div>
+                    <div class="text-[16px]">Regional Direct</div>
+                    <div class="text-[12px]" style="color: var(--label-2);">64 domestic domains (.cn, payments)</div>
+                  </div>
+                  <div id="cnDirectSwitch" class="ios-switch on"></div>
+                </div>
+                <div class="ios-row">
+                  <div>
+                    <div class="text-[16px]">Local Network</div>
+                    <div class="text-[12px]" style="color: var(--label-2);">LAN, AirPlay, and local printers</div>
+                  </div>
+                  <div id="lanSwitch" class="ios-switch on"></div>
+                </div>
+                <div class="ios-row">
+                  <div>
+                    <div class="text-[16px]">Pause on Trusted Wi-Fi</div>
+                    <div class="text-[12px]" style="color: var(--label-2);">Auto-pause on your home network</div>
+                  </div>
+                  <div id="wifiPauseSwitch" class="ios-switch"></div>
+                </div>
+              </div>
+              <p id="splitExplainer" class="px-4 text-[12px]" style="color: var(--label-2);"></p>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="px-4 flex items-center justify-between text-[12px] font-medium uppercase tracking-wide" style="color: var(--label-2);">
+                <span>Applications</span>
+                <span id="appCountLabel" class="tabular">3 Selected</span>
+              </div>
+              <div class="flex items-center gap-2 px-3 py-2 rounded-[14px]" style="background: var(--fill);">
+                <svg class="w-4 h-4 shrink-0" style="color: var(--label-2);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+                <input id="appSearch" type="text" placeholder="Search apps" class="w-full bg-transparent outline-none text-[15px]" style="color: var(--label);" />
+              </div>
+              <div id="appsGroup" class="ios-group"></div>
+              <p class="px-4 text-[12px]" style="color: var(--label-2);">
+                On consumer iPhone, Apple restricts per-app bundle routing to MDM devices, so selecting an app applies its curated domain and IP rule pack. Android uses native per-app VPN routing.
+              </p>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="px-4 text-[12px] font-medium uppercase tracking-wide" style="color: var(--label-2);">Domains &amp; IP Addresses</div>
+              <div id="rulesGroup" class="ios-group"></div>
+            </div>
+          </section>
+
+          <!-- ==================== TAB 4: SETTINGS ==================== -->
+          <section id="screen-settings" class="hidden space-y-5 pt-2">
+            <h1 class="text-[34px] font-bold tracking-[-0.03em] leading-none">Settings</h1>
+
+            <div class="space-y-1.5">
+              <div class="px-4 text-[12px] font-medium uppercase tracking-wide" style="color: var(--label-2);">Account</div>
+              <div class="ios-group">
+                <div class="ios-row ios-row-icon">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="squircle" style="background: linear-gradient(155deg, #27b3c4 0%, #0a7a85 100%);">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l2 2M19 4l2 2"/></svg>
+                    </div>
+                    <div class="min-w-0">
+                      <div class="text-[12px]" style="color: var(--label-2);">Anonymous ID</div>
+                      <div id="anonIdText" class="text-[15px] font-semibold tabular tracking-tight">4829 1037 5512 8046</div>
+                    </div>
+                  </div>
+                  <button id="newIdBtn" type="button" class="text-[14px] font-medium cursor-pointer shrink-0" style="color: var(--tint);">New ID</button>
+                </div>
+              </div>
+              <p class="px-4 text-[12px]" style="color: var(--label-2);">Free forever. No email address, phone number, or browsing logs.</p>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="px-4 text-[12px] font-medium uppercase tracking-wide" style="color: var(--label-2);">Appearance</div>
+              <div class="ios-group">
+                <div class="ios-row ios-row-icon">
+                  <div class="flex items-center gap-3">
+                    <div class="squircle" id="themeSquircle" style="background: linear-gradient(155deg, #ffb340 0%, #ff9500 100%);"></div>
+                    <span class="text-[16px]">Theme</span>
+                  </div>
+                  <div class="p-0.5 rounded-[9px] flex text-[12px] font-semibold" style="background: var(--fill);">
+                    <button id="setLightBtn" type="button" class="px-3 py-1 rounded-[7px] cursor-pointer">Light</button>
+                    <button id="setDarkBtn" type="button" class="px-3 py-1 rounded-[7px] cursor-pointer">Dark</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="px-4 text-[12px] font-medium uppercase tracking-wide" style="color: var(--label-2);">DNS Protection</div>
+              <div id="dnsGroup" class="ios-group"></div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="px-4 text-[12px] font-medium uppercase tracking-wide" style="color: var(--label-2);">Connection</div>
+              <div class="ios-group">
+                <div class="ios-row">
+                  <span class="text-[16px]">Protocol</span>
+                  <select id="protoSelect" class="bg-transparent text-[15px] font-medium outline-none cursor-pointer text-right" style="color: var(--label-2);">
+                    <option value="automatic">Automatic</option>
+                    <option value="tor-webtunnel">Tor WebTunnel</option>
+                    <option value="tor-snowflake">Tor Snowflake</option>
+                    <option value="masque">Cloudflare MASQUE</option>
+                    <option value="vless-reality">VLESS Reality</option>
+                    <option value="hysteria2">Hysteria 2</option>
+                    <option value="wireguard">WireGuard</option>
+                  </select>
+                </div>
+                <div class="ios-row">
+                  <span class="text-[16px]">TLS Fragmentation</span>
+                  <div id="tlsFragSwitch" class="ios-switch on"></div>
+                </div>
+                <div class="ios-row">
+                  <span class="text-[16px]">Reconnect on Network Change</span>
+                  <div id="hotSwapSwitch" class="ios-switch on"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="px-4 text-[12px] font-medium uppercase tracking-wide" style="color: var(--label-2);">Privacy &amp; Security</div>
+              <div class="ios-group">
+                <div class="ios-row ios-row-icon">
+                  <div class="flex items-center gap-3">
+                    <div class="squircle" style="background: linear-gradient(155deg, #ff6961 0%, #ff3b30 100%);">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><path d="M4 4l16 16"/></svg>
+                    </div>
+                    <span class="text-[16px]">Kill Switch</span>
+                  </div>
+                  <div id="killSwitch" class="ios-switch on"></div>
+                </div>
+                <div class="ios-row ios-row-icon">
+                  <div class="flex items-center gap-3">
+                    <div class="squircle" style="background: linear-gradient(155deg, #7d7aff 0%, #5856d6 100%);">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+                    </div>
+                    <span class="text-[16px]">Post-Quantum Keys</span>
+                  </div>
+                  <div id="pqSwitch" class="ios-switch on"></div>
+                </div>
+                <div class="ios-row ios-row-icon">
+                  <div class="flex items-center gap-3">
+                    <div class="squircle" style="background: linear-gradient(155deg, #56d0e3 0%, #0a8490 100%);">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3.5l2.5-6.5 4 13 3-6.5H21"/></svg>
+                    </div>
+                    <span class="text-[16px]">Traffic Padding</span>
+                  </div>
+                  <div id="paddingSwitch" class="ios-switch"></div>
+                </div>
+                <div class="ios-row ios-row-icon">
+                  <div class="flex items-center gap-3">
+                    <div class="squircle" style="background: linear-gradient(155deg, #5be37e 0%, #28b44c 100%);">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9.5 10v1M14.5 10v1M9.5 14.5a3.5 3.5 0 0 0 5 0"/></svg>
+                    </div>
+                    <span class="text-[16px]">Face ID Lock</span>
+                  </div>
+                  <div id="faceIdSwitch" class="ios-switch"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="text-center text-[12px] pt-1 pb-3" style="color: var(--label-3);">
+              One VPN 0.1.0 · Non-GPL Core · Zero-Server Free
+            </div>
+          </section>
+
+        </main>
+
+        <!-- Slide-Up Import Sheet -->
+        <div id="importSheet" class="hidden absolute inset-0 z-40 flex items-end" style="background: rgba(0, 0, 0, 0.34); backdrop-filter: blur(4px);">
+          <div class="w-full rounded-t-[34px] p-5 pb-8 space-y-4" style="background: var(--sheet-bg); color: var(--label); box-shadow: 0 -10px 40px rgba(0,0,0,0.2);">
+            <div class="w-9 h-1 rounded-full mx-auto" style="background: var(--fill-strong);"></div>
+            <div class="flex items-center justify-between">
+              <button id="cancelImportBtn" type="button" class="text-[16px] cursor-pointer" style="color: var(--tint);">Cancel</button>
+              <span class="text-[16px] font-semibold">Import Profile</span>
+              <button id="saveImportBtn" type="button" class="text-[16px] font-semibold cursor-pointer" style="color: var(--tint);">Add</button>
+            </div>
+            <textarea id="importTextarea" rows="4" class="w-full rounded-[16px] p-3 text-[13px] font-mono outline-none" style="background: var(--group-bg); color: var(--label); box-shadow: 0 0 0 0.5px var(--glass-ring);">vless://11111111-2222-3333-4444-555555555555@relay.example:443?security=reality&amp;sni=www.microsoft.com&amp;pbk=demo#Tokyo-Reality</textarea>
+            <p id="importHint" class="text-[12px] px-1" style="color: var(--label-2);">
+              Optional: paste your own vless://, hysteria2://, or WireGuard config.
+            </p>
+          </div>
+        </div>
+
+        <!-- Floating iOS 26 Liquid Glass Capsule Tab Bar -->
+        <div class="absolute bottom-5 left-5 right-5 z-30">
+          <nav class="liquid-glass-strong rounded-full p-1.5 grid grid-cols-4 gap-0.5">
+            <button data-tab="home" class="tab-btn py-2 rounded-full flex flex-col items-center gap-0.5 cursor-pointer transition-all">
+              <svg class="w-[21px] h-[21px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5.8c0 4.4-2.9 7.8-7 9.2-4.1-1.4-7-4.8-7-9.2V6l7-3z"/></svg>
+              <span class="font-medium" style="font-size: 12px;">VPN</span>
+            </button>
+            <button data-tab="servers" class="tab-btn py-2 rounded-full flex flex-col items-center gap-0.5 cursor-pointer transition-all">
+              <svg class="w-[21px] h-[21px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"><circle cx="12" cy="12" r="8.8"/><path d="M3.2 12h17.6M12 3.2a13 13 0 0 1 0 17.6M12 3.2a13 13 0 0 0 0 17.6"/></svg>
+              <span class="font-medium" style="font-size: 12px;">Servers</span>
+            </button>
+            <button data-tab="split" class="tab-btn py-2 rounded-full flex flex-col items-center gap-0.5 cursor-pointer transition-all">
+              <svg class="w-[21px] h-[21px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"><path d="M4 7h6.5L13 12l2.5 5H20M4 17h6.5l1.3-2.6M15.5 7H20"/></svg>
+              <span class="font-medium" style="font-size: 12px;">Split</span>
+            </button>
+            <button data-tab="settings" class="tab-btn py-2 rounded-full flex flex-col items-center gap-0.5 cursor-pointer transition-all">
+              <svg class="w-[21px] h-[21px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.1M12 19.1v2.1M2.8 12h2.1M19.1 12h2.1M5.5 5.5l1.5 1.5M17 17l1.5 1.5M18.5 5.5L17 7M7 17l-1.5 1.5"/></svg>
+              <span class="font-medium" style="font-size: 12px;">Settings</span>
+            </button>
+          </nav>
+        </div>
+
+        <div class="absolute bottom-1.5 left-1/2 -translate-x-1/2 w-[134px] h-[5px] rounded-full z-20 pointer-events-none" style="background: var(--label); opacity: 0.18;"></div>
+      </div>
+    </div>
+
+    <p class="text-xs text-[var(--muted-foreground)] text-center max-w-md">
+      Drag or tap the 3-position switch (<strong>Off · DNS · Full</strong>), switch <strong>Full Speed / Full Mask</strong>, run <strong>Simulate Full Mask Failover</strong>, and inspect <strong>Light / Dark</strong> themes.
+    </p>
+  </div>
+
+  <script>
+    const ICONS = {
+      spark: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 6.3L20.5 11.5l-6.3 2.2L12 20l-2.2-6.3L3.5 11.5l6.3-2.2L12 3z"/></svg>`,
+      cloud: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 17H6a4 4 0 0 1-.4-7.98A5.5 5.5 0 0 1 16.4 7.5 3.8 3.8 0 0 1 18 15"/><path d="M13 11l-3 5h4l-2 5"/></svg>`,
+      shieldGlobe: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5.8c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6l7-3z"/><circle cx="12" cy="11.5" r="2.8"/></svg>`,
+      snowflake: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/><path d="M9.5 5.2L12 7.3l2.5-2.1M9.5 18.8L12 16.7l2.5 2.1"/></svg>`,
+      wechat: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14c-3.3 0-6-2.2-6-5s2.7-5 6-5 6 2.2 6 5c0 .9-.3 1.8-.8 2.5"/><path d="M6.5 13l-1.5 3 3-1"/><path d="M15.5 19c2.5 0 4.5-1.7 4.5-3.8S18 11.4 15.5 11.4 11 13.1 11 15.2s2 3.8 4.5 3.8z"/></svg>`,
+      alipay: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M3 10.5h18M7 14.5h3"/></svg>`,
+      taobao: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1 11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>`,
+      baidu: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.6-6-10a6 6 0 1 1 12 0c0 4.4-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg>`,
+      bank: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6H3zM5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 18h18"/></svg>`,
+      youtube: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="3.5"/><path d="M10.5 9.5l4.5 2.5-4.5 2.5v-5z" fill="currentColor" stroke="none"/></svg>`,
+      whatsapp: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a8 8 0 0 1-11.8 7l-4.2 1 1-4.1A8 8 0 1 1 20 11.5z"/><path d="M9.5 9.5c.3 1.7 2.2 3.6 3.9 3.9l1-.9 1.6.9-.6 1.2c-2.5.4-6.3-3.4-5.9-5.9l1.2-.6.9 1.6-.9 1"/></svg>`,
+      telegram: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4L3 11l6.5 2.2L18 7l-6.5 7.5L17 19l4-15z"/></svg>`,
+      instagram: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4.5"/><circle cx="12" cy="12" r="3.5"/><circle cx="16.8" cy="7.2" r="0.9" fill="currentColor" stroke="none"/></svg>`,
+      safari: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M15.8 8.2l-2.3 5.3-5.3 2.3 2.3-5.3 5.3-2.3z"/></svg>`,
+      sun: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></svg>`,
+      moon: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.2 6.2 0 0 0 10.5 10.5z"/></svg>`
+    };
+
+    const state = {
+      dark: false,
+      tab: "home",
+      switchIndex: 0, // 0 = off, 1 = dns, 2 = full
+      tunnelMode: "full-tunnel",
+      conn: "off",
+      routingProfile: "full-speed", // full-speed | full-mask
+      selectedRouteId: "auto",
+      routeSearch: "",
+      multiHop: false,
+      splitMode: "exclude",
+      cnDirect: true,
+      lanBypass: true,
+      wifiPause: false,
+      appSearch: "",
+      dns: "1.1.1.2",
+      protocol: "automatic",
+      tlsFrag: true,
+      hotSwap: true,
+      killSwitch: true,
+      pq: true,
+      padding: false,
+      faceId: false,
+      elapsed: 0,
+      statusMessage: "Slide or tap below to connect",
+      routes: [
+        { id: "auto", name: "Automatic", sub: "Fastest unblocked route · Recommended", grad: "linear-gradient(155deg, #27b3c4 0%, #0a7a85 100%)", custom: false, icon: "spark" },
+        { id: "warp", name: "Cloudflare WARP", sub: "Free MASQUE · Full Speed default", grad: "linear-gradient(155deg, #ffb340 0%, #ff7b00 100%)", custom: false, icon: "cloud" },
+        { id: "webtunnel", name: "Tor Bridge · WebTunnel", sub: "Full Mask · HTTPS camouflage", grad: "linear-gradient(155deg, #7d7aff 0%, #4b47c2 100%)", custom: false, icon: "shieldGlobe" },
+        { id: "snowflake", name: "Tor Bridge · Snowflake", sub: "Full Mask · Volunteer WebRTC", grad: "linear-gradient(155deg, #5ac8fa 0%, #007aff 100%)", custom: false, icon: "snowflake" }
+      ],
+      apps: [
+        { id: "wechat", name: "WeChat", sub: "14 domains", icon: "wechat", grad: "linear-gradient(155deg, #4cd964 0%, #24b043 100%)", selected: true },
+        { id: "alipay", name: "Alipay", sub: "11 domains", icon: "alipay", grad: "linear-gradient(155deg, #3da2ff 0%, #0066dd 100%)", selected: true },
+        { id: "taobao", name: "Taobao", sub: "9 domains", icon: "taobao", grad: "linear-gradient(155deg, #ff8f40 0%, #f05118 100%)", selected: true },
+        { id: "baidu", name: "Baidu Maps", sub: "6 domains", icon: "baidu", grad: "linear-gradient(155deg, #60a5fa 0%, #2563eb 100%)", selected: false },
+        { id: "bank", name: "Local Banking", sub: "Custom pack", icon: "bank", grad: "linear-gradient(155deg, #818cf8 0%, #4f46e5 100%)", selected: false },
+        { id: "youtube", name: "YouTube", sub: "8 domains", icon: "youtube", grad: "linear-gradient(155deg, #ff645b 0%, #e02020 100%)", selected: false },
+        { id: "whatsapp", name: "WhatsApp", sub: "6 domains", icon: "whatsapp", grad: "linear-gradient(155deg, #3fe07d 0%, #1ea853 100%)", selected: false },
+        { id: "telegram", name: "Telegram", sub: "5 IP ranges", icon: "telegram", grad: "linear-gradient(155deg, #4cc3e6 0%, #1c92c8 100%)", selected: false },
+        { id: "instagram", name: "Instagram", sub: "7 domains", icon: "instagram", grad: "linear-gradient(155deg, #f56040 0%, #c13584 100%)", selected: false },
+        { id: "safari", name: "Safari", sub: "System browser", icon: "safari", grad: "linear-gradient(155deg, #4da6ff 0%, #007aff 100%)", selected: false }
+      ],
+      rules: ["home-nas.local", "192.168.10.0/24"],
+      dnsOptions: [
+        { id: "1.1.1.1", title: "1.1.1.1 Standard", sub: "Private DoH, unfiltered" },
+        { id: "1.1.1.2", title: "1.1.1.2 Malware", sub: "Blocks phishing and malware" },
+        { id: "1.1.1.3", title: "1.1.1.3 Family", sub: "Blocks malware and adult sites" },
+        { id: "quad9", title: "Quad9", sub: "Swiss threat-blocking DoH" },
+        { id: "adguard", title: "AdGuard DNS", sub: "Blocks ads and trackers" },
+        { id: "system", title: "System Default", sub: "Use device DNS" }
+      ]
+    };
+
+    let timers = [];
+    let ticker = null;
+    function stopTimers() {
+      timers.forEach(clearTimeout);
+      timers = [];
+      if (ticker) { clearInterval(ticker); ticker = null; }
+    }
+    function fmt(sec) {
+      return `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+    }
+    function currentRoute() {
+      return state.routes.find(r => r.id === state.selectedRouteId) || state.routes[0];
+    }
+    function setTab(tab) {
+      state.tab = tab;
+      ["home", "servers", "split", "settings"].forEach(t => {
+        document.getElementById(`screen-${t}`).classList.toggle("hidden", t !== tab);
+      });
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.style.background = active ? "var(--pill-active)" : "transparent";
+        btn.style.color = active ? "var(--tint)" : "var(--label-2)";
+      });
+      document.querySelectorAll(".studio-tab").forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.style.background = active ? "var(--primary)" : "var(--card)";
+        btn.style.color = active ? "var(--primary-foreground)" : "var(--foreground)";
+      });
+      if (tab === "home") positionThumb();
+    }
+    function setSwitch(id, on) { document.getElementById(id)?.classList.toggle("on", on); }
+
+    function getMaxThumbX() {
+      const track = document.getElementById("masterTrack");
+      const w = track && track.clientWidth ? track.clientWidth : 300;
+      return Math.max(0, w - 78 - 12);
+    }
+
+    function positionThumb(customX = null) {
+      const thumb = document.getElementById("masterThumb");
+      if (!thumb) return;
+      const maxX = getMaxThumbX();
+      const targetX = customX !== null
+        ? Math.max(0, Math.min(maxX, customX))
+        : state.conn === "on"
+          ? maxX
+          : state.conn === "trying"
+            ? Math.round(maxX * 0.5)
+            : 0;
+      thumb.style.transform = `translateX(${targetX}px)`;
+    }
+
+    function selectArmedMode(mode) {
+      if (mode === "dns-only") {
+        state.tunnelMode = "dns-only";
+      } else if (mode === "full-speed") {
+        state.tunnelMode = "full-tunnel";
+        state.routingProfile = "full-speed";
+      } else {
+        state.tunnelMode = "full-tunnel";
+        state.routingProfile = "full-mask";
+      }
+      if (state.conn !== "off") connect(false);
+      else renderHome();
+    }
+
+    function renderHome() {
+      const canvas = document.getElementById("phoneCanvas");
+      const track = document.getElementById("masterTrack");
+      const emblem = document.getElementById("thumbEmblem");
+      const arcFlow = document.getElementById("routeArcFlow");
+      const relayDot = document.getElementById("relayDot");
+      const relayPulse = document.getElementById("relayPulse");
+
+      const armed = state.tunnelMode === "dns-only" ? "dns-only" : state.routingProfile;
+      const isDns = armed === "dns-only";
+      canvas.style.background = state.conn === "on" ? "var(--mesh-on)" : state.conn === "trying" ? "var(--mesh-try)" : "var(--mesh-off)";
+      track.classList.toggle("is-on", state.conn === "on" && !isDns);
+      track.classList.toggle("is-try", state.conn === "trying" || (state.conn === "on" && isDns));
+      document.getElementById("trackHintRight").classList.toggle("hidden", state.conn !== "off");
+      document.getElementById("trackHintLeft").classList.toggle("hidden", state.conn !== "on");
+
+      const modeLabel = armed === "dns-only" ? "DNS Only" : armed === "full-mask" ? "Full Mask" : "Full Speed";
+      document.getElementById("topModeBadge").textContent =
+        state.conn === "off" ? "Standby" : state.conn === "trying" ? "Connecting" : modeLabel;
+
+      const deckButtons = [
+        ["deckDnsBtn", "dns-only"],
+        ["deckSpeedBtn", "full-speed"],
+        ["deckMaskBtn", "full-mask"]
+      ];
+      deckButtons.forEach(([id, key]) => {
+        const el = document.getElementById(id);
+        const active = armed === key;
+        el.style.background = active ? "rgba(10,132,144,0.14)" : "transparent";
+        el.style.color = active ? "var(--teal)" : "var(--label-2)";
+        el.style.boxShadow = active ? "inset 0 0 0 0.6px rgba(10,132,144,0.28)" : "none";
+      });
+
+      arcFlow.classList.toggle("hidden", state.conn === "off");
+      arcFlow.classList.toggle("arc-animated", state.conn !== "off");
+      arcFlow.setAttribute("stroke", state.conn === "trying" || isDns ? "var(--arc-try)" : "var(--arc-active)");
+      relayDot.setAttribute("fill", state.conn === "on" ? (isDns ? "var(--arc-try)" : "var(--arc-active)") : state.conn === "trying" ? "var(--arc-try)" : "var(--arc-muted)");
+      relayPulse.classList.toggle("hidden", state.conn === "off");
+      relayPulse.setAttribute("fill", state.conn === "trying" || isDns ? "var(--arc-try)" : "var(--arc-active)");
+      document.getElementById("arcMidNode").setAttribute("opacity", state.conn === "off" ? "0.55" : "1");
+      document.getElementById("relayLabel").textContent = isDns ? state.dns : (currentRoute().id === "warp" ? "Edge" : "Relay");
+
+      document.getElementById("islandDot").style.background =
+        state.conn === "on" ? (isDns ? "#ff9f0a" : "#30d158") : state.conn === "trying" ? "#ff9f0a" : "rgba(255,255,255,0.22)";
+      document.getElementById("islandText").textContent =
+        state.conn === "on" ? (isDns ? "DNS On" : "Protected") : state.conn === "trying" ? "Connecting" : "One VPN";
+
+      if (state.conn === "on") {
+        emblem.style.color = "#ffffff";
+        document.getElementById("statusLed").style.background = isDns ? "var(--amber)" : "var(--green)";
+        document.getElementById("heroTitle").textContent = isDns ? "DNS Protected" : "Protected";
+        document.getElementById("heroSubtitle").textContent = `${state.statusMessage} · ${fmt(state.elapsed)}`;
+      } else if (state.conn === "trying") {
+        emblem.style.color = "#ffffff";
+        document.getElementById("statusLed").style.background = "var(--amber)";
+        document.getElementById("heroTitle").textContent = "Connecting…";
+        document.getElementById("heroSubtitle").textContent = state.statusMessage;
+      } else {
+        emblem.style.color = "var(--teal)";
+        document.getElementById("statusLed").style.background = "var(--label-3)";
+        document.getElementById("heroTitle").textContent = "Standby";
+        document.getElementById("heroSubtitle").textContent = `Slide to engage ${modeLabel}`;
+      }
+
+      positionThumb();
+
+      const r = currentRoute();
+      document.getElementById("homeRouteTitle").textContent = state.multiHop ? `Multi-Hop · ${r.name}` : r.name;
+      document.getElementById("homeRouteSub").textContent = r.custom ? "Custom imported profile" : r.sub;
+      document.getElementById("homeRouteIcon").style.background = r.grad;
+      document.getElementById("homeRouteIcon").innerHTML = ICONS[r.icon] || ICONS.shieldGlobe;
+
+      const appCount = state.apps.filter(a => a.selected).length;
+      document.getElementById("homeSplitMeta").textContent =
+        `${state.splitMode === "exclude" ? "Exclude" : "Include"} · ${appCount} ${appCount === 1 ? "app" : "apps"}`;
+    }
+
+    function renderServers() {
+      const q = state.routeSearch.trim().toLowerCase();
+      const free = state.routes.filter(r => !r.custom && (!q || r.name.toLowerCase().includes(q) || r.sub.toLowerCase().includes(q)));
+      const custom = state.routes.filter(r => r.custom && (!q || r.name.toLowerCase().includes(q)));
+
+      document.getElementById("freeServersGroup").innerHTML = free.map(r => `
+        <button type="button" onclick="pickRoute('${r.id}')" class="ios-row ios-row-icon w-full text-left cursor-pointer">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="squircle" style="background: ${r.grad};">${ICONS[r.icon] || ICONS.spark}</div>
+            <div class="min-w-0">
+              <div class="text-[16px] truncate">${r.name}</div>
+              <div class="text-[12px] truncate" style="color: var(--label-2);">${r.sub}</div>
+            </div>
+          </div>
+          ${r.id === state.selectedRouteId ? `<svg class="w-4 h-4 shrink-0" style="color: var(--tint);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>` : ""}
+        </button>`).join("");
+
+      const cg = document.getElementById("customProfilesGroup");
+      cg.innerHTML = !custom.length
+        ? `<button type="button" onclick="openImport()" class="ios-row w-full text-left cursor-pointer"><span class="text-[16px]" style="color: var(--tint);">Import vless://, hysteria2://, or WireGuard…</span></button>`
+        : custom.map(r => `
+          <button type="button" onclick="pickRoute('${r.id}')" class="ios-row ios-row-icon w-full text-left cursor-pointer">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="squircle" style="background: ${r.grad};">${ICONS[r.icon] || ICONS.shieldGlobe}</div>
+              <div class="min-w-0">
+                <div class="text-[16px] truncate">${r.name}</div>
+                <div class="text-[12px] truncate" style="color: var(--label-2);">${r.sub}</div>
+              </div>
+            </div>
+            ${r.id === state.selectedRouteId ? `<svg class="w-4 h-4 shrink-0" style="color: var(--tint);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>` : ""}
+          </button>`).join("");
+      setSwitch("multiHopSwitch", state.multiHop);
+    }
+
+    function pickRoute(id) { state.selectedRouteId = id; renderAll(); setTab("home"); }
+
+    function renderSplit() {
+      document.querySelectorAll(".split-seg").forEach(btn => {
+        const active = btn.dataset.split === state.splitMode;
+        btn.style.background = active ? "var(--group-bg)" : "transparent";
+        btn.style.color = active ? "var(--label)" : "var(--label-2)";
+        btn.style.boxShadow = active ? "0 1px 3px rgba(0,0,0,0.08)" : "none";
+      });
+      document.getElementById("splitExplainer").textContent =
+        state.splitMode === "exclude"
+          ? "Selected apps, domains, and local networks bypass the VPN directly."
+          : "Only selected apps, domains, and IP ranges use the VPN tunnel.";
+
+      setSwitch("cnDirectSwitch", state.cnDirect);
+      setSwitch("lanSwitch", state.lanBypass);
+      setSwitch("wifiPauseSwitch", state.wifiPause);
+
+      const selCount = state.apps.filter(a => a.selected).length;
+      document.getElementById("appCountLabel").textContent = `${selCount} Selected`;
+      const q = state.appSearch.trim().toLowerCase();
+      const filtered = state.apps.filter(a => !q || a.name.toLowerCase().includes(q) || a.sub.toLowerCase().includes(q));
+      document.getElementById("appsGroup").innerHTML = filtered.length
+        ? filtered.map(a => `
+            <div class="ios-row ios-row-icon">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="squircle" style="background: ${a.grad};">${ICONS[a.icon]}</div>
+                <div class="min-w-0">
+                  <div class="text-[16px] truncate">${a.name}</div>
+                  <div class="text-[12px] truncate" style="color: var(--label-2);">${a.sub}</div>
+                </div>
+              </div>
+              <div onclick="toggleApp('${a.id}')" class="ios-switch ${a.selected ? "on" : ""}"></div>
+            </div>`).join("")
+        : `<div class="ios-row"><span class="text-[14px]" style="color: var(--label-2);">No matching apps</span></div>`;
+
+      document.getElementById("rulesGroup").innerHTML = state.rules.map((rule, idx) => `
+        <div class="ios-row">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <button type="button" onclick="deleteRule(${idx})" class="w-5 h-5 rounded-full flex items-center justify-center text-white text-[14px] leading-none shrink-0 cursor-pointer" style="background: var(--red);">−</button>
+            <span class="text-[15px] font-mono truncate">${rule}</span>
+          </div>
+        </div>`).join("") + `
+        <div class="ios-row">
+          <input id="newRuleField" type="text" placeholder="Add domain or CIDR…" class="flex-1 min-w-0 bg-transparent outline-none text-[15px]" style="color: var(--label);" />
+          <button type="button" onclick="addRule()" class="text-[15px] font-semibold cursor-pointer" style="color: var(--tint);">Add</button>
+        </div>`;
+    }
+
+    function toggleApp(id) { const a = state.apps.find(x => x.id === id); if (a) a.selected = !a.selected; renderAll(); }
+    function deleteRule(idx) { state.rules.splice(idx, 1); renderSplit(); }
+    function addRule() {
+      const val = document.getElementById("newRuleField")?.value.trim().toLowerCase();
+      if (val && !state.rules.includes(val)) state.rules.push(val);
+      renderSplit();
+    }
+
+    function renderSettings() {
+      const ts = document.getElementById("themeSquircle");
+      ts.style.background = state.dark
+        ? "linear-gradient(155deg, #7d7aff 0%, #4b47c2 100%)"
+        : "linear-gradient(155deg, #ffb340 0%, #ff9500 100%)";
+      ts.innerHTML = state.dark ? ICONS.moon : ICONS.sun;
+
+      document.getElementById("setLightBtn").style.background = !state.dark ? "var(--group-bg)" : "transparent";
+      document.getElementById("setLightBtn").style.color = !state.dark ? "var(--label)" : "var(--label-2)";
+      document.getElementById("setDarkBtn").style.background = state.dark ? "var(--group-bg)" : "transparent";
+      document.getElementById("setDarkBtn").style.color = state.dark ? "var(--label)" : "var(--label-2)";
+
+      document.getElementById("dnsGroup").innerHTML = state.dnsOptions.map(d => `
+        <button type="button" onclick="pickDns('${d.id}')" class="ios-row w-full text-left cursor-pointer">
+          <div>
+            <div class="text-[16px]">${d.title}</div>
+            <div class="text-[12px]" style="color: var(--label-2);">${d.sub}</div>
+          </div>
+          ${d.id === state.dns ? `<svg class="w-4 h-4 shrink-0" style="color: var(--tint);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>` : ""}
+        </button>`).join("");
+      document.getElementById("protoSelect").value = state.protocol;
+      setSwitch("tlsFragSwitch", state.tlsFrag);
+      setSwitch("hotSwapSwitch", state.hotSwap);
+      setSwitch("killSwitch", state.killSwitch);
+      setSwitch("pqSwitch", state.pq);
+      setSwitch("paddingSwitch", state.padding);
+      setSwitch("faceIdSwitch", state.faceId);
+    }
+
+    function pickDns(id) { state.dns = id; renderSettings(); renderHome(); }
+
+    function renderAll() {
+      const root = document.getElementById("phoneRoot");
+      root.classList.toggle("ios-dark", state.dark);
+      root.classList.toggle("ios-light", !state.dark);
+      document.getElementById("themeBtn").textContent = state.dark ? "Light" : "Dark";
+      renderHome();
+      renderServers();
+      renderSplit();
+      renderSettings();
+      setTab(state.tab);
+    }
+
+    function connect(simulateFailover = false) {
+      stopTimers();
+      state.conn = "trying";
+      state.elapsed = 0;
+
+      if (state.tunnelMode === "dns-only") {
+        state.statusMessage = `Starting ${state.dns} encrypted DNS…`;
+        renderHome();
+        timers.push(setTimeout(() => {
+          state.conn = "on";
+          state.statusMessage = `${state.dns} DoH active`;
+          ticker = setInterval(() => { state.elapsed += 1; renderHome(); }, 1000);
+          renderHome();
+        }, 650));
+        return;
+      }
+
+      if (simulateFailover) {
+        state.routingProfile = "full-mask";
+        state.statusMessage = "Trying Cloudflare WARP…";
+        renderHome();
+        timers.push(setTimeout(() => { state.statusMessage = "Filtered · Trying Tor Snowflake…"; renderHome(); }, 900));
+        timers.push(setTimeout(() => { state.statusMessage = "Switching to Tor WebTunnel…"; renderHome(); }, 1850));
+        timers.push(setTimeout(() => {
+          state.conn = "on";
+          state.selectedRouteId = "webtunnel";
+          state.statusMessage = "Tor WebTunnel · Full Mask";
+          ticker = setInterval(() => { state.elapsed += 1; renderHome(); }, 1000);
+          renderAll();
+        }, 2750));
+      } else {
+        const r = currentRoute();
+        state.statusMessage = `Connecting via ${r.name}…`;
+        renderHome();
+        timers.push(setTimeout(() => {
+          state.conn = "on";
+          state.statusMessage = state.routingProfile === "full-mask" ? `${r.name} · Full Mask` : `${r.name} · Full Speed`;
+          ticker = setInterval(() => { state.elapsed += 1; renderHome(); }, 1000);
+          renderHome();
+        }, 800));
+      }
+    }
+
+    function disconnect() {
+      stopTimers();
+      state.conn = "off";
+      state.elapsed = 0;
+      renderHome();
+    }
+
+    // Option B Dual-Deck slider: tap or slide top track; bottom deck switches DNS Only / Full Speed / Full Mask
+    (function wireMasterSwitch() {
+      const track = document.getElementById("masterTrack");
+      const thumb = document.getElementById("masterThumb");
+      let startX = 0, baseOffset = 0, dragged = false, pointerDown = false;
+
+      track.addEventListener("pointerdown", e => {
+        pointerDown = true;
+        dragged = false;
+        startX = e.clientX;
+        const maxX = getMaxThumbX();
+        baseOffset = state.conn === "on" ? maxX : state.conn === "trying" ? maxX * 0.5 : 0;
+        thumb.classList.add("dragging");
+        track.setPointerCapture(e.pointerId);
+      });
+
+      track.addEventListener("pointermove", e => {
+        if (!pointerDown) return;
+        const dx = e.clientX - startX;
+        if (Math.abs(dx) > 6) dragged = true;
+        positionThumb(baseOffset + dx);
+      });
+
+      const end = e => {
+        if (!pointerDown) return;
+        pointerDown = false;
+        thumb.classList.remove("dragging");
+        const maxX = getMaxThumbX();
+        if (!dragged) {
+          if (state.conn === "off") connect(false);
+          else disconnect();
+          return;
+        }
+        const finalX = Math.max(0, Math.min(maxX, baseOffset + (e.clientX - startX)));
+        if (finalX > maxX * 0.45) {
+          if (state.conn === "off") connect(false);
+          else positionThumb(maxX);
+        } else {
+          disconnect();
+        }
+      };
+      track.addEventListener("pointerup", end);
+      track.addEventListener("pointercancel", end);
+    })();
+
+    function openImport() { setTab("servers"); document.getElementById("importSheet").classList.remove("hidden"); }
+
+    document.querySelectorAll(".tab-btn, .studio-tab").forEach(b => b.addEventListener("click", () => setTab(b.dataset.tab)));
+    document.querySelectorAll(".split-seg").forEach(b => b.addEventListener("click", () => { state.splitMode = b.dataset.split; renderAll(); }));
+    document.getElementById("simFailoverBtn").addEventListener("click", () => { setTab("home"); state.tunnelMode = "full-tunnel"; connect(true); });
+    document.getElementById("deckDnsBtn").addEventListener("click", () => selectArmedMode("dns-only"));
+    document.getElementById("deckSpeedBtn").addEventListener("click", () => selectArmedMode("full-speed"));
+    document.getElementById("deckMaskBtn").addEventListener("click", () => selectArmedMode("full-mask"));
+    document.getElementById("themeBtn").addEventListener("click", () => { state.dark = !state.dark; renderAll(); });
+    document.getElementById("setLightBtn").addEventListener("click", () => { state.dark = false; renderAll(); });
+    document.getElementById("setDarkBtn").addEventListener("click", () => { state.dark = true; renderAll(); });
+    [
+      ["multiHopSwitch", "multiHop"],
+      ["cnDirectSwitch", "cnDirect"], ["lanSwitch", "lanBypass"],
+      ["wifiPauseSwitch", "wifiPause"], ["tlsFragSwitch", "tlsFrag"],
+      ["hotSwapSwitch", "hotSwap"], ["killSwitch", "killSwitch"],
+      ["pqSwitch", "pq"], ["paddingSwitch", "padding"], ["faceIdSwitch", "faceId"]
+    ].forEach(([id, key]) => {
+      document.getElementById(id).addEventListener("click", () => { state[key] = !state[key]; renderAll(); });
+    });
+
+    document.getElementById("serverSearch").addEventListener("input", e => { state.routeSearch = e.target.value; renderServers(); });
+    document.getElementById("appSearch").addEventListener("input", e => { state.appSearch = e.target.value; renderSplit(); });
+    document.getElementById("protoSelect").addEventListener("change", e => { state.protocol = e.target.value; });
+    document.getElementById("newIdBtn").addEventListener("click", () => {
+      const g = () => String(Math.floor(1000 + Math.random() * 9000));
+      document.getElementById("anonIdText").textContent = `${g()} ${g()} ${g()} ${g()}`;
+    });
+    document.getElementById("openImportBtn").addEventListener("click", openImport);
+    document.getElementById("cancelImportBtn").addEventListener("click", () => document.getElementById("importSheet").classList.add("hidden"));
+    document.getElementById("saveImportBtn").addEventListener("click", () => {
+      const raw = document.getElementById("importTextarea").value.trim();
+      const hint = document.getElementById("importHint");
+      let name = "Custom Profile", sub = "Optional relay", grad = "linear-gradient(155deg, #27b3c4 0%, #0a7a85 100%)";
+      if (raw.startsWith("vless://")) {
+        const frag = raw.split("#")[1];
+        name = frag ? decodeURIComponent(frag).replace(/[-_]/g, " ") : "VLESS Profile";
+        sub = raw.includes("security=reality") ? "VLESS Reality · Custom" : "VLESS · Custom";
+      } else if (raw.startsWith("hysteria2://") || raw.startsWith("hy2://")) {
+        name = "Hysteria 2 Profile"; sub = "QUIC Obfs · Custom"; grad = "linear-gradient(155deg, #ffb340 0%, #ff7b00 100%)";
+      } else if (raw.includes("[Interface]") && raw.includes("[Peer]")) {
+        name = "WireGuard Profile"; sub = "WireGuard · Custom"; grad = "linear-gradient(155deg, #7d7aff 0%, #4b47c2 100%)";
+      } else {
+        hint.style.color = "var(--red)";
+        hint.textContent = "Use a valid vless://, hysteria2://, or WireGuard config.";
+        return;
+      }
+      const id = "custom-" + Date.now();
+      state.routes.push({ id, name, sub, grad, custom: true, icon: "shieldGlobe" });
+      state.selectedRouteId = id;
+      hint.style.color = "var(--label-2)";
+      document.getElementById("importSheet").classList.add("hidden");
+      renderAll();
+    });
+
+    window.addEventListener("resize", () => positionThumb());
+    renderAll();
+  </script>
+</body>
+</html>

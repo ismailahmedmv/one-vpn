@@ -1,0 +1,49 @@
+name: iOS build
+
+# Uses the standard macos-15 GitHub-hosted runner (free and unlimited on public repos).
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate shared routing lists
+        run: python3 tools/build_routing_lists.py
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build and run unit tests on iOS Simulator
+        working-directory: ios
+        run: |
+          SIM_ID=$(python3 - <<'PY'
+          import json, subprocess, sys
+          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "--json"]))
+          for runtime, devices in sorted(data.get("devices", {}).items(), reverse=True):
+              if "iOS" not in runtime:
+                  continue
+              for d in devices:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                      print(d["udid"])
+                      sys.exit(0)
+          sys.exit("No available iPhone simulator found")
+          PY
+          )
+          echo "Using simulator UDID: $SIM_ID"
+          xcodebuild test \
+            -project OneVPN.xcodeproj \
+            -scheme OneVPN \
+            -destination "platform=iOS Simulator,id=$SIM_ID" \
+            -parallel-testing-enabled NO \
+            -only-testing:OneVPNTests \
+            CODE_SIGNING_ALLOWED=NO
