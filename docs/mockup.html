@@ -351,9 +351,10 @@
                   <path id="routeArcFlow" d="M 48 86 Q 160 8 272 86" stroke="var(--arc-active)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="6 6" class="hidden"/>
 
                   <!-- Midpoint Stealth Node -->
-                  <g id="arcMidNode" opacity="0.55">
-                    <circle cx="160" cy="47" r="14" fill="var(--group-bg)" fill-opacity="0.85" stroke="var(--arc-muted)" stroke-width="1"/>
-                    <path d="M160 40.5l5 2.1v4.1c0 3.2-2.1 5.6-5 6.5-2.9-.9-5-3.3-5-6.5v-4.1l5-2.1z" stroke="currentColor" stroke-opacity="0.7" stroke-width="1.5" fill="none"/>
+                  <g id="arcMidNode" opacity="0.55" style="transition: opacity 0.25s ease;">
+                    <circle id="arcMidRing" cx="160" cy="47" r="14" fill="var(--group-bg)" fill-opacity="0.92" stroke="var(--arc-muted)" stroke-width="1.2"/>
+                    <path id="arcMidShield" d="M160 40.5l5 2.1v4.1c0 3.2-2.1 5.6-5 6.5-2.9-.9-5-3.3-5-6.5v-4.1l5-2.1z" stroke="currentColor" stroke-opacity="0.65" stroke-width="1.5" fill="none"/>
+                    <path id="arcMidCheck" d="M157.8 46.8l1.6 1.7 3.2-3.4" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none" class="hidden"/>
                   </g>
 
                   <!-- Device Endpoint -->
@@ -906,7 +907,17 @@
       relayDot.setAttribute("fill", idx === 0 ? "var(--arc-muted)" : arcColor);
       relayPulse.classList.toggle("hidden", idx === 0);
       relayPulse.setAttribute("fill", arcColor);
+      const shieldColor = idx === 0 ? "var(--arc-muted)" : arcColor;
+      const isConnected = state.conn === "on" && idx !== 0;
       document.getElementById("arcMidNode").setAttribute("opacity", idx === 0 ? "0.55" : "1");
+      document.getElementById("arcMidRing").setAttribute("stroke", shieldColor);
+      document.getElementById("arcMidRing").setAttribute("stroke-opacity", idx === 0 ? "1" : "0.65");
+      const midShield = document.getElementById("arcMidShield");
+      midShield.setAttribute("stroke", idx === 0 ? "currentColor" : shieldColor);
+      midShield.setAttribute("stroke-opacity", idx === 0 ? "0.65" : "1");
+      midShield.setAttribute("fill", isConnected ? shieldColor : (idx === 0 ? "none" : shieldColor));
+      midShield.setAttribute("fill-opacity", isConnected ? "1" : (idx === 0 ? "0" : "0.2"));
+      document.getElementById("arcMidCheck").classList.toggle("hidden", !isConnected);
       document.getElementById("relayLabel").textContent = isDns ? state.dns : (isSpeed ? "Edge" : "Relay");
 
       document.getElementById("islandDot").style.background =
