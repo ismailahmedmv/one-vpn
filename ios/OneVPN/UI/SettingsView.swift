@@ -4,6 +4,8 @@ struct SettingsView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(\.colorScheme) private var colorScheme
 
+    @State private var showAdvanced = false
+
     var body: some View {
         @Bindable var settings = settings
         NavigationStack {
@@ -119,6 +121,25 @@ struct SettingsView: View {
                         bottom: Color(red: 0.16, green: 0.71, blue: 0.30),
                         isOn: $settings.faceIDLock
                     )
+                }
+
+                Section("Advanced") {
+                    DisclosureGroup("Advanced Options", isExpanded: $showAdvanced) {
+                        Toggle(isOn: $settings.multiHop) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Multi-Hop Routing")
+                                Text(
+                                    settings.routingProfile == .fullMask
+                                        ? "Route through two independent relays"
+                                        : "Available in Full Mask mode only"
+                                )
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            }
+                        }
+                        .tint(OnePalette.accentGreen(for: colorScheme))
+                        .disabled(settings.routingProfile != .fullMask || settings.tunnelMode != .fullTunnel)
+                    }
                 }
 
                 Section {

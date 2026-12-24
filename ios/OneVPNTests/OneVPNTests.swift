@@ -76,6 +76,18 @@ final class ProtocolParserTests: XCTestCase {
         XCTAssertEqual(parsedWG.vpnProtocol, .wireGuard)
         XCTAssertEqual(parsedWG.port, 51820)
         XCTAssertFalse(parsedWG.isFullMaskCapable)
+
+        let ovpn = """
+        client
+        dev tun
+        proto udp
+        remote de100.example-vpn.net 1194
+        """
+        let parsedOVPN = try ProtocolParser.parse(ovpn)
+        XCTAssertEqual(parsedOVPN.vpnProtocol, .openVPN)
+        XCTAssertEqual(parsedOVPN.host, "de100.example-vpn.net")
+        XCTAssertEqual(parsedOVPN.port, 1194)
+        XCTAssertFalse(parsedOVPN.isFullMaskCapable)
     }
 }
 
@@ -119,12 +131,15 @@ final class RoutingAndCatalogTests: XCTestCase {
         XCTAssertEqual(fullSpeedOrder.prefix(2), [.masque, .wireGuard])
 
         let store = VPNStore(settings: AppSettings(defaults: freshDefaults()), catalog: catalog, routingRules: RoutingRules())
-        store.selectArmedMode(.dnsOnly)
-        XCTAssertEqual(store.armedMode, .dnsOnly)
-        store.selectArmedMode(.fullMask)
-        XCTAssertEqual(store.armedMode, .fullMask)
-        store.selectArmedMode(.fullSpeed)
-        XCTAssertEqual(store.armedMode, .fullSpeed)
+        XCTAssertEqual(store.currentStop, .off)
+        store.selectMasterStop(.dnsOnly)
+        XCTAssertEqual(store.settings.tunnelMode, .dnsOnly)
+        store.selectMasterStop(.fullMask)
+        XCTAssertEqual(store.settings.routingProfile, .fullMask)
+        store.selectMasterStop(.fullSpeed)
+        XCTAssertEqual(store.settings.routingProfile, .fullSpeed)
+        store.selectMasterStop(.off)
+        XCTAssertEqual(store.currentStop, .off)
 
         let repo = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()

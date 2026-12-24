@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct ServersView: View {
     @Environment(AppSettings.self) private var settings
@@ -44,21 +45,9 @@ struct ServersView: View {
                     Text("No paid server required. Automatic picks Full Speed routes or switches to Full Mask Tor bridges when restricted.")
                 }
 
-                Section("Multi-Hop") {
-                    Toggle(isOn: $settings.multiHop) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Multi-Hop Routing")
-                            Text("Route through two independent relays")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .tint(OnePalette.accentGreen(for: colorScheme))
-                }
-
                 Section("My Profiles") {
                     if filteredCustomProfiles.isEmpty {
-                        Button("Import vless://, hysteria2://, or WireGuard…") {
+                        Button("Import .ovpn, WireGuard, vless://, or hysteria2://…") {
                             showingImport = true
                         }
                     } else {
@@ -139,6 +128,9 @@ struct ServersView: View {
         let colors: [Color]
         let symbol: String
         switch node.id {
+        case "hybrid-warp-tor":
+            colors = [Color(red: 0.15, green: 0.70, blue: 0.77), Color(red: 0.49, green: 0.48, blue: 1.0)]
+            symbol = "point.3.connected.trianglepath.dotted"
         case "cf-warp-masque":
             colors = [Color(red: 1.0, green: 0.70, blue: 0.25), Color(red: 1.0, green: 0.48, blue: 0.0)]
             symbol = "cloud.bolt.fill"
@@ -169,10 +161,25 @@ private struct ImportProfileSheet: View {
 
     @State private var input = ""
     @State private var errorMessage: String?
+    @State private var showingFileImporter = false
+    @State private var showingQRNote = false
 
     var body: some View {
         NavigationStack {
             Form {
+                Section("Quick Import") {
+                    Button {
+                        showingFileImporter = true
+                    } label: {
+                        Label("Choose .ovpn or WireGuard .conf File", systemImage: "doc.badge.plus")
+                    }
+                    Button {
+                        showingQRNote = true
+                    } label: {
+                        Label("Scan WireGuard QR Code", systemImage: "qrcode.viewfinder")
+                    }
+                }
+
                 Section {
                     TextEditor(text: $input)
                         .font(.system(.footnote, design: .monospaced))
@@ -180,9 +187,9 @@ private struct ImportProfileSheet: View {
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                 } header: {
-                    Text("Configuration")
+                    Text("Paste Configuration")
                 } footer: {
-                    Text("Optional: paste your own vless://, hysteria2://, hy2://, or WireGuard INI profile.")
+                    Text("Supports OpenVPN (.ovpn), WireGuard (.conf / INI), vless://, hysteria2://, and hy2:// profiles from your provider or personal server.")
                 }
 
                 if let errorMessage {
@@ -210,6 +217,33 @@ private struct ImportProfileSheet: View {
                         }
                     }
                 }
+            }
+            .fileImporter(
+                isPresented: $showingFileImporter,
+                allowedContentTypes: [
+                    UTType(filenameExtension: "ovpn") ?? .plainText,
+                    UTType(filenameExtension: "conf") ?? .plainText,
+                    .plainText
+                ]
+            ) { result in
+                switch result {
+                case .success(let url):
+                    let accessing = url.startAccessingSecurityScopedResource()
+                    defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+                    do {
+                        input = try String(contentsOf: url, encoding: .utf8)
+                        errorMessage = nil
+                    } catch {
+                        errorMessage = "Could not read file: \(error.localizedDescription)"
+                    }
+                case .failure(let error):
+                    errorMessage = error.localizedDescription
+                }
+            }
+            .alert("WireGuard QR Scanner", isPresented: $showingQRNote) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Camera QR scanning requires a device camera permission and connects directly in the next update. For now, choose a .conf file or paste the config text.")
             }
         }
     }

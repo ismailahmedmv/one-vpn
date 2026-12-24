@@ -11,7 +11,7 @@ enum ProfileParseError: LocalizedError, Equatable {
         case .empty:
             "Paste a configuration before importing."
         case .unsupportedFormat:
-            "Supported formats: vless://, hysteria2://, hy2://, or WireGuard INI."
+            "Supported formats: .ovpn, WireGuard (.conf / INI), vless://, hysteria2://, or hy2://."
         case .invalidURL:
             "The link could not be parsed."
         case .missingField(let field):
@@ -36,6 +36,9 @@ enum ProtocolParser {
         }
         if trimmed.contains("[Interface]") && trimmed.contains("[Peer]") {
             return try parseWireGuard(trimmed)
+        }
+        if lower.contains("client") && lower.contains("remote ") {
+            return try parseOpenVPN(trimmed)
         }
         throw ProfileParseError.unsupportedFormat
     }
@@ -137,6 +140,35 @@ enum ProtocolParser {
             host: host,
             port: port,
             vpnProtocol: .wireGuard,
+            isFullMaskCapable: false,
+            rawConfig: raw
+        )
+    }
+
+    private static func parseOpenVPN(_ raw: String) throws -> ImportedProfile {
+        var host = ""
+        var port = 1194
+        for line in raw.components(separatedBy: .newlines) {
+            let clean = line.trimmingCharacters(in: .whitespaces)
+            if clean.isEmpty || clean.hasPrefix("#") || clean.hasPrefix(";") { continue }
+            let parts = clean.split(whereSeparator: { $0 == " " || $0 == "\t" })
+            if parts.count >= 2 && parts[0].lowercased() == "remote" {
+                host = String(parts[1])
+                if parts.count >= 3, let parsedPort = Int(parts[2]), (1...65535).contains(parsedPort) {
+                    port = parsedPort
+                }
+                break
+            }
+        }
+        guard !host.isEmpty else {
+            throw ProfileParseError.missingField("remote host")
+        }
+        return ImportedProfile(
+            id: "custom-\(UUID().uuidString.prefix(8))",
+            name: "OpenVPN · \(host)",
+            host: host,
+            port: port,
+            vpnProtocol: .openVPN,
             isFullMaskCapable: false,
             rawConfig: raw
         )

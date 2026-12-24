@@ -41,6 +41,17 @@
       "zeroServerCost": true
     },
     {
+      "id": "hybrid-warp-tor",
+      "name": "Cloudflare + Tor Hybrid",
+      "countryCode": "MIX",
+      "city": "Adaptive · Fewer CAPTCHAs (v2 Engine)",
+      "endpointHint": "hybrid.onevpn.local",
+      "protocols": ["tor-webtunnel", "tor-snowflake", "masque"],
+      "stealthRecommended": true,
+      "freeTier": true,
+      "zeroServerCost": true
+    },
+    {
       "id": "cf-warp-masque",
       "name": "Cloudflare WARP",
       "countryCode": "CF",

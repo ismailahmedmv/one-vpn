@@ -11,6 +11,8 @@ targets:
     dependencies:
       - target: OneVPNTunnel
         embed: true
+      - target: OneVPNWidgets
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.onevpn
@@ -20,6 +22,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: "One VPN"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_NSSupportsLiveActivities: YES
         INFOPLIST_KEY_NSFaceIDUsageDescription: "Use Face ID to lock One VPN settings and imported profiles."
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
@@ -50,6 +53,22 @@ targets:
       configs:
         Release:
           CODE_SIGN_ENTITLEMENTS: OneVPNTunnel/OneVPNTunnel.entitlements
+  OneVPNWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - OneVPNWidgets
+      - OneVPN/Shared/OneVPNActivityAttributes.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.onevpn.widgets
+        CODE_SIGN_STYLE: Automatic
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: OneVPNWidgets/Info.plist
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
   OneVPNTests:
     type: bundle.unit-test
     platform: iOS

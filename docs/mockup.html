@@ -376,39 +376,30 @@
                 </div>
               </div>
 
-              <!-- Option B: Unified Dual-Deck Liquid Glass Switch Console -->
-              <div class="liquid-glass rounded-[34px] overflow-hidden">
-                <!-- Top Deck: Master Slider -->
-                <div class="p-4">
-                  <div id="masterTrack" class="master-track" style="height: 68px;" role="button" tabindex="0" aria-label="Slide or tap to connect">
-                    <div class="absolute inset-0 flex items-center pointer-events-none px-6">
-                      <span id="trackHintRight" class="ml-auto text-[14px] font-medium pr-3" style="color: var(--label-2);">Slide to connect</span>
-                      <span id="trackHintLeft" class="hidden mr-auto text-[14px] font-semibold pl-3" style="color: var(--teal);">Protected · Slide off</span>
-                    </div>
-                    <div id="masterThumb" class="master-thumb" style="width: 78px; height: 56px; top: 6px; left: 6px;">
-                      <svg id="thumbEmblem" class="w-6 h-6 transition-colors duration-300" viewBox="0 0 28 28" fill="none" style="color: var(--teal);">
-                        <path d="M14 3L23.5 7.1V14.2C23.5 19.9 19.4 23.9 14 25.5C8.6 23.9 4.5 19.9 4.5 14.2V7.1L14 3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
-                        <path d="M14 7.6L19.6 10V14.2C19.6 17.5 17.2 19.9 14 21C10.8 19.9 8.4 17.5 8.4 14.2V10L14 7.6Z" fill="currentColor" fill-opacity="0.22"/>
-                      </svg>
-                    </div>
+              <!-- 4-Detent Horizontal Liquid Glass Master Switch (Off / DNS / Speed / Mask) -->
+              <div class="space-y-2">
+                <div id="masterTrack" class="master-track" style="height: 82px; border-radius: 26px;" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0" aria-label="VPN mode: Off, DNS Only, Full Speed, Full Mask">
+                  <div class="relative z-10 grid grid-cols-4 h-full text-[12px] font-semibold pointer-events-none">
+                    <span id="stop0" class="flex flex-col items-center justify-center gap-1 transition-colors">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v9M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>
+                      <span>Off</span>
+                    </span>
+                    <span id="stop1" class="flex flex-col items-center justify-center gap-1 transition-colors">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7.5 17H6a4 4 0 0 1-.4-7.98A5.5 5.5 0 0 1 16.4 7.5 3.8 3.8 0 0 1 18 15"/><rect x="10.5" y="13.5" width="7" height="5.5" rx="1.4"/></svg>
+                      <span>DNS</span>
+                    </span>
+                    <span id="stop2" class="flex flex-col items-center justify-center gap-1 transition-colors">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>
+                      <span>Speed</span>
+                    </span>
+                    <span id="stop3" class="flex flex-col items-center justify-center gap-1 transition-colors">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5.8c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6l7-3z"/><circle cx="12" cy="11.5" r="2.2"/></svg>
+                      <span>Mask</span>
+                    </span>
                   </div>
+                  <div id="masterThumb" class="master-thumb" style="width: calc((100% - 12px) / 4); height: 70px; border-radius: 20px; z-index: 1;"></div>
                 </div>
-                <div style="height: 0.5px; margin: 0 18px; background: var(--sep);"></div>
-                <!-- Bottom Deck: 3 Fused Mode Stops -->
-                <div class="p-3 grid grid-cols-3 gap-2">
-                  <button id="deckDnsBtn" type="button" class="py-3 rounded-[18px] flex flex-col items-center gap-1.5 text-[12px] font-semibold cursor-pointer transition-all">
-                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 17H6a4 4 0 0 1-.4-7.98A5.5 5.5 0 0 1 16.4 7.5 3.8 3.8 0 0 1 18 15"/><rect x="10.5" y="13.5" width="7" height="5.5" rx="1.4"/><path d="M12 13.5V12a2 2 0 1 1 4 0v1.5"/></svg>
-                    <span>DNS Only</span>
-                  </button>
-                  <button id="deckSpeedBtn" type="button" class="py-3 rounded-[18px] flex flex-col items-center gap-1.5 text-[12px] font-semibold cursor-pointer transition-all">
-                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>
-                    <span>Full Speed</span>
-                  </button>
-                  <button id="deckMaskBtn" type="button" class="py-3 rounded-[18px] flex flex-col items-center gap-1.5 text-[12px] font-semibold cursor-pointer transition-all">
-                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5.8c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6l7-3z"/><circle cx="12" cy="11.5" r="2.2"/></svg>
-                    <span>Full Mask</span>
-                  </button>
-                </div>
+                <div id="stopHintText" class="text-center text-[12px] px-2" style="color: var(--label-2);">Off · Normal network traffic</div>
               </div>
             </div>
 
@@ -804,102 +795,106 @@
     }
     function setSwitch(id, on) { document.getElementById(id)?.classList.toggle("on", on); }
 
-    function getMaxThumbX() {
+    function getFourStopGeometry() {
       const track = document.getElementById("masterTrack");
-      const w = track && track.clientWidth ? track.clientWidth : 300;
-      return Math.max(0, w - 78 - 12);
+      const w = track && track.clientWidth ? track.clientWidth : 332;
+      const inner = Math.max(0, w - 12);
+      const seg = inner / 4;
+      return { seg, maxX: seg * 3 };
     }
 
     function positionThumb(customX = null) {
       const thumb = document.getElementById("masterThumb");
       if (!thumb) return;
-      const maxX = getMaxThumbX();
+      const { seg, maxX } = getFourStopGeometry();
       const targetX = customX !== null
         ? Math.max(0, Math.min(maxX, customX))
-        : state.conn === "on"
-          ? maxX
-          : state.conn === "trying"
-            ? Math.round(maxX * 0.5)
-            : 0;
+        : seg * state.switchIndex;
       thumb.style.transform = `translateX(${targetX}px)`;
     }
 
-    function selectArmedMode(mode) {
-      if (mode === "dns-only") {
+    function selectStop(idx, simulateFailover = false) {
+      state.switchIndex = idx;
+      if (idx === 0) {
+        disconnect();
+      } else if (idx === 1) {
         state.tunnelMode = "dns-only";
-      } else if (mode === "full-speed") {
+        connect(false);
+      } else if (idx === 2) {
         state.tunnelMode = "full-tunnel";
         state.routingProfile = "full-speed";
+        connect(false);
       } else {
         state.tunnelMode = "full-tunnel";
         state.routingProfile = "full-mask";
+        connect(simulateFailover);
       }
-      if (state.conn !== "off") connect(false);
-      else renderHome();
     }
 
     function renderHome() {
       const canvas = document.getElementById("phoneCanvas");
       const track = document.getElementById("masterTrack");
-      const emblem = document.getElementById("thumbEmblem");
+      const thumb = document.getElementById("masterThumb");
       const arcFlow = document.getElementById("routeArcFlow");
       const relayDot = document.getElementById("relayDot");
       const relayPulse = document.getElementById("relayPulse");
 
-      const armed = state.tunnelMode === "dns-only" ? "dns-only" : state.routingProfile;
-      const isDns = armed === "dns-only";
-      canvas.style.background = state.conn === "on" ? "var(--mesh-on)" : state.conn === "trying" ? "var(--mesh-try)" : "var(--mesh-off)";
-      track.classList.toggle("is-on", state.conn === "on" && !isDns);
-      track.classList.toggle("is-try", state.conn === "trying" || (state.conn === "on" && isDns));
-      document.getElementById("trackHintRight").classList.toggle("hidden", state.conn !== "off");
-      document.getElementById("trackHintLeft").classList.toggle("hidden", state.conn !== "on");
-
-      const modeLabel = armed === "dns-only" ? "DNS Only" : armed === "full-mask" ? "Full Mask" : "Full Speed";
-      document.getElementById("topModeBadge").textContent =
-        state.conn === "off" ? "Standby" : state.conn === "trying" ? "Connecting" : modeLabel;
-
-      const deckButtons = [
-        ["deckDnsBtn", "dns-only"],
-        ["deckSpeedBtn", "full-speed"],
-        ["deckMaskBtn", "full-mask"]
+      const idx = state.switchIndex;
+      const isDns = idx === 1;
+      const isSpeed = idx === 2;
+      const isMask = idx === 3;
+      const modeLabel = ["Off", "DNS Only", "Full Speed", "Full Mask"][idx];
+      const hints = [
+        "Off · Normal network traffic",
+        `DNS Only · Encrypted ${state.dns} queries only`,
+        "Full Speed · Fastest direct encrypted tunnel",
+        "Full Mask · Obfuscated transport & regional rules"
       ];
-      deckButtons.forEach(([id, key]) => {
-        const el = document.getElementById(id);
-        const active = armed === key;
-        el.style.background = active ? "rgba(10,132,144,0.14)" : "transparent";
-        el.style.color = active ? "var(--teal)" : "var(--label-2)";
-        el.style.boxShadow = active ? "inset 0 0 0 0.6px rgba(10,132,144,0.28)" : "none";
-      });
+      const thumbBgs = [
+        "var(--thumb-bg)",
+        "linear-gradient(155deg, #ff9f0a 0%, #d97706 100%)",
+        "linear-gradient(155deg, #24a8fd 0%, #0a74eb 100%)",
+        "linear-gradient(155deg, #0d9488 0%, #30c46c 100%)"
+      ];
 
+      canvas.style.background = state.conn === "on" ? "var(--mesh-on)" : state.conn === "trying" ? "var(--mesh-try)" : "var(--mesh-off)";
+      track.setAttribute("aria-valuenow", String(idx));
+      thumb.style.background = thumbBgs[idx];
+      document.getElementById("stopHintText").textContent = hints[idx];
+      document.getElementById("topModeBadge").textContent = modeLabel;
+
+      for (let i = 0; i < 4; i++) {
+        const el = document.getElementById(`stop${i}`);
+        const active = i === idx;
+        el.style.color = active ? (i === 0 ? "var(--label)" : "#ffffff") : "var(--label-2)";
+      }
+
+      const arcColor = isDns ? "var(--arc-try)" : isSpeed ? "#0a74eb" : "var(--arc-active)";
       arcFlow.classList.toggle("hidden", state.conn === "off");
       arcFlow.classList.toggle("arc-animated", state.conn !== "off");
-      arcFlow.setAttribute("stroke", state.conn === "trying" || isDns ? "var(--arc-try)" : "var(--arc-active)");
-      relayDot.setAttribute("fill", state.conn === "on" ? (isDns ? "var(--arc-try)" : "var(--arc-active)") : state.conn === "trying" ? "var(--arc-try)" : "var(--arc-muted)");
-      relayPulse.classList.toggle("hidden", state.conn === "off");
-      relayPulse.setAttribute("fill", state.conn === "trying" || isDns ? "var(--arc-try)" : "var(--arc-active)");
-      document.getElementById("arcMidNode").setAttribute("opacity", state.conn === "off" ? "0.55" : "1");
-      document.getElementById("relayLabel").textContent = isDns ? state.dns : (currentRoute().id === "warp" ? "Edge" : "Relay");
+      arcFlow.setAttribute("stroke", state.conn === "trying" ? "var(--arc-try)" : arcColor);
+      relayDot.setAttribute("fill", idx === 0 ? "var(--arc-muted)" : arcColor);
+      relayPulse.classList.toggle("hidden", idx === 0);
+      relayPulse.setAttribute("fill", arcColor);
+      document.getElementById("arcMidNode").setAttribute("opacity", idx === 0 ? "0.55" : "1");
+      document.getElementById("relayLabel").textContent = isDns ? state.dns : (isSpeed ? "Edge" : "Relay");
 
       document.getElementById("islandDot").style.background =
-        state.conn === "on" ? (isDns ? "#ff9f0a" : "#30d158") : state.conn === "trying" ? "#ff9f0a" : "rgba(255,255,255,0.22)";
-      document.getElementById("islandText").textContent =
-        state.conn === "on" ? (isDns ? "DNS On" : "Protected") : state.conn === "trying" ? "Connecting" : "One VPN";
+        idx === 0 ? "rgba(255,255,255,0.22)" : isDns ? "#ff9f0a" : isSpeed ? "#24a8fd" : "#30d158";
+      document.getElementById("islandText").textContent = idx === 0 ? "One VPN" : modeLabel;
 
       if (state.conn === "on") {
-        emblem.style.color = "#ffffff";
-        document.getElementById("statusLed").style.background = isDns ? "var(--amber)" : "var(--green)";
-        document.getElementById("heroTitle").textContent = isDns ? "DNS Protected" : "Protected";
+        document.getElementById("statusLed").style.background = isDns ? "var(--amber)" : isSpeed ? "#0a74eb" : "var(--green)";
+        document.getElementById("heroTitle").textContent = isDns ? "DNS Protected" : modeLabel;
         document.getElementById("heroSubtitle").textContent = `${state.statusMessage} · ${fmt(state.elapsed)}`;
       } else if (state.conn === "trying") {
-        emblem.style.color = "#ffffff";
         document.getElementById("statusLed").style.background = "var(--amber)";
         document.getElementById("heroTitle").textContent = "Connecting…";
         document.getElementById("heroSubtitle").textContent = state.statusMessage;
       } else {
-        emblem.style.color = "var(--teal)";
         document.getElementById("statusLed").style.background = "var(--label-3)";
         document.getElementById("heroTitle").textContent = "Standby";
-        document.getElementById("heroSubtitle").textContent = `Slide to engage ${modeLabel}`;
+        document.getElementById("heroSubtitle").textContent = "Tap or slide across 4 locked modes";
       }
 
       positionThumb();
@@ -1099,7 +1094,7 @@
       renderHome();
     }
 
-    // Option B Dual-Deck slider: tap or slide top track; bottom deck switches DNS Only / Full Speed / Full Mask
+    // 4-detent snapping Liquid Glass slider: tap or slide to lock at Off (0), DNS (1), Speed (2), Mask (3)
     (function wireMasterSwitch() {
       const track = document.getElementById("masterTrack");
       const thumb = document.getElementById("masterThumb");
@@ -1109,8 +1104,8 @@
         pointerDown = true;
         dragged = false;
         startX = e.clientX;
-        const maxX = getMaxThumbX();
-        baseOffset = state.conn === "on" ? maxX : state.conn === "trying" ? maxX * 0.5 : 0;
+        const { seg } = getFourStopGeometry();
+        baseOffset = seg * state.switchIndex;
         thumb.classList.add("dragging");
         track.setPointerCapture(e.pointerId);
       });
@@ -1126,19 +1121,17 @@
         if (!pointerDown) return;
         pointerDown = false;
         thumb.classList.remove("dragging");
-        const maxX = getMaxThumbX();
+        const rect = track.getBoundingClientRect();
+        const { seg, maxX } = getFourStopGeometry();
+        let targetIdx;
         if (!dragged) {
-          if (state.conn === "off") connect(false);
-          else disconnect();
-          return;
-        }
-        const finalX = Math.max(0, Math.min(maxX, baseOffset + (e.clientX - startX)));
-        if (finalX > maxX * 0.45) {
-          if (state.conn === "off") connect(false);
-          else positionThumb(maxX);
+          const relX = e.clientX - rect.left - 6;
+          targetIdx = Math.max(0, Math.min(3, Math.floor(relX / seg)));
         } else {
-          disconnect();
+          const finalX = Math.max(0, Math.min(maxX, baseOffset + (e.clientX - startX)));
+          targetIdx = Math.max(0, Math.min(3, Math.round(finalX / seg)));
         }
+        selectStop(targetIdx, false);
       };
       track.addEventListener("pointerup", end);
       track.addEventListener("pointercancel", end);
@@ -1148,10 +1141,7 @@
 
     document.querySelectorAll(".tab-btn, .studio-tab").forEach(b => b.addEventListener("click", () => setTab(b.dataset.tab)));
     document.querySelectorAll(".split-seg").forEach(b => b.addEventListener("click", () => { state.splitMode = b.dataset.split; renderAll(); }));
-    document.getElementById("simFailoverBtn").addEventListener("click", () => { setTab("home"); state.tunnelMode = "full-tunnel"; connect(true); });
-    document.getElementById("deckDnsBtn").addEventListener("click", () => selectArmedMode("dns-only"));
-    document.getElementById("deckSpeedBtn").addEventListener("click", () => selectArmedMode("full-speed"));
-    document.getElementById("deckMaskBtn").addEventListener("click", () => selectArmedMode("full-mask"));
+    document.getElementById("simFailoverBtn").addEventListener("click", () => { setTab("home"); selectStop(3, true); });
     document.getElementById("themeBtn").addEventListener("click", () => { state.dark = !state.dark; renderAll(); });
     document.getElementById("setLightBtn").addEventListener("click", () => { state.dark = false; renderAll(); });
     document.getElementById("setDarkBtn").addEventListener("click", () => { state.dark = true; renderAll(); });

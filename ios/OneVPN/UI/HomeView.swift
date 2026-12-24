@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct HomeView: View {
     @Environment(AppSettings.self) private var settings
@@ -13,27 +14,32 @@ struct HomeView: View {
                 .animation(.easeInOut(duration: 0.55), value: vpnStore.state.visualState)
 
             ScrollView {
-                VStack(spacing: 20) {
-                    // Top header + subtle status capsule
+                VStack(spacing: 22) {
+                    // Top Header + Live Mode Capsule
                     HStack(alignment: .center) {
                         Text("One VPN")
                             .font(.largeTitle.bold())
                         Spacer()
-                        Text(topBadgeLabel)
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 13)
-                            .padding(.vertical, 6)
-                            .oneGlass(in: Capsule())
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(statusDotColor)
+                                .frame(width: 7, height: 7)
+                            Text(vpnStore.currentStop.displayName)
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.primary)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .oneGlass(in: Capsule())
                     }
                     .padding(.top, 8)
 
-                    // Minimal Atmospheric Route Arc Stage + Status Readout
+                    // Minimal Atmospheric Route Arc Stage + Calm Status Readout
                     VStack(spacing: 12) {
                         RouteTopologyBanner(
+                            stop: vpnStore.currentStop,
                             visualState: vpnStore.state.visualState,
-                            isDnsOnly: vpnStore.armedMode == .dnsOnly,
-                            relayLabel: vpnStore.armedMode == .dnsOnly
+                            relayLabel: vpnStore.currentStop == .dnsOnly
                                 ? settings.dnsProvider.shortLabel
                                 : (settings.selectedRouteId == "cf-warp-masque" ? "Edge" : "Relay"),
                             colorScheme: colorScheme
@@ -55,18 +61,24 @@ struct HomeView: View {
                         }
                     }
                     .padding(.horizontal, 16)
-                    .padding(.vertical, 22)
+                    .padding(.vertical, 24)
                     .oneGlass(in: RoundedRectangle(cornerRadius: 30, style: .continuous))
 
-                    // Option B: Standby-Style Dual-Deck Liquid Glass Switch Console
-                    DualDeckLiquidGlassConsole(
-                        visualState: vpnStore.state.visualState,
-                        armedMode: vpnStore.armedMode,
-                        colorScheme: colorScheme,
-                        onConnect: { vpnStore.connect() },
-                        onDisconnect: { vpnStore.disconnect() },
-                        onSelectMode: { vpnStore.selectArmedMode($0) }
-                    )
+                    // Signature 4-Detent Liquid Glass Master Switch (Off / DNS Only / Full Speed / Full Mask)
+                    VStack(spacing: 8) {
+                        FourStateLiquidGlassSwitch(
+                            currentStop: vpnStore.currentStop,
+                            colorScheme: colorScheme,
+                            onSelect: { stop in
+                                vpnStore.selectMasterStop(stop)
+                            }
+                        )
+                        Text(stopHintText)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 12)
+                    }
 
                     // Clean Floating Route Row + Split Tunneling Row
                     VStack(spacing: 12) {
@@ -124,19 +136,10 @@ struct HomeView: View {
         }
     }
 
-    private var topBadgeLabel: String {
-        switch vpnStore.state {
-        case .disconnected, .error:
-            return "Standby"
-        case .connecting:
-            return "Connecting"
-        case .connected:
-            return vpnStore.armedMode.displayName
-        }
-    }
-
     private var routeGradientIcon: some View {
         let (colors, symbol): ([Color], String) = switch settings.selectedRouteId {
+        case "hybrid-warp-tor":
+            ([Color(red: 0.15, green: 0.70, blue: 0.77), Color(red: 0.49, green: 0.48, blue: 1.0)], "point.3.connected.trianglepath.dotted")
         case "cf-warp-masque":
             ([Color(red: 1.0, green: 0.70, blue: 0.25), Color(red: 1.0, green: 0.48, blue: 0.0)], "cloud.bolt.fill")
         case "tor-webtunnel-cn":
@@ -157,11 +160,11 @@ struct HomeView: View {
     }
 
     private var statusDotColor: Color {
-        switch vpnStore.state {
-        case .disconnected: Color(uiColor: .tertiaryLabel)
-        case .connecting: .orange
-        case .connected: vpnStore.armedMode == .dnsOnly ? .orange : OnePalette.accentGreen(for: colorScheme)
-        case .error: .red
+        switch vpnStore.currentStop {
+        case .off: Color(uiColor: .tertiaryLabel)
+        case .dnsOnly: .orange
+        case .fullSpeed: Color(red: 0.04, green: 0.52, blue: 0.96)
+        case .fullMask: OnePalette.teal(for: colorScheme)
         }
     }
 
@@ -169,7 +172,13 @@ struct HomeView: View {
         switch vpnStore.state {
         case .disconnected: "Standby"
         case .connecting: "Connecting…"
-        case .connected: vpnStore.armedMode == .dnsOnly ? "DNS Protected" : "Protected"
+        case .connected:
+            return switch vpnStore.currentStop {
+            case .dnsOnly: "DNS Protected"
+            case .fullSpeed: "Full Speed"
+            case .fullMask: "Full Mask"
+            case .off: "Standby"
+            }
         case .error: "Connection Error"
         }
     }
@@ -177,16 +186,25 @@ struct HomeView: View {
     private var statusSubtitle: String {
         switch vpnStore.state {
         case .disconnected:
-            "Slide to engage \(vpnStore.armedMode.displayName)"
+            "Slide or tap to lock into any of the 4 modes"
         case .connecting(_, _, let message):
             message
         case .connected(_, let routeName, let proto, let simulated):
-            let base = vpnStore.armedMode == .dnsOnly
-                ? routeName
+            let base = vpnStore.currentStop == .dnsOnly
+                ? "\(routeName) · Encrypted DoH"
                 : "\(routeName) · \(proto.displayName)"
             return simulated ? "\(base) (Simulated)" : base
         case .error(let message):
             message
+        }
+    }
+
+    private var stopHintText: String {
+        switch vpnStore.currentStop {
+        case .off: "Off · All traffic uses your normal network"
+        case .dnsOnly: "DNS Only · Encrypted \(settings.dnsProvider.shortLabel) queries only"
+        case .fullSpeed: "Full Speed · Fastest direct encrypted tunnel"
+        case .fullMask: "Full Mask · Obfuscated transport & regional direct rules"
         }
     }
 }
@@ -204,18 +222,19 @@ private extension DNSProvider {
     }
 }
 
-/// Architectural minimal Device -> DNS / Stealth Relay encrypted arc.
+/// Architectural minimal Device -> DNS / Relay encrypted arc.
 private struct RouteTopologyBanner: View {
+    let stop: VPNStore.MasterStop
     let visualState: ConnectionVisualState
-    let isDnsOnly: Bool
     let relayLabel: String
     let colorScheme: ColorScheme
 
     var body: some View {
-        let activeColor: Color = switch visualState {
-        case .disconnected: Color(uiColor: .tertiaryLabel).opacity(0.45)
-        case .connecting: .orange
-        case .connected: isDnsOnly ? .orange : OnePalette.teal(for: colorScheme)
+        let activeColor: Color = switch stop {
+        case .off: Color(uiColor: .tertiaryLabel).opacity(0.45)
+        case .dnsOnly: .orange
+        case .fullSpeed: Color(red: 0.04, green: 0.52, blue: 0.96)
+        case .fullMask: OnePalette.teal(for: colorScheme)
         }
 
         GeometryReader { geo in
@@ -244,22 +263,20 @@ private struct RouteTopologyBanner: View {
                 .stroke(
                     activeColor,
                     style: StrokeStyle(
-                        lineWidth: visualState == .disconnected ? 1.8 : 2.5,
+                        lineWidth: stop == .off ? 1.8 : 2.5,
                         lineCap: .round,
-                        dash: visualState == .disconnected ? [] : [6, 6]
+                        dash: stop == .off ? [] : [6, 6]
                     )
                 )
 
                 Circle()
-                    .fill(Color(uiColor: .secondarySystemGroupedBackground).opacity(0.88))
+                    .fill(Color(uiColor: .secondarySystemGroupedBackground).opacity(0.90))
                     .frame(width: 28, height: 28)
-                    .overlay {
-                        Circle().stroke(activeColor.opacity(0.55), lineWidth: 1)
-                    }
+                    .overlay { Circle().stroke(activeColor.opacity(0.55), lineWidth: 1) }
                     .overlay {
                         Image(systemName: visualState == .connected ? "checkmark.shield.fill" : "shield")
                             .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(visualState == .disconnected ? Color.secondary : activeColor)
+                            .foregroundStyle(stop == .off ? Color.secondary : activeColor)
                     }
                     .position(mid)
 
@@ -287,224 +304,152 @@ private struct RouteTopologyBanner: View {
     }
 }
 
-/// Option B: Unified Dual-Deck Liquid Glass Switch Console.
-/// Top deck: tactile master slider (tap or slide to connect/disconnect).
-/// Bottom deck: 3 armed mode stops (DNS Only / Full Speed / Full Mask).
-private struct DualDeckLiquidGlassConsole: View {
-    let visualState: ConnectionVisualState
-    let armedMode: VPNStore.ArmedMode
+/// 4-Detent Horizontal Liquid Glass Master Switch that snaps and locks
+/// crisply at 4 places: Off (0), DNS Only (1), Full Speed (2), Full Mask (3).
+private struct FourStateLiquidGlassSwitch: View {
+    let currentStop: VPNStore.MasterStop
     let colorScheme: ColorScheme
-    let onConnect: () -> Void
-    let onDisconnect: () -> Void
-    let onSelectMode: (VPNStore.ArmedMode) -> Void
+    let onSelect: (VPNStore.MasterStop) -> Void
 
     @State private var dragOffset: CGFloat = 0
     @State private var isDragging = false
 
-    private let trackHeight: CGFloat = 68
-    private let thumbWidth: CGFloat = 78
+    private let trackHeight: CGFloat = 82
     private let inset: CGFloat = 6
 
     var body: some View {
-        VStack(spacing: 0) {
-            // Top Deck: Master Slider
-            GeometryReader { geo in
-                let maxOffset = max(0, geo.size.width - thumbWidth - inset * 2)
-                let restOffset: CGFloat = switch visualState {
-                case .disconnected: 0
-                case .connecting: maxOffset * 0.5
-                case .connected: maxOffset
-                }
-                let currentOffset = min(max(0, restOffset + dragOffset), maxOffset)
+        GeometryReader { geo in
+            let innerWidth = max(0, geo.size.width - inset * 2)
+            let segmentWidth = innerWidth / 4
+            let maxOffset = segmentWidth * 3
+            let restOffset = segmentWidth * CGFloat(currentStop.rawValue)
+            let liveOffset = min(max(0, restOffset + dragOffset), maxOffset)
+            let activeIndex = isDragging
+                ? min(max(0, Int((liveOffset / max(segmentWidth, 1)).rounded())), 3)
+                : currentStop.rawValue
 
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(trackFill)
-                        .overlay {
-                            Capsule()
-                                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.06), lineWidth: 0.5)
-                        }
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.04))
+                    .oneGlass(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
 
-                    HStack {
-                        if visualState == .connected {
-                            Text("Protected · Slide off")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(armedMode == .dnsOnly ? .orange : OnePalette.teal(for: colorScheme))
-                                .padding(.leading, 22)
-                            Spacer()
-                        } else {
-                            Spacer()
-                            Text(visualState == .connecting ? "Connecting…" : "Slide to connect")
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(.secondary)
-                                .padding(.trailing, 24)
-                        }
+                // Raised magnetic Liquid Glass thumb locking onto the active stop
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(thumbFill(for: VPNStore.MasterStop(rawValue: activeIndex) ?? .off))
+                    .frame(width: segmentWidth, height: trackHeight - inset * 2)
+                    .shadow(color: thumbShadow(for: VPNStore.MasterStop(rawValue: activeIndex) ?? .off), radius: 10, y: 4)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [.white.opacity(0.75), .white.opacity(0.14)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                ),
+                                lineWidth: 0.75
+                            )
                     }
-                    .allowsHitTesting(false)
+                    .offset(x: inset + liveOffset)
+                    .animation(isDragging ? nil : .spring(response: 0.34, dampingFraction: 0.78), value: currentStop)
 
-                    HStack(spacing: 10) {
-                        Capsule()
-                            .fill(thumbFill)
-                            .frame(width: thumbWidth, height: trackHeight - inset * 2)
-                            .shadow(color: .black.opacity(colorScheme == .dark ? 0.42 : 0.18), radius: 10, y: 4)
-                            .overlay {
-                                Capsule()
-                                    .strokeBorder(
-                                        LinearGradient(
-                                            colors: [.white.opacity(0.75), .white.opacity(0.14)],
-                                            startPoint: .top,
-                                            endPoint: .bottom
-                                        ),
-                                        lineWidth: 0.7
-                                    )
+                // 4 interactive detent stops
+                HStack(spacing: 0) {
+                    ForEach(VPNStore.MasterStop.allCases) { stop in
+                        let isSelected = stop.rawValue == activeIndex
+                        Button {
+                            triggerHaptic()
+                            onSelect(stop)
+                        } label: {
+                            VStack(spacing: 5) {
+                                Image(systemName: stop.symbolName)
+                                    .font(.system(size: 18, weight: .semibold))
+                                Text(stop.shortLabel)
+                                    .font(.caption.weight(.semibold))
                             }
-                            .overlay {
-                                Image(systemName: visualState == .connected ? "checkmark.shield.fill" : "shield.lefthalf.filled")
-                                    .font(.system(size: 22, weight: .semibold))
-                                    .foregroundStyle(thumbIconColor)
-                            }
-
-                        if visualState == .disconnected {
-                            Image(systemName: "chevron.right.2")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.tertiary)
+                            .foregroundStyle(labelColor(stop: stop, isSelected: isSelected))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
-                    }
-                    .offset(x: inset + currentOffset)
-                    .animation(isDragging ? nil : .spring(response: 0.36, dampingFraction: 0.78), value: restOffset)
-                }
-                .contentShape(Capsule())
-                .onTapGesture {
-                    if visualState == .disconnected {
-                        onConnect()
-                    } else {
-                        onDisconnect()
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("stop_\(stop.shortLabel.lowercased())")
                     }
                 }
-                .gesture(
-                    DragGesture(minimumDistance: 6)
-                        .onChanged { value in
-                            isDragging = true
-                            dragOffset = value.translation.width
-                        }
-                        .onEnded { value in
-                            let finalX = min(max(0, restOffset + value.translation.width), maxOffset)
-                            isDragging = false
-                            dragOffset = 0
-                            if finalX > maxOffset * 0.45 {
-                                if visualState == .disconnected { onConnect() }
-                            } else {
-                                if visualState != .disconnected { onDisconnect() }
-                            }
-                        }
-                )
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(visualState == .connected ? "Disconnect VPN" : "Connect \(armedMode.displayName)")
-                .accessibilityAddTraits(.isButton)
-                .accessibilityIdentifier("connectMasterControl")
+                .padding(.horizontal, inset)
             }
-            .frame(height: trackHeight)
-            .padding(16)
-
-            Divider()
-                .padding(.horizontal, 18)
-
-            // Bottom Deck: 3 Fused Mode Selectors (DNS Only / Full Speed / Full Mask)
-            HStack(spacing: 8) {
-                ForEach(VPNStore.ArmedMode.allCases) { mode in
-                    let isSelected = armedMode == mode
-                    Button {
-                        withAnimation(.snappy(duration: 0.24)) {
-                            onSelectMode(mode)
-                        }
-                    } label: {
-                        VStack(spacing: 6) {
-                            Image(systemName: mode.symbolName)
-                                .font(.system(size: 19, weight: .semibold))
-                            Text(mode.displayName)
-                                .font(.caption.weight(.semibold))
-                        }
-                        .foregroundStyle(isSelected ? OnePalette.teal(for: colorScheme) : .secondary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .background {
-                            if isSelected {
-                                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                    .fill(OnePalette.teal(for: colorScheme).opacity(colorScheme == .dark ? 0.20 : 0.13))
-                                    .overlay {
-                                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                            .strokeBorder(OnePalette.teal(for: colorScheme).opacity(0.24), lineWidth: 0.6)
-                                    }
-                            }
+            .gesture(
+                DragGesture(minimumDistance: 6)
+                    .onChanged { value in
+                        isDragging = true
+                        dragOffset = value.translation.width
+                    }
+                    .onEnded { value in
+                        let finalX = min(max(0, restOffset + value.translation.width), maxOffset)
+                        let targetRaw = min(max(0, Int((finalX / max(segmentWidth, 1)).rounded())), 3)
+                        isDragging = false
+                        dragOffset = 0
+                        if let target = VPNStore.MasterStop(rawValue: targetRaw) {
+                            triggerHaptic()
+                            onSelect(target)
                         }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("mode_\(mode.rawValue)")
-                }
-            }
-            .padding(12)
+            )
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("connectMasterControl")
         }
-        .oneGlass(in: RoundedRectangle(cornerRadius: 34, style: .continuous))
+        .frame(height: trackHeight)
     }
 
-    private var trackFill: AnyShapeStyle {
-        switch visualState {
-        case .disconnected:
-            AnyShapeStyle(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.045))
-        case .connecting:
-            AnyShapeStyle(Color.orange.opacity(colorScheme == .dark ? 0.20 : 0.18))
-        case .connected:
-            if armedMode == .dnsOnly {
-                AnyShapeStyle(Color.orange.opacity(colorScheme == .dark ? 0.22 : 0.20))
-            } else {
-                AnyShapeStyle(
-                    LinearGradient(
-                        colors: [
-                            OnePalette.teal(for: colorScheme).opacity(0.24),
-                            OnePalette.accentGreen(for: colorScheme).opacity(0.24)
-                        ],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                )
-            }
-        }
+    private func triggerHaptic() {
+        #if os(iOS)
+        UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+        #endif
     }
 
-    private var thumbFill: AnyShapeStyle {
-        switch visualState {
-        case .disconnected:
+    private func labelColor(stop: VPNStore.MasterStop, isSelected: Bool) -> Color {
+        guard isSelected else { return .secondary }
+        return stop == .off ? .primary : .white
+    }
+
+    private func thumbFill(for stop: VPNStore.MasterStop) -> AnyShapeStyle {
+        switch stop {
+        case .off:
             AnyShapeStyle(
                 LinearGradient(
                     colors: colorScheme == .dark
-                        ? [.white.opacity(0.26), .white.opacity(0.12)]
-                        : [.white, Color(red: 0.94, green: 0.98, blue: 0.99)],
+                        ? [.white.opacity(0.24), .white.opacity(0.10)]
+                        : [.white, Color(red: 0.94, green: 0.97, blue: 0.99)],
                     startPoint: .top,
                     endPoint: .bottom
                 )
             )
-        case .connecting:
+        case .dnsOnly:
             AnyShapeStyle(
-                LinearGradient(colors: [.orange, Color(red: 0.85, green: 0.47, blue: 0.02)], startPoint: .top, endPoint: .bottom)
+                LinearGradient(colors: [.orange, Color(red: 0.88, green: 0.48, blue: 0.04)], startPoint: .topLeading, endPoint: .bottomTrailing)
             )
-        case .connected:
-            if armedMode == .dnsOnly {
-                AnyShapeStyle(
-                    LinearGradient(colors: [.orange, Color(red: 0.88, green: 0.50, blue: 0.04)], startPoint: .top, endPoint: .bottom)
+        case .fullSpeed:
+            AnyShapeStyle(
+                LinearGradient(
+                    colors: [Color(red: 0.14, green: 0.66, blue: 0.99), Color(red: 0.04, green: 0.46, blue: 0.92)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
                 )
-            } else {
-                AnyShapeStyle(
-                    LinearGradient(
-                        colors: [OnePalette.teal(for: colorScheme), OnePalette.accentGreen(for: colorScheme)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
+            )
+        case .fullMask:
+            AnyShapeStyle(
+                LinearGradient(
+                    colors: [OnePalette.teal(for: colorScheme), OnePalette.accentGreen(for: colorScheme)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
                 )
-            }
+            )
         }
     }
 
-    private var thumbIconColor: Color {
-        visualState == .disconnected ? OnePalette.teal(for: colorScheme) : .white
+    private func thumbShadow(for stop: VPNStore.MasterStop) -> Color {
+        switch stop {
+        case .off: .black.opacity(colorScheme == .dark ? 0.36 : 0.12)
+        case .dnsOnly: .orange.opacity(0.32)
+        case .fullSpeed: Color(red: 0.04, green: 0.46, blue: 0.92).opacity(0.32)
+        case .fullMask: OnePalette.teal(for: colorScheme).opacity(0.34)
+        }
     }
 }

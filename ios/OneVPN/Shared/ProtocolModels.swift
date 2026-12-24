@@ -67,6 +67,7 @@ enum VPNProtocol: String, CaseIterable, Identifiable, Codable {
     case vlessXhttpCdn = "vless-xhttp-cdn"
     case hysteria2 = "hysteria2"
     case wireGuard = "wireguard"
+    case openVPN = "openvpn"
 
     var id: String { rawValue }
 
@@ -80,6 +81,7 @@ enum VPNProtocol: String, CaseIterable, Identifiable, Codable {
         case .vlessXhttpCdn: "VLESS XHTTP CDN"
         case .hysteria2: "Hysteria 2"
         case .wireGuard: "WireGuard"
+        case .openVPN: "OpenVPN"
         }
     }
 
@@ -87,7 +89,7 @@ enum VPNProtocol: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .automatic, .torWebTunnel, .torSnowflake, .vlessReality, .vlessXhttpCdn, .hysteria2:
             true
-        case .masque, .wireGuard:
+        case .masque, .wireGuard, .openVPN:
             false
         }
     }

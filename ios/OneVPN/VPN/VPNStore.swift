@@ -1,6 +1,9 @@
 import Foundation
 import NetworkExtension
 import Observation
+#if canImport(ActivityKit)
+import ActivityKit
+#endif
 
 @MainActor
 @Observable
@@ -11,6 +14,9 @@ final class VPNStore {
 
     private(set) var state: ConnectionState = .disconnected
     private var connectTask: Task<Void, Never>?
+    #if canImport(ActivityKit)
+    private var liveActivity: Activity<OneVPNActivityAttributes>?
+    #endif
 
     init(settings: AppSettings, catalog: ServerCatalog, routingRules: RoutingRules) {
         self.settings = settings
@@ -24,7 +30,8 @@ final class VPNStore {
         }
         let node = catalog.route(withID: settings.selectedRouteId) ?? catalog.servers.first
         let name = node?.name ?? "Automatic"
-        return settings.multiHop ? "Multi-Hop · \(name)" : name
+        let effectiveMultiHop = settings.multiHop && settings.routingProfile == .fullMask && settings.tunnelMode == .fullTunnel
+        return settings.multiHop && effectiveMultiHop ? "Multi-Hop · \(name)" : name
     }
 
     var activeRouteSubtitle: String {
@@ -37,15 +44,26 @@ final class VPNStore {
         return node.city
     }
 
-    enum ArmedMode: String, CaseIterable, Identifiable {
-        case dnsOnly
-        case fullSpeed
-        case fullMask
+    enum MasterStop: Int, CaseIterable, Identifiable {
+        case off = 0
+        case dnsOnly = 1
+        case fullSpeed = 2
+        case fullMask = 3
 
-        var id: String { rawValue }
+        var id: Int { rawValue }
+
+        var shortLabel: String {
+            switch self {
+            case .off: "Off"
+            case .dnsOnly: "DNS"
+            case .fullSpeed: "Speed"
+            case .fullMask: "Mask"
+            }
+        }
 
         var displayName: String {
             switch self {
+            case .off: "Off"
             case .dnsOnly: "DNS Only"
             case .fullSpeed: "Full Speed"
             case .fullMask: "Full Mask"
@@ -54,61 +72,44 @@ final class VPNStore {
 
         var symbolName: String {
             switch self {
-            case .dnsOnly: "lock.icloud"
+            case .off: "power"
+            case .dnsOnly: "lock.icloud.fill"
             case .fullSpeed: "bolt.fill"
             case .fullMask: "shield.lefthalf.filled"
             }
         }
     }
 
-    var armedMode: ArmedMode {
-        if settings.tunnelMode == .dnsOnly {
-            return .dnsOnly
+    var currentStop: MasterStop {
+        switch state {
+        case .disconnected, .error:
+            return .off
+        case .connecting, .connected:
+            if settings.tunnelMode == .dnsOnly {
+                return .dnsOnly
+            }
+            return settings.routingProfile == .fullMask ? .fullMask : .fullSpeed
         }
-        return settings.routingProfile == .fullMask ? .fullMask : .fullSpeed
     }
 
     var isActive: Bool {
-        switch state {
-        case .connecting, .connected: true
-        case .disconnected, .error: false
-        }
+        currentStop != .off
     }
 
-    func selectArmedMode(_ mode: ArmedMode) {
-        switch mode {
+    func selectMasterStop(_ stop: MasterStop) {
+        switch stop {
+        case .off:
+            disconnect()
         case .dnsOnly:
             settings.tunnelMode = .dnsOnly
+            connect()
         case .fullSpeed:
             settings.tunnelMode = .fullTunnel
             settings.routingProfile = .fullSpeed
+            connect()
         case .fullMask:
             settings.tunnelMode = .fullTunnel
             settings.routingProfile = .fullMask
-        }
-        if isActive {
-            connect()
-        }
-    }
-
-    var activeStopIndex: Int {
-        switch state {
-        case .disconnected, .error:
-            return 0
-        case .connecting, .connected:
-            return settings.tunnelMode == .dnsOnly ? 1 : 2
-        }
-    }
-
-    func selectMasterStop(_ index: Int) {
-        switch index {
-        case 0:
-            disconnect()
-        case 1:
-            settings.tunnelMode = .dnsOnly
-            connect()
-        default:
-            settings.tunnelMode = .fullTunnel
             connect()
         }
     }
@@ -163,11 +164,14 @@ final class VPNStore {
                     ? "Connecting via \(candidate.displayName)…"
                     : "Filtered · Trying \(candidate.displayName)…"
                 state = .connecting(attempt: index + 1, protocolUsed: candidate, message: stepMessage)
+                updateLiveActivity(routeName: routeName, statusText: stepMessage, isConnected: false, startedAt: nil)
                 try? await Task.sleep(for: .milliseconds(simulateFullMaskFailover ? 700 : 650))
                 guard !Task.isCancelled else { return }
             }
             let winner = ladder[max(0, maxAttempts - 1)]
-            state = .connected(since: Date(), routeName: routeName, protocolUsed: winner, simulated: true)
+            let now = Date()
+            state = .connected(since: now, routeName: routeName, protocolUsed: winner, simulated: true)
+            updateLiveActivity(routeName: routeName, statusText: winner.displayName, isConnected: true, startedAt: now)
         }
         #else
         let chosen = ladder.first ?? .torWebTunnel
@@ -187,6 +191,44 @@ final class VPNStore {
         }
         #endif
         state = .disconnected
+        endLiveActivity()
+    }
+
+    private func updateLiveActivity(routeName: String, statusText: String, isConnected: Bool, startedAt: Date?) {
+        #if canImport(ActivityKit)
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        let contentState = OneVPNActivityAttributes.ContentState(
+            modeLabel: currentStop.displayName,
+            routeName: routeName,
+            statusText: statusText,
+            isConnected: isConnected,
+            isDnsOnly: currentStop == .dnsOnly,
+            isFullSpeed: currentStop == .fullSpeed,
+            startedAt: startedAt
+        )
+        let content = ActivityContent(state: contentState, staleDate: nil)
+        if let existing = liveActivity {
+            Task { await existing.update(content) }
+        } else {
+            do {
+                liveActivity = try Activity.request(
+                    attributes: OneVPNActivityAttributes(appName: "One VPN"),
+                    content: content,
+                    pushType: nil
+                )
+            } catch {
+                liveActivity = nil
+            }
+        }
+        #endif
+    }
+
+    private func endLiveActivity() {
+        #if canImport(ActivityKit)
+        guard let existing = liveActivity else { return }
+        liveActivity = nil
+        Task { await existing.end(nil, dismissalPolicy: .immediate) }
+        #endif
     }
 
     #if !targetEnvironment(simulator)
@@ -213,7 +255,7 @@ final class VPNStore {
                     "killSwitch": self.settings.killSwitch,
                     "postQuantum": self.settings.postQuantum,
                     "trafficPadding": self.settings.trafficPadding,
-                    "multiHop": self.settings.multiHop,
+                    "multiHop": self.settings.multiHop && self.settings.routingProfile == .fullMask && self.settings.tunnelMode == .fullTunnel,
                     "tlsFragmentation": self.settings.tlsFragmentation,
                     "splitMode": self.settings.splitMode.rawValue,
                     "bypassLAN": self.settings.lanBypass,
