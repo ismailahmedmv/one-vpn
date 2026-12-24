@@ -6,22 +6,52 @@ import Observation
 @Observable
 final class RoutingRules {
     let regionalDirectDomains: Set<String>
+    let adDomains: Set<String>
+    let trackerDomains: Set<String>
 
     init(bundle: Bundle = .main) {
-        if let url = bundle.url(forResource: "regional-direct-domains", withExtension: "txt"),
-           let text = try? String(contentsOf: url, encoding: .utf8) {
-            self.regionalDirectDomains = Set(
-                text.split(whereSeparator: \.isNewline)
-                    .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
-                    .filter { !$0.isEmpty && !$0.hasPrefix("#") }
-            )
-        } else {
-            self.regionalDirectDomains = []
-        }
+        self.regionalDirectDomains = Self.loadList(named: "regional-direct-domains", in: bundle)
+        self.adDomains = Self.loadList(named: "ad-domains", in: bundle)
+        self.trackerDomains = Self.loadList(named: "tracker-domains", in: bundle)
     }
 
-    init(domains: Set<String>) {
+    init(
+        domains: Set<String>,
+        adDomains: Set<String> = [],
+        trackerDomains: Set<String> = []
+    ) {
         self.regionalDirectDomains = Set(domains.map(Self.normalize))
+        self.adDomains = Set(adDomains.map(Self.normalize))
+        self.trackerDomains = Set(trackerDomains.map(Self.normalize))
+    }
+
+    private static func loadList(named resource: String, in bundle: Bundle) -> Set<String> {
+        guard let url = bundle.url(forResource: resource, withExtension: "txt"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else {
+            return []
+        }
+        return Set(
+            text.split(whereSeparator: \.isNewline)
+                .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+                .filter { !$0.isEmpty && !$0.hasPrefix("#") }
+        )
+    }
+
+    /// Evaluates optional DNS-level ad and tracker blocking lists adapted from One Browser.
+    func shouldBlockDomain(
+        _ host: String,
+        blockAds: Bool,
+        blockTrackers: Bool
+    ) -> Bool {
+        let normalized = Self.normalize(host)
+        guard !normalized.isEmpty else { return false }
+        if blockAds && adDomains.contains(where: { matches(normalized, suffix: $0) }) {
+            return true
+        }
+        if blockTrackers && trackerDomains.contains(where: { matches(normalized, suffix: $0) }) {
+            return true
+        }
+        return false
     }
 
     static func normalize(_ host: String) -> String {

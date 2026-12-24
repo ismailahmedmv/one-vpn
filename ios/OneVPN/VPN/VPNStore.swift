@@ -24,14 +24,26 @@ final class VPNStore {
         self.routingRules = routingRules
     }
 
+    var isFullMaskActive: Bool {
+        settings.tunnelMode == .fullTunnel && settings.routingProfile == .fullMask
+    }
+
+    /// Traffic padding activates automatically in Full Mask mode to conceal packet timing and size patterns.
+    var effectiveTrafficPadding: Bool {
+        settings.trafficPadding || isFullMaskActive
+    }
+
+    var effectiveMultiHop: Bool {
+        settings.multiHop && isFullMaskActive
+    }
+
     var activeRouteTitle: String {
         if let profile = settings.customProfiles.first(where: { $0.id == settings.selectedRouteId }) {
-            return settings.multiHop ? "Multi-Hop · \(profile.name)" : profile.name
+            return effectiveMultiHop ? "Multi-Hop · \(profile.name)" : profile.name
         }
         let node = catalog.route(withID: settings.selectedRouteId) ?? catalog.servers.first
         let name = node?.name ?? "Automatic"
-        let effectiveMultiHop = settings.multiHop && settings.routingProfile == .fullMask && settings.tunnelMode == .fullTunnel
-        return settings.multiHop && effectiveMultiHop ? "Multi-Hop · \(name)" : name
+        return effectiveMultiHop ? "Multi-Hop · \(name)" : name
     }
 
     var activeRouteSubtitle: String {
@@ -254,8 +266,10 @@ final class VPNStore {
                     "routingProfile": self.settings.routingProfile.rawValue,
                     "killSwitch": self.settings.killSwitch,
                     "postQuantum": self.settings.postQuantum,
-                    "trafficPadding": self.settings.trafficPadding,
-                    "multiHop": self.settings.multiHop && self.settings.routingProfile == .fullMask && self.settings.tunnelMode == .fullTunnel,
+                    "trafficPadding": self.effectiveTrafficPadding,
+                    "multiHop": self.effectiveMultiHop,
+                    "blockAds": self.settings.blockAds,
+                    "blockTrackers": self.settings.blockTrackers,
                     "tlsFragmentation": self.settings.tlsFragmentation,
                     "splitMode": self.settings.splitMode.rawValue,
                     "bypassLAN": self.settings.lanBypass,

@@ -594,6 +594,31 @@
             </div>
 
             <div class="space-y-1.5">
+              <div class="px-4 text-[12px] font-medium uppercase tracking-wide" style="color: var(--label-2);">Ad &amp; Tracker Blocking</div>
+              <div class="ios-group">
+                <div class="ios-row ios-row-icon">
+                  <div class="flex items-center gap-3">
+                    <div class="squircle" style="background: linear-gradient(155deg, #ff853d 0%, #e64d24 100%);">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>
+                    </div>
+                    <span class="text-[16px]">Block Ads &amp; Pop-ups</span>
+                  </div>
+                  <div id="adBlockSwitch" class="ios-switch"></div>
+                </div>
+                <div class="ios-row ios-row-icon">
+                  <div class="flex items-center gap-3">
+                    <div class="squircle" style="background: linear-gradient(155deg, #57b8f5 0%, #1f73d9 100%);">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><path d="M4 4l16 16"/></svg>
+                    </div>
+                    <span class="text-[16px]">Block Trackers &amp; Analytics</span>
+                  </div>
+                  <div id="trackerBlockSwitch" class="ios-switch"></div>
+                </div>
+              </div>
+              <p class="px-4 text-[12px]" style="color: var(--label-2);">Optional DNS-level filters from One Browser (150 domains). HTTPS upgrades, pop-up blocking &amp; link cleaning run in One Browser and the planned extension.</p>
+            </div>
+
+            <div class="space-y-1.5">
               <div class="px-4 text-[12px] font-medium uppercase tracking-wide" style="color: var(--label-2);">Privacy &amp; Security</div>
               <div class="ios-group">
                 <div class="ios-row ios-row-icon">
@@ -619,7 +644,10 @@
                     <div class="squircle" style="background: linear-gradient(155deg, #56d0e3 0%, #0a8490 100%);">
                       <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3.5l2.5-6.5 4 13 3-6.5H21"/></svg>
                     </div>
-                    <span class="text-[16px]">Traffic Padding</span>
+                    <div>
+                      <div class="text-[16px]">Traffic Padding</div>
+                      <div id="paddingSub" class="text-[12px]" style="color: var(--label-2);">Adds dummy packets (~20–100%+ extra data)</div>
+                    </div>
                   </div>
                   <div id="paddingSwitch" class="ios-switch"></div>
                 </div>
@@ -685,7 +713,7 @@
     </div>
 
     <p class="text-xs text-[var(--muted-foreground)] text-center max-w-md">
-      Drag or tap the 3-position switch (<strong>Off · DNS · Full</strong>), switch <strong>Full Speed / Full Mask</strong>, run <strong>Simulate Full Mask Failover</strong>, and inspect <strong>Light / Dark</strong> themes.
+      Drag or tap the 4-position switch (<strong>Off · DNS · Speed · Mask</strong>), run <strong>Simulate Full Mask Failover</strong>, and inspect <strong>Light / Dark</strong> themes.
     </p>
   </div>
 
@@ -731,6 +759,8 @@
       killSwitch: true,
       pq: true,
       padding: false,
+      blockAds: false,
+      blockTrackers: false,
       faceId: false,
       elapsed: 0,
       statusMessage: "Slide or tap below to connect",
@@ -1026,7 +1056,15 @@
       setSwitch("hotSwapSwitch", state.hotSwap);
       setSwitch("killSwitch", state.killSwitch);
       setSwitch("pqSwitch", state.pq);
-      setSwitch("paddingSwitch", state.padding);
+      const maskActive = state.tunnelMode === "full-tunnel" && state.routingProfile === "full-mask";
+      setSwitch("paddingSwitch", state.padding || maskActive);
+      const padEl = document.getElementById("paddingSwitch");
+      padEl.style.opacity = maskActive ? "0.55" : "1";
+      document.getElementById("paddingSub").textContent = maskActive
+        ? "Always on in Full Mask (~20–100%+ extra data)"
+        : "Adds dummy packets (~20–100%+ extra data)";
+      setSwitch("adBlockSwitch", state.blockAds);
+      setSwitch("trackerBlockSwitch", state.blockTrackers);
       setSwitch("faceIdSwitch", state.faceId);
     }
 
@@ -1150,9 +1188,14 @@
       ["cnDirectSwitch", "cnDirect"], ["lanSwitch", "lanBypass"],
       ["wifiPauseSwitch", "wifiPause"], ["tlsFragSwitch", "tlsFrag"],
       ["hotSwapSwitch", "hotSwap"], ["killSwitch", "killSwitch"],
-      ["pqSwitch", "pq"], ["paddingSwitch", "padding"], ["faceIdSwitch", "faceId"]
+      ["pqSwitch", "pq"], ["paddingSwitch", "padding"], ["faceIdSwitch", "faceId"],
+      ["adBlockSwitch", "blockAds"], ["trackerBlockSwitch", "blockTrackers"]
     ].forEach(([id, key]) => {
-      document.getElementById(id).addEventListener("click", () => { state[key] = !state[key]; renderAll(); });
+      document.getElementById(id).addEventListener("click", () => {
+        if (key === "padding" && state.tunnelMode === "full-tunnel" && state.routingProfile === "full-mask") return;
+        state[key] = !state[key];
+        renderAll();
+      });
     });
 
     document.getElementById("serverSearch").addEventListener("input", e => { state.routeSearch = e.target.value; renderServers(); });

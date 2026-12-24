@@ -25,6 +25,8 @@ final class AppSettings {
         static let killSwitch = "killSwitch"
         static let postQuantum = "postQuantum"
         static let trafficPadding = "trafficPadding"
+        static let blockAds = "blockAds"
+        static let blockTrackers = "blockTrackers"
         static let faceIDLock = "faceIDLock"
         static let anonymousID = "anonymousID"
         static let customProfiles = "customProfiles"
@@ -86,6 +88,12 @@ final class AppSettings {
     var trafficPadding: Bool {
         didSet { defaults.set(trafficPadding, forKey: Key.trafficPadding) }
     }
+    var blockAds: Bool {
+        didSet { defaults.set(blockAds, forKey: Key.blockAds) }
+    }
+    var blockTrackers: Bool {
+        didSet { defaults.set(blockTrackers, forKey: Key.blockTrackers) }
+    }
     var faceIDLock: Bool {
         didSet { defaults.set(faceIDLock, forKey: Key.faceIDLock) }
     }
@@ -110,6 +118,8 @@ final class AppSettings {
             Key.killSwitch: true,
             Key.postQuantum: true,
             Key.trafficPadding: false,
+            Key.blockAds: false,
+            Key.blockTrackers: false,
             Key.faceIDLock: false,
             Key.multiHop: false,
             Key.trustedWifiPause: false
@@ -133,6 +143,8 @@ final class AppSettings {
         killSwitch = defaults.bool(forKey: Key.killSwitch)
         postQuantum = defaults.bool(forKey: Key.postQuantum)
         trafficPadding = defaults.bool(forKey: Key.trafficPadding)
+        blockAds = defaults.bool(forKey: Key.blockAds)
+        blockTrackers = defaults.bool(forKey: Key.blockTrackers)
         faceIDLock = defaults.bool(forKey: Key.faceIDLock)
 
         if let existing = defaults.string(forKey: Key.anonymousID), !existing.isEmpty {

@@ -19,6 +19,10 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         let dnsServer = (config["dnsServer"] as? String) ?? "1.1.1.2"
         let bypassLAN = (config["bypassLAN"] as? Bool) ?? true
         let remoteAddress = (config["remoteAddress"] as? String) ?? "198.51.100.1"
+        let trafficPadding = (config["trafficPadding"] as? Bool) ?? false
+        let blockAds = (config["blockAds"] as? Bool) ?? false
+        let blockTrackers = (config["blockTrackers"] as? Bool) ?? false
+        _ = (trafficPadding, blockAds, blockTrackers)
 
         let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: remoteAddress)
         settings.mtu = 1280

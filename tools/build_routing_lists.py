@@ -12,6 +12,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC_DOMAINS = ROOT / "tools" / "routing" / "regional-direct-domains.txt"
+SRC_AD_DOMAINS = ROOT / "tools" / "routing" / "ad-domains.txt"
+SRC_TRACKER_DOMAINS = ROOT / "tools" / "routing" / "tracker-domains.txt"
 SRC_CATALOG = ROOT / "tools" / "routing" / "free-bootstrap-catalog.json"
 
 TARGETS = [
@@ -89,18 +91,25 @@ def validate_catalog(path: Path) -> dict:
 
 def main() -> int:
     domains = validate_domains(SRC_DOMAINS)
+    ad_domains = validate_domains(SRC_AD_DOMAINS)
+    tracker_domains = validate_domains(SRC_TRACKER_DOMAINS)
     catalog = validate_catalog(SRC_CATALOG)
 
     domain_payload = "\n".join(domains) + "\n"
+    ad_payload = "\n".join(ad_domains) + "\n"
+    tracker_payload = "\n".join(tracker_domains) + "\n"
     catalog_payload = json.dumps(catalog, indent=2) + "\n"
 
     for target_dir in TARGETS:
         target_dir.mkdir(parents=True, exist_ok=True)
         (target_dir / "regional-direct-domains.txt").write_text(domain_payload, encoding="utf-8")
+        (target_dir / "ad-domains.txt").write_text(ad_payload, encoding="utf-8")
+        (target_dir / "tracker-domains.txt").write_text(tracker_payload, encoding="utf-8")
         (target_dir / "free-bootstrap-catalog.json").write_text(catalog_payload, encoding="utf-8")
 
     print(
-        f"Validated and synced {len(domains)} regional direct domains and "
+        f"Validated and synced {len(domains)} regional direct domains, "
+        f"{len(ad_domains)} ad domains, {len(tracker_domains)} tracker domains, and "
         f"{len(catalog['servers'])} free routes to {len(TARGETS)} targets."
     )
     return 0

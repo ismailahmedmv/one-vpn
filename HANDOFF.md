@@ -2,8 +2,9 @@
 
 ## Current Status
 - Open-source **MIT-licensed** public repository using **standard** free GitHub-hosted runners (`macos-15`, `ubuntu-latest`).
-- **iOS app (`ios/`)**: Native Swift / SwiftUI (iOS 17+, iOS 26 Liquid Glass) with **Light** (default) and **Dark** themes, **Option B Standby-Style Dual-Deck Liquid Glass Switch Console** (master slider + `DNS Only` / `Full Speed` / `Full Mask`), SF Symbols inside two-stop gradient squircles, `NEPacketTunnelProvider` extension (`OneVPNTunnel`), `OneVPNTests`, and `OneVPNUITests`.
-- **Android (`android/`)**: Gradle wrapper and synced shared assets ready for the upcoming Kotlin / Compose `VpnService` client.
+- **iOS / iPadOS app (`ios/`)**: Native Swift / SwiftUI (iOS 17+, iOS 26 Liquid Glass, `TARGETED_DEVICE_FAMILY: "1,2"`) with **Light** (default) and **Dark** themes, **4-detent horizontal magnetic Liquid Glass Master Switch** (`Off · DNS · Speed · Mask`), Dynamic Island Live Activity (`OneVPNWidgets`), `NEPacketTunnelProvider` extension (`OneVPNTunnel`), optional DNS **Ad & Tracker Blocking** (adapted from One Browser, off by default), **automatic Traffic Padding in Full Mask**, **Multi-Hop** under `Settings → Advanced Options` (Full Mask only), `.ovpn`/`.conf` import, `OneVPNTests`, and `OneVPNUITests`.
+- **Android (`android/`)**: Gradle wrapper and synced shared assets (regional direct, ad/tracker lists, free catalog) ready for the upcoming Kotlin / Compose `VpnService` client.
+- **Universal OS roadmap**: Documented in `docs/plan.md` covering macOS, Windows, Linux, and MV3 browser extensions (Chrome/Edge/Brave/Firefox proxy-layer caveat).
 - **TestFlight workflow**: Manual release workflow ready at `.github/workflows/testflight.yml` using GitHub Encrypted Secrets.
 
 ## Key Design Decisions

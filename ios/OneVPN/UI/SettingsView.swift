@@ -92,7 +92,29 @@ struct SettingsView: View {
                         .tint(OnePalette.accentGreen(for: colorScheme))
                 }
 
+                Section {
+                    iconToggle(
+                        "Block Ads & Pop-up Domains",
+                        systemName: "hand.raised.slash.fill",
+                        top: Color(red: 1.0, green: 0.52, blue: 0.24),
+                        bottom: Color(red: 0.90, green: 0.30, blue: 0.14),
+                        isOn: $settings.blockAds
+                    )
+                    iconToggle(
+                        "Block Trackers & Analytics",
+                        systemName: "eye.slash.fill",
+                        top: Color(red: 0.34, green: 0.72, blue: 0.96),
+                        bottom: Color(red: 0.12, green: 0.45, blue: 0.85),
+                        isOn: $settings.blockTrackers
+                    )
+                } header: {
+                    Text("Ad & Tracker Blocking")
+                } footer: {
+                    Text("Optional DNS-level filters adapted from One Browser (compact lists for low memory). HTTPS upgrades, pop-up blocking, and link tracker stripping (utm_, fbclid) run at the browser layer in One Browser and the planned browser extension.")
+                }
+
                 Section("Privacy & Security") {
+                    let fullMaskActive = settings.routingProfile == .fullMask && settings.tunnelMode == .fullTunnel
                     iconToggle(
                         "Kill Switch",
                         systemName: "shield.slash.fill",
@@ -107,13 +129,27 @@ struct SettingsView: View {
                         bottom: Color(red: 0.35, green: 0.34, blue: 0.84),
                         isOn: $settings.postQuantum
                     )
-                    iconToggle(
-                        "Traffic Padding",
-                        systemName: "waveform.path",
-                        top: Color(red: 0.34, green: 0.82, blue: 0.89),
-                        bottom: Color(red: 0.04, green: 0.52, blue: 0.56),
-                        isOn: $settings.trafficPadding
-                    )
+                    Toggle(isOn: fullMaskActive ? .constant(true) : $settings.trafficPadding) {
+                        HStack(spacing: 12) {
+                            settingsIcon(
+                                systemName: "waveform.path",
+                                top: Color(red: 0.34, green: 0.82, blue: 0.89),
+                                bottom: Color(red: 0.04, green: 0.52, blue: 0.56)
+                            )
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Traffic Padding")
+                                Text(
+                                    fullMaskActive
+                                        ? "Active automatically in Full Mask (~20–100%+ extra data)"
+                                        : "Adds dummy packets to hide timing (~20–100%+ extra data)"
+                                )
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .tint(OnePalette.accentGreen(for: colorScheme))
+                    .disabled(fullMaskActive)
                     iconToggle(
                         "Face ID Lock",
                         systemName: "faceid",
