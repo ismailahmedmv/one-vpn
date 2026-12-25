@@ -1,0 +1,180 @@
+name: Emulator and Live VPN E2E
+
+# On-demand E2E suite on standard free GitHub-hosted runners (ubuntu-latest + xcode-27).
+# Tests:
+#   1. live-vpn-core-e2e: real Cloudflare WARP registration + Full Speed & Full Mask MASQUE sessions
+#   2. android-emulator-e2e: KVM Android 14 emulator launch, UI dump check, and unit tests
+#   3. ios-simulator-ui-e2e: iOS Simulator XCUITest pass across modes, tabs, Appearance, and Verify Connection
+# Note: Apple does not support NEPacketTunnelProvider inside iOS Simulator; real iOS tunnel
+# packet forwarding is tested via live-vpn-core-e2e and physical iPhone TestFlight builds.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-emulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  live-vpn-core-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "stable"
+          cache: false
+
+      - name: Run live WARP MASQUE E2E tests
+        working-directory: core/mobile
+        env:
+          GOTOOLCHAIN: auto
+        run: |
+          go test -tags=livevpn -v -run TestLive .
+
+  android-emulator-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "stable"
+          cache: false
+
+      - name: Build Android MASQUE engine (onevpn-core.aar)
+        env:
+          GOTOOLCHAIN: auto
+        run: |
+          mkdir -p android/app/libs
+          cd core/mobile
+          go get -tool golang.org/x/mobile/cmd/gobind@latest
+          go mod tidy
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          gomobile init
+          gomobile bind -target=android -androidapi 26 -o ../../android/app/libs/onevpn-core.aar .
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build debug APK and run JVM unit tests
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+
+      - name: Enable KVM group permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Boot Android emulator and verify UI
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          profile: pixel_6
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            set -e
+            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            adb logcat -c
+            adb shell am start -W -n app.onevpn/.MainActivity
+            sleep 5
+            PID=$(adb shell pidof app.onevpn | tr -d '\r')
+            if [ -z "$PID" ]; then
+              echo "::error::app.onevpn crashed or exited on launch"
+              adb logcat -d -t 200
+              exit 1
+            fi
+            echo "app.onevpn running with PID=$PID"
+            adb shell uiautomator dump /sdcard/onevpn_ui.xml
+            adb pull /sdcard/onevpn_ui.xml /tmp/onevpn_ui.xml
+            for label in Off DNS Speed Mask; do
+              if ! grep -q "$label" /tmp/onevpn_ui.xml; then
+                echo "::error::Missing 4-state switch label: $label"
+                cat /tmp/onevpn_ui.xml
+                exit 1
+              fi
+            done
+            echo "All 4-state switch labels verified on Android emulator."
+            adb shell screencap -p /sdcard/onevpn_home.png
+            adb pull /sdcard/onevpn_home.png onevpn_android_emulator_home.png
+
+      - name: Upload emulator screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-emulator-e2e-artifacts
+          retention-days: 7
+          if-no-files-found: ignore
+          path: onevpn_android_emulator_home.png
+
+  ios-simulator-ui-e2e:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "stable"
+          cache: false
+
+      - name: Build iOS MASQUE engine (OneVPNCore.xcframework)
+        env:
+          GOTOOLCHAIN: auto
+        run: |
+          mkdir -p ios/Frameworks
+          cd core/mobile
+          go get -tool golang.org/x/mobile/cmd/gobind@latest
+          go mod tidy
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          gomobile init
+          gomobile bind -target=ios,iossimulator -o ../../ios/Frameworks/OneVPNCore.xcframework .
+          cd ../..
+          python3 tools/attach_ios_engine.py
+
+      - name: Validate shared routing lists
+        run: python3 tools/build_routing_lists.py
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: |
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+          xcodegen generate
+
+      - name: Run XCUITests on iOS Simulator
+        working-directory: ios
+        run: |
+          SIM_ID=$(python3 - <<'PY'
+          import json, subprocess, sys
+          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "--json"]))
+          for runtime, devices in sorted(data.get("devices", {}).items(), reverse=True):
+              if "iOS" not in runtime:
+                  continue
+              for d in devices:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                      print(d["udid"])
+                      sys.exit(0)
+          sys.exit("No available iPhone simulator found")
+          PY
+          )
+          echo "Using simulator UDID: $SIM_ID"
+          xcodebuild test \
+            -project OneVPN.xcodeproj \
+            -scheme OneVPN \
+            -destination "platform=iOS Simulator,id=$SIM_ID" \
+            -parallel-testing-enabled NO \
+            -only-testing:OneVPNUITests \
+            CODE_SIGNING_ALLOWED=NO
