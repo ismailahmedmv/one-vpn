@@ -34,6 +34,10 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core/tor
+
       - name: Run Rust unit tests (core/tor)
         working-directory: core/tor
         run: cargo test
@@ -60,8 +64,12 @@ jobs:
         with:
           targets: aarch64-linux-android,x86_64-linux-android
 
-      - name: Install cargo-ndk
-        run: cargo install cargo-ndk --locked
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core/tor
+          key: android
+
+      - uses: taiki-e/install-action@cargo-ndk
 
       - name: Build Android libonevpn_tor.so slices
         working-directory: core/tor
@@ -85,6 +93,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core/tor
+          key: apple
 
       - name: Build OneVPNTor.xcframework (iOS, Simulator, macOS)
         working-directory: core/tor

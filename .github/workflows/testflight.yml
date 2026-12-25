@@ -86,6 +86,24 @@ jobs:
           go install golang.org/x/mobile/cmd/gobind@latest
           gomobile init
           gomobile bind -target=ios -o ../../ios/Frameworks/OneVPNCore.xcframework .
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core/tor
+          key: ios-device
+
+      - name: Build iOS Arti Tor engine (OneVPNTor.xcframework)
+        run: |
+          cd core/tor
+          IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo build --release --lib --target aarch64-apple-ios
+          rm -rf ../../ios/Frameworks/OneVPNTor.xcframework
+          xcodebuild -create-xcframework \
+            -library target/aarch64-apple-ios/release/libonevpn_tor.a -headers include \
+            -output ../../ios/Frameworks/OneVPNTor.xcframework
           cd ../..
           python3 tools/attach_ios_engine.py
 

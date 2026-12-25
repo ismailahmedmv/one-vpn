@@ -7,6 +7,7 @@ on:
     paths:
       - "ios/**"
       - "core/mobile/**"
+      - "core/tor/**"
       - "tools/**"
       - ".github/workflows/ios.yml"
   pull_request:
@@ -14,6 +15,7 @@ on:
     paths:
       - "ios/**"
       - "core/mobile/**"
+      - "core/tor/**"
       - "tools/**"
       - ".github/workflows/ios.yml"
   workflow_dispatch:
@@ -49,6 +51,24 @@ jobs:
           go install golang.org/x/mobile/cmd/gobind@latest
           gomobile init
           gomobile bind -target=ios,iossimulator -o ../../ios/Frameworks/OneVPNCore.xcframework .
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios-sim
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core/tor
+          key: ios-sim
+
+      - name: Build iOS Simulator Arti Tor engine (OneVPNTor.xcframework)
+        run: |
+          cd core/tor
+          IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo build --release --lib --target aarch64-apple-ios-sim
+          rm -rf ../../ios/Frameworks/OneVPNTor.xcframework
+          xcodebuild -create-xcframework \
+            -library target/aarch64-apple-ios-sim/release/libonevpn_tor.a -headers include \
+            -output ../../ios/Frameworks/OneVPNTor.xcframework
           cd ../..
           python3 tools/attach_ios_engine.py
 

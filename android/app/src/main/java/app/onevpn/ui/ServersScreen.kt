@@ -388,14 +388,6 @@ fun ServersScreen(
     }
 }
 
-private fun countryCodeToFlag(countryCode: String): String {
-    val cc = countryCode.trim().uppercase()
-    if (cc.length != 2 || cc.any { it !in 'A'..'Z' }) return "\uD83C\uDF10"
-    val first = Character.toChars(0x1F1E6 + (cc[0] - 'A'))
-    val second = Character.toChars(0x1F1E6 + (cc[1] - 'A'))
-    return String(first) + String(second)
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ImportProfileModalSheet(

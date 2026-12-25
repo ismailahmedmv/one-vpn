@@ -30,12 +30,20 @@ def attach_framework(project_yml: Path, xcframework: Path, anchor: str, marker: 
         print(f"error: could not find {label} anchor in {project_yml.relative_to(ROOT)}", file=sys.stderr)
         sys.exit(1)
 
+    extra_deps = ""
+    if "OneVPNTor.xcframework" in marker:
+        extra_deps = (
+            "      - sdk: Security.framework\n"
+            "      - sdk: libresolv.tbd\n"
+        )
+
     if "    dependencies:\n" in text.split(anchor, 1)[1][:60]:
         replacement = (
             anchor
             + "    dependencies:\n"
             + f"      - framework: {marker}\n"
             + "        embed: false\n"
+            + extra_deps
         )
         text = text.replace(anchor + "    dependencies:\n", replacement, 1)
     else:
@@ -44,6 +52,7 @@ def attach_framework(project_yml: Path, xcframework: Path, anchor: str, marker: 
             + "    dependencies:\n"
             + f"      - framework: {marker}\n"
             + "        embed: false\n"
+            + extra_deps
         )
         text = text.replace(anchor, replacement, 1)
     project_yml.write_text(text, encoding="utf-8")

@@ -53,6 +53,24 @@ jobs:
           go install golang.org/x/mobile/cmd/gobind@latest
           gomobile init
           gomobile bind -target=macos -o ../../macos/Frameworks/OneVPNCore.xcframework .
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core/tor
+          key: macos-arm64
+
+      - name: Build macOS Arti Tor engine (OneVPNTor.xcframework)
+        run: |
+          cd core/tor
+          MACOSX_DEPLOYMENT_TARGET=14.0 cargo build --release --lib --target aarch64-apple-darwin
+          rm -rf ../../macos/Frameworks/OneVPNTor.xcframework
+          xcodebuild -create-xcframework \
+            -library target/aarch64-apple-darwin/release/libonevpn_tor.a -headers include \
+            -output ../../macos/Frameworks/OneVPNTor.xcframework
           cd ../..
           python3 tools/attach_ios_engine.py --macos
 
