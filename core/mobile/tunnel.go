@@ -1,0 +1,333 @@
+package onevpncore
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"io"
+	"math/big"
+	"os"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/Diniboy1123/usque/api"
+	"github.com/Diniboy1123/usque/config"
+)
+
+const (
+	masqueSNI         = "consumer-masque.cloudflareclient.com"
+	defaultConnectPort = 443
+	defaultMTU        = 1280
+)
+
+// PacketBridge connects iOS NEPacketTunnelFlow (or another platform flow)
+// to the Go MASQUE tunnel loop via gomobile.
+type PacketBridge interface {
+	ReadPacket() ([]byte, error)
+	WritePacket(pkt []byte) error
+}
+
+// TunnelInfo holds non-secret connection parameters returned after registration.
+type TunnelInfo struct {
+	IPv4         string
+	IPv6         string
+	EndpointV4   string
+	EndpointH2V4 string
+}
+
+// MasqueTunnel manages a running Cloudflare WARP MASQUE session.
+type MasqueTunnel struct {
+	cancel  context.CancelFunc
+	running atomic.Bool
+	closer  io.Closer
+	once    sync.Once
+}
+
+var configMu sync.Mutex
+
+// EnsureRegistered loads an existing usque config JSON or registers a free
+// Cloudflare WARP device key and saves it with mode 0600.
+func EnsureRegistered(configPath string, deviceName string) (*TunnelInfo, error) {
+	if strings.TrimSpace(configPath) == "" {
+		return nil, errors.New("configPath is required")
+	}
+	if strings.TrimSpace(deviceName) == "" {
+		deviceName = "One VPN"
+	}
+
+	configMu.Lock()
+	defer configMu.Unlock()
+
+	if _, err := os.Stat(configPath); err == nil {
+		if err := config.LoadConfig(configPath); err == nil &&
+			config.AppConfig.PrivateKey != "" &&
+			config.AppConfig.EndpointPubKey != "" &&
+			config.AppConfig.IPv4 != "" {
+			return currentTunnelInfo(), nil
+		}
+	}
+
+	privKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return nil, fmt.Errorf("generate P-256 keypair: %w", err)
+	}
+	privDER, err := x509.MarshalECPrivateKey(privKey)
+	if err != nil {
+		return nil, fmt.Errorf("marshal EC private key: %w", err)
+	}
+	pubDER, err := x509.MarshalPKIXPublicKey(&privKey.PublicKey)
+	if err != nil {
+		return nil, fmt.Errorf("marshal EC public key: %w", err)
+	}
+
+	accountData, err := api.Register("Android", "en_US", "", true)
+	if err != nil {
+		return nil, fmt.Errorf("register WARP device: %w", err)
+	}
+	enrolled, err := api.EnrollKey(accountData.ID, accountData.Token, pubDER, deviceName)
+	if err != nil {
+		return nil, fmt.Errorf("enroll device key: %w", err)
+	}
+	if len(enrolled.Config.Peers) == 0 {
+		return nil, errors.New("WARP enrollment returned no peers")
+	}
+
+	peer := enrolled.Config.Peers[0]
+	endpointV4 := stripEndpointPort(peer.Endpoint.V4)
+	endpointV6 := stripEndpointPort(peer.Endpoint.V6)
+	if endpointV4 == "" {
+		endpointV4 = config.DefaultEndpointH2V4
+	}
+
+	config.AppConfig = config.Config{
+		PrivateKey:     base64.StdEncoding.EncodeToString(privDER),
+		EndpointV4:     endpointV4,
+		EndpointV6:     endpointV6,
+		EndpointH2V4:   config.DefaultEndpointH2V4,
+		EndpointH2V6:   config.DefaultEndpointH2V6,
+		EndpointPubKey: peer.PublicKey,
+		ID:             enrolled.ID,
+		AccessToken:    accountData.Token,
+		IPv4:           enrolled.Config.Interface.Addresses.V4,
+		IPv6:           enrolled.Config.Interface.Addresses.V6,
+	}
+
+	if err := config.AppConfig.SaveConfig(configPath); err != nil {
+		return nil, fmt.Errorf("save WARP config: %w", err)
+	}
+	return currentTunnelInfo(), nil
+}
+
+// StartMasqueFd starts a MASQUE tunnel bound to an Android TUN file descriptor.
+// The caller should pass a duplicated fd detached for ownership by Go.
+func StartMasqueFd(configPath string, tunFd int, useHTTP2 bool, postQuantum bool, mtu int) (*MasqueTunnel, error) {
+	if tunFd < 0 {
+		return nil, errors.New("invalid TUN file descriptor")
+	}
+	f := os.NewFile(uintptr(tunFd), "onevpn-tun")
+	if f == nil {
+		return nil, errors.New("unable to wrap TUN file descriptor")
+	}
+	dev := &fdTunnelDevice{file: f}
+	t, err := startMasque(configPath, dev, f, useHTTP2, postQuantum, mtu)
+	if err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	return t, nil
+}
+
+// StartMasqueBridge starts a MASQUE tunnel bound to a platform PacketBridge
+// (such as iOS NEPacketTunnelFlow).
+func StartMasqueBridge(configPath string, bridge PacketBridge, useHTTP2 bool, postQuantum bool, mtu int) (*MasqueTunnel, error) {
+	if bridge == nil {
+		return nil, errors.New("PacketBridge is required")
+	}
+	dev := &bridgeTunnelDevice{bridge: bridge}
+	return startMasque(configPath, dev, nil, useHTTP2, postQuantum, mtu)
+}
+
+// Stop cancels the tunnel loop and closes the owned TUN descriptor (if any).
+func (t *MasqueTunnel) Stop() {
+	if t == nil {
+		return
+	}
+	t.once.Do(func() {
+		t.running.Store(false)
+		if t.cancel != nil {
+			t.cancel()
+		}
+		if t.closer != nil {
+			_ = t.closer.Close()
+		}
+	})
+}
+
+// IsRunning reports whether the MASQUE tunnel maintenance loop is active.
+func (t *MasqueTunnel) IsRunning() bool {
+	if t == nil {
+		return false
+	}
+	return t.running.Load()
+}
+
+func startMasque(
+	configPath string,
+	dev api.TunnelDevice,
+	closer io.Closer,
+	useHTTP2 bool,
+	postQuantum bool,
+	mtu int,
+) (*MasqueTunnel, error) {
+	if mtu < 1280 || mtu > 1500 {
+		mtu = defaultMTU
+	}
+
+	configMu.Lock()
+	if err := config.LoadConfig(configPath); err != nil {
+		configMu.Unlock()
+		return nil, fmt.Errorf("load WARP config: %w", err)
+	}
+	cfgCopy := config.AppConfig
+	configMu.Unlock()
+
+	privKey, err := cfgCopy.GetEcPrivateKey()
+	if err != nil {
+		return nil, err
+	}
+	peerPubKey, err := cfgCopy.GetEcEndpointPublicKey()
+	if err != nil {
+		return nil, err
+	}
+	cert, err := generateSelfSignedCert(privKey)
+	if err != nil {
+		return nil, fmt.Errorf("generate client cert: %w", err)
+	}
+
+	configMu.Lock()
+	config.AppConfig = cfgCopy
+	endpoint, epErr := config.SelectEndpointFromConfig(useHTTP2, false, defaultConnectPort)
+	api.RequirePQ = postQuantum
+	configMu.Unlock()
+	if epErr != nil {
+		return nil, epErr
+	}
+
+	tlsConfig, err := api.PrepareTlsConfig(privKey, peerPubKey, cert, masqueSNI, false)
+	if err != nil {
+		return nil, fmt.Errorf("prepare TLS config: %w", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	tunnel := &MasqueTunnel{
+		cancel: cancel,
+		closer: closer,
+	}
+	tunnel.running.Store(true)
+
+	go func() {
+		defer tunnel.running.Store(false)
+		api.MaintainTunnel(ctx, api.MaintainTunnelConfig{
+			TLSConfig:       tlsConfig,
+			KeepalivePeriod: 30 * time.Second,
+			Endpoint:        endpoint,
+			Device:          dev,
+			MTU:             mtu,
+			ReconnectDelay:  1 * time.Second,
+			AlwaysReconnect: true,
+			UseHTTP2:        useHTTP2,
+		})
+	}()
+
+	return tunnel, nil
+}
+
+func currentTunnelInfo() *TunnelInfo {
+	h2v4 := config.AppConfig.EndpointH2V4
+	if h2v4 == "" {
+		h2v4 = config.DefaultEndpointH2V4
+	}
+	return &TunnelInfo{
+		IPv4:         config.AppConfig.IPv4,
+		IPv6:         config.AppConfig.IPv6,
+		EndpointV4:   config.AppConfig.EndpointV4,
+		EndpointH2V4: h2v4,
+	}
+}
+
+func generateSelfSignedCert(privKey *ecdsa.PrivateKey) ([][]byte, error) {
+	now := time.Now()
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		NotBefore:    now.Add(-5 * time.Minute),
+		NotAfter:     now.Add(24 * time.Hour),
+	}
+	cert, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &privKey.PublicKey, privKey)
+	if err != nil {
+		return nil, err
+	}
+	return [][]byte{cert}, nil
+}
+
+// stripEndpointPort removes ":port" or "[ipv6]:port" suffixes cleanly.
+func stripEndpointPort(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	if strings.HasPrefix(s, "[") {
+		if end := strings.Index(s, "]"); end > 1 {
+			return s[1:end]
+		}
+		return strings.Trim(s, "[]")
+	}
+	if idx := strings.LastIndex(s, ":"); idx > 0 && !strings.Contains(s[:idx], ":") {
+		return s[:idx]
+	}
+	return s
+}
+
+type fdTunnelDevice struct {
+	file *os.File
+}
+
+func (d *fdTunnelDevice) ReadPacket(buf []byte) (int, error) {
+	return d.file.Read(buf)
+}
+
+func (d *fdTunnelDevice) WritePacket(pkt []byte) error {
+	_, err := d.file.Write(pkt)
+	return err
+}
+
+type bridgeTunnelDevice struct {
+	bridge PacketBridge
+}
+
+func (d *bridgeTunnelDevice) ReadPacket(buf []byte) (int, error) {
+	pkt, err := d.bridge.ReadPacket()
+	if err != nil {
+		return 0, err
+	}
+	if len(pkt) == 0 {
+		return 0, nil
+	}
+	n := copy(buf, pkt)
+	return n, nil
+}
+
+func (d *bridgeTunnelDevice) WritePacket(pkt []byte) error {
+	if len(pkt) == 0 {
+		return nil
+	}
+	out := make([]byte, len(pkt))
+	copy(out, pkt)
+	return d.bridge.WritePacket(out)
+}

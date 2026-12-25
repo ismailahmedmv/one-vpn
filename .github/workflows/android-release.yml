@@ -63,6 +63,25 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "stable"
+          cache: false
+
+      - name: Build Android MASQUE engine (onevpn-core.aar)
+        env:
+          GOTOOLCHAIN: auto
+        run: |
+          mkdir -p android/app/libs
+          cd core/mobile
+          go mod tidy
+          go test ./...
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          gomobile init
+          gomobile bind -target=android -androidapi 26 -o ../../android/app/libs/onevpn-core.aar .
+          ls -lh ../../android/app/libs/onevpn-core.aar
+
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Decode release keystore

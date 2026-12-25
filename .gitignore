@@ -15,6 +15,8 @@ android/**/build/
 core/target/
 *.xcframework/
 *.so
+android/app/libs/*.aar
+ios/Frameworks/*.xcframework/
 
 # Signing keys stay outside the repo
 *.jks

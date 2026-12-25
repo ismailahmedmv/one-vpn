@@ -68,6 +68,26 @@ jobs:
       - name: Validate shared routing lists
         run: python3 tools/build_routing_lists.py
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "stable"
+          cache: false
+
+      - name: Build iOS MASQUE engine (OneVPNCore.xcframework)
+        env:
+          GOTOOLCHAIN: auto
+        run: |
+          mkdir -p ios/Frameworks
+          cd core/mobile
+          go mod tidy
+          go test ./...
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          gomobile init
+          gomobile bind -target=ios -o ../../ios/Frameworks/OneVPNCore.xcframework .
+          cd ../..
+          python3 tools/attach_ios_engine.py
+
       - name: Install XcodeGen and generate project
         working-directory: ios
         run: |

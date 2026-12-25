@@ -1,17 +1,19 @@
 name: iOS build
 
-# Uses the standard macos-15 GitHub-hosted runner (free and unlimited on public repos).
+# Uses the standard macos-26 GitHub-hosted runner (free and unlimited on public repos).
 on:
   push:
     branches: [main]
     paths:
       - "ios/**"
+      - "core/mobile/**"
       - "tools/**"
       - ".github/workflows/ios.yml"
   pull_request:
     branches: [main]
     paths:
       - "ios/**"
+      - "core/mobile/**"
       - "tools/**"
       - ".github/workflows/ios.yml"
   workflow_dispatch:
@@ -25,9 +27,29 @@ concurrency:
 
 jobs:
   build-and-test:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "stable"
+          cache: false
+
+      - name: Build iOS MASQUE engine (OneVPNCore.xcframework)
+        env:
+          GOTOOLCHAIN: auto
+        run: |
+          mkdir -p ios/Frameworks
+          cd core/mobile
+          go mod tidy
+          go test ./...
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          gomobile init
+          gomobile bind -target=ios,iossimulator -o ../../ios/Frameworks/OneVPNCore.xcframework .
+          cd ../..
+          python3 tools/attach_ios_engine.py
 
       - name: Validate shared routing lists
         run: python3 tools/build_routing_lists.py

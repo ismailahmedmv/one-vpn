@@ -24,21 +24,24 @@ import app.onevpn.model.ConnectionState
 import app.onevpn.model.MasterStop
 import app.onevpn.model.SplitTunnelMode
 import app.onevpn.model.TunnelMode
+import java.io.File
 import java.net.InetAddress
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Native Android [VpnService] providing OS-level per-app split tunneling
  * (`addDisallowedApplication` / `addAllowedApplication`), LAN route exclusions,
- * encrypted DNS selection, and a clean [TunnelCoreAdapter] boundary for future
- * non-GPL `.aar` transport cores.
+ * encrypted DoH forwarding ([DohDnsTunnelAdapter]), and real Cloudflare WARP
+ * MASQUE packet forwarding ([UsqueMasqueTunnelAdapter]) when `onevpn-core.aar`
+ * is bundled.
  */
 class OneVpnService : VpnService() {
 
     private var tunnelInterface: ParcelFileDescriptor? = null
-    private var coreAdapter: TunnelCoreAdapter = DohDnsTunnelAdapter(
-        socketProtector = { socket -> protect(socket) },
-        tunProvider = { tunnelInterface },
-    )
+    private var coreAdapter: TunnelCoreAdapter? = null
+    private val startExecutor = Executors.newSingleThreadExecutor()
+    private val startGeneration = AtomicInteger(0)
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -80,10 +83,12 @@ class OneVpnService : VpnService() {
 
     override fun onDestroy() {
         stopTunnel()
+        startExecutor.shutdownNow()
         super.onDestroy()
     }
 
     private fun startTunnel(stop: MasterStop) {
+        val gen = startGeneration.incrementAndGet()
         val settings = AppSettings.fromContext(this)
         val catalog = ServerCatalog.fromAssets(assets)
         val rules = RoutingRules.fromAssets(assets)
@@ -119,71 +124,108 @@ class OneVpnService : VpnService() {
             startForeground(NOTIFICATION_ID, notification)
         }
 
-        // Tear down any previous interface before building a fresh TUN session.
-        closeTunnelResources()
-
-        try {
-            val builder = buildVpnInterface(snap, stop)
-            val tun = builder.establish()
-                ?: throw IllegalStateException("VPN permission not granted or tunnel interface unavailable.")
-            tunnelInterface = tun
-
-            val coreConfig = TunnelCoreConfig(
-                tunnelMode = snap.tunnelMode,
-                routingProfile = snap.routingProfile,
-                protocol = target.protocol,
-                endpointHost = target.endpointHost,
-                endpointPort = target.endpointPort,
-                dnsProvider = snap.dnsProvider,
-                killSwitch = snap.killSwitch,
-                postQuantum = snap.postQuantum,
-                effectiveTrafficPadding = snap.effectiveTrafficPadding,
-                effectiveMultiHop = snap.effectiveMultiHop,
-                tlsFragmentation = snap.tlsFragmentation,
-                blockAds = snap.blockAds,
-                blockTrackers = snap.blockTrackers,
-                regionalDirectBypass = snap.regionalDirectBypass,
-                lanBypass = snap.lanBypass,
-                rawCustomConfig = target.rawCustomConfig,
-                tunFd = tun.fd,
-            )
-            coreAdapter.start(coreConfig, rules).getOrThrow()
-
-            val connectedState = ConnectionState.Connected(
-                sinceEpochMs = System.currentTimeMillis(),
-                routeName = target.routeName,
-                protocolUsed = target.protocol,
-                activeStop = stop,
-            )
-            OneVpnRuntime.publish(connectedState, stop)
-            updateNotification(
-                title = "One VPN · ${stop.displayName}",
-                subtitle = if (stop == MasterStop.DNS_ONLY) {
-                    "${target.routeName} · Encrypted DoH"
-                } else {
-                    "${target.routeName} · ${target.protocol.displayName}"
-                },
-            )
-            OneVpnTileService.requestRefresh(this)
-        } catch (t: Throwable) {
+        // Run registration (HTTPS) and TUN startup off the main thread.
+        startExecutor.execute {
+            if (startGeneration.get() != gen) return@execute
             closeTunnelResources()
-            OneVpnRuntime.publish(
-                state = ConnectionState.Error(t.message ?: "Unable to establish VPN tunnel."),
-                stop = MasterStop.OFF,
-            )
-            stopForegroundCompat()
-            stopSelf()
-            OneVpnTileService.requestRefresh(this)
+
+            try {
+                val useUsqueMasque = (stop != MasterStop.DNS_ONLY) && UsqueMasqueTunnelAdapter.isAvailable()
+                val usqueConfigPath = File(filesDir, "usque-config.json").absolutePath
+                val tunnelInfo = if (useUsqueMasque) {
+                    UsqueMasqueTunnelAdapter.ensureRegistered(usqueConfigPath, "One VPN Android").getOrThrow()
+                } else {
+                    null
+                }
+                if (startGeneration.get() != gen) return@execute
+
+                val builder = buildVpnInterface(snap, stop, useUsqueMasque, tunnelInfo)
+                val tun = builder.establish()
+                    ?: throw IllegalStateException("VPN permission not granted or tunnel interface unavailable.")
+                tunnelInterface = tun
+
+                val adapter: TunnelCoreAdapter = if (useUsqueMasque) {
+                    UsqueMasqueTunnelAdapter(
+                        configPath = usqueConfigPath,
+                        detachedFdProvider = {
+                            ParcelFileDescriptor.dup(tun.fileDescriptor).detachFd()
+                        },
+                    )
+                } else {
+                    DohDnsTunnelAdapter(
+                        socketProtector = { socket -> protect(socket) },
+                        tunProvider = { tunnelInterface },
+                    )
+                }
+                coreAdapter = adapter
+
+                val coreConfig = TunnelCoreConfig(
+                    tunnelMode = snap.tunnelMode,
+                    routingProfile = snap.routingProfile,
+                    protocol = target.protocol,
+                    endpointHost = tunnelInfo?.let { if (stop == MasterStop.FULL_MASK) it.endpointH2V4 else it.endpointV4 }
+                        ?: target.endpointHost,
+                    endpointPort = target.endpointPort,
+                    dnsProvider = snap.dnsProvider,
+                    killSwitch = snap.killSwitch,
+                    postQuantum = snap.postQuantum,
+                    effectiveTrafficPadding = snap.effectiveTrafficPadding,
+                    effectiveMultiHop = snap.effectiveMultiHop,
+                    tlsFragmentation = snap.tlsFragmentation,
+                    blockAds = snap.blockAds,
+                    blockTrackers = snap.blockTrackers,
+                    regionalDirectBypass = snap.regionalDirectBypass,
+                    lanBypass = snap.lanBypass,
+                    rawCustomConfig = target.rawCustomConfig,
+                    tunFd = tun.fd,
+                )
+                adapter.start(coreConfig, rules).getOrThrow()
+
+                val transportLabel = when {
+                    stop == MasterStop.DNS_ONLY -> "Encrypted DoH"
+                    useUsqueMasque && stop == MasterStop.FULL_MASK -> "MASQUE HTTP/2 · PQ"
+                    useUsqueMasque -> "MASQUE HTTP/3"
+                    else -> target.protocol.displayName
+                }
+                val connectedState = ConnectionState.Connected(
+                    sinceEpochMs = System.currentTimeMillis(),
+                    routeName = target.routeName,
+                    protocolUsed = target.protocol,
+                    activeStop = stop,
+                )
+                OneVpnRuntime.publish(connectedState, stop)
+                updateNotification(
+                    title = "One VPN · ${stop.displayName}",
+                    subtitle = "${target.routeName} · $transportLabel",
+                )
+                OneVpnTileService.requestRefresh(this)
+            } catch (t: Throwable) {
+                if (startGeneration.get() == gen) {
+                    closeTunnelResources()
+                    OneVpnRuntime.publish(
+                        state = ConnectionState.Error(t.message ?: "Unable to establish VPN tunnel."),
+                        stop = MasterStop.OFF,
+                    )
+                    stopForegroundCompat()
+                    stopSelf()
+                    OneVpnTileService.requestRefresh(this)
+                }
+            }
         }
     }
 
-    private fun buildVpnInterface(snap: SettingsSnapshot, stop: MasterStop): Builder {
-        val routeAllTraffic = (stop != MasterStop.DNS_ONLY) && coreAdapter.forwardsPackets
+    private fun buildVpnInterface(
+        snap: SettingsSnapshot,
+        stop: MasterStop,
+        routeAllTraffic: Boolean,
+        tunnelInfo: UsqueTunnelInfo?,
+    ): Builder {
         val enforceKillSwitch = routeAllTraffic && snap.killSwitch
+        val ipv4Address = tunnelInfo?.ipv4?.substringBefore("/")?.ifBlank { "172.16.0.2" } ?: "10.8.0.2"
         val builder = Builder()
             .setSession("One VPN · ${stop.displayName}")
             .setMtu(1280)
-            .addAddress("10.8.0.2", 32)
+            .addAddress(ipv4Address, 32)
             .setBlocking(enforceKillSwitch)
 
         if (!enforceKillSwitch) {
@@ -204,7 +246,8 @@ class OneVpnService : VpnService() {
             effectiveDnsServers.forEach { ip -> builder.addRoute(ip, 32) }
         } else {
             // Dual-stack IPv4 + IPv6 tunnel prevents IPv6 traffic from bypassing the VPN.
-            builder.addAddress("fd00:1::2", 128)
+            val ipv6Address = tunnelInfo?.ipv6?.substringBefore("/")?.ifBlank { "fd00:1::2" } ?: "fd00:1::2"
+            builder.addAddress(ipv6Address, 128)
             if (snap.lanBypass) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     builder.addRoute("0.0.0.0", 0)
@@ -280,6 +323,7 @@ class OneVpnService : VpnService() {
         }
 
     private fun stopTunnel() {
+        startGeneration.incrementAndGet()
         closeTunnelResources()
         OneVpnRuntime.publish(ConnectionState.Disconnected, MasterStop.OFF)
         stopForegroundCompat()
@@ -288,7 +332,8 @@ class OneVpnService : VpnService() {
     }
 
     private fun closeTunnelResources() {
-        coreAdapter.stop()
+        coreAdapter?.stop()
+        coreAdapter = null
         try {
             tunnelInterface?.close()
         } catch (_: Exception) {
