@@ -1,7 +1,7 @@
 # One VPN — Remote Agent Handoff
 
 ## Current Status
-- Open-source **MIT-licensed** public repository (`ismailahmedmv/one-vpn`) running exclusively on **standard free GitHub-hosted runners** (`macos-26`, `ubuntu-latest`, `windows-latest`, `retention-days: 7`).
+- **Source-Available (All Rights Reserved)** public repository (`ismailahmedmv/one-vpn`) running exclusively on **standard free GitHub-hosted runners** (`macos-26`, `ubuntu-latest`, `windows-latest`, `retention-days: 7`).
 - **Store Identifiers (App Store Connect & Google Play Console):**
   - Display Name: **`OneVPN Privacy`**
   - App / Package ID: **`app.onevpn`**

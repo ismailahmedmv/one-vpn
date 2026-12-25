@@ -1,16 +1,26 @@
-MIT License
+Source-Available License — All Rights Reserved
 
-Copyright (c) 2026 Ismail Ahmed
+Copyright (c) 2026 Ismail Ahmed. All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+This repository is made publicly visible solely for transparency,
+independent review, and security auditing.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Permitted:
+- Viewing, reading, and auditing the source code in this repository
+  for personal verification and security review.
+- Reporting bugs or security findings to the repository owner.
+
+Not Permitted (without prior written permission from the copyright holder):
+- Copying, reproducing, modifying, or creating derivative works of the
+  software, user interface, artwork, app icons, or documentation.
+- Distributing, sublicensing, selling, rebranding, or republishing any
+  portion of this software or its compiled binaries on any app store,
+  website, or distribution channel.
+
+Third-Party Dependencies:
+Third-party open-source libraries referenced or linked by this project
+(including usque [MIT], wireguard-go [MIT], and gson [Apache-2.0]) remain
+governed by their own respective licenses.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,

@@ -1,12 +1,12 @@
 # One VPN
 
-An open-source, free, zero-server-cost privacy VPN with native **iPhone, iPad, macOS, and Android** apps, a zero-dependency non-GPL **Go core & desktop console** (**Windows, Linux, macOS**), and a **Manifest V3 browser extension** (**Chrome, Edge, Brave, Firefox**).
+A source-available, free, zero-server-cost privacy VPN with native **iPhone, iPad, macOS, and Android** apps, a zero-dependency non-GPL **Go core & desktop console** (**Windows, Linux, macOS**), and a **Manifest V3 browser extension** (**Chrome, Edge, Brave, Firefox**).
 
 - **Full Speed** (default): Direct, low-latency encrypted routing via Cloudflare MASQUE / WARP and WireGuard.
 - **Full Mask**: Obfuscated transport routing via Tor bridges (`WebTunnel` HTTPS camouflage and `Snowflake` WebRTC), optional `VLESS + Reality` / `Hysteria 2` custom profiles, TLS fragmentation, **automatic Traffic Padding**, optional **Multi-Hop** (under `Advanced Options`), and regional direct routing.
 - **Optional Ad & Tracker Blocking**: Opt-in DNS-level filters (off by default) adapted from **One Browser** (`ad-domains.txt` and `tracker-domains.txt`, 150 domains total).
 
-Licensed under the [MIT License](LICENSE). All shipping dependencies follow a strict **non-GPL** policy.
+Licensed under a [Source-Available (All Rights Reserved)](LICENSE) license: public for transparency and security auditing, with copying and redistribution prohibited without permission. All shipping third-party dependencies follow a strict **non-GPL** policy.
 
 ## Build & Test
 
