@@ -42,6 +42,7 @@ jobs:
         run: |
           mkdir -p ios/Frameworks
           cd core/mobile
+          go get -tool golang.org/x/mobile/cmd/gobind@latest
           go mod tidy
           go test ./...
           go install golang.org/x/mobile/cmd/gomobile@latest
