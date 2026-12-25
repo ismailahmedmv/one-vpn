@@ -1,11 +1,12 @@
 name: TestFlight Release
 
 # Manual release workflow on the standard macos-15 runner (free on public repos).
-# Requires the following repository Encrypted Secrets (Settings -> Secrets and variables -> Actions):
+# Required repository Encrypted Secrets (Settings -> Secrets and variables -> Actions):
 #   - APPLE_TEAM_ID
 #   - APP_STORE_CONNECT_KEY_ID
 #   - APP_STORE_CONNECT_ISSUER_ID
 #   - APP_STORE_CONNECT_PRIVATE_KEY   (full contents of the .p8 file)
+# Optional (if omitted, Xcode uses Apple Cloud-Managed Distribution signing via the Admin API key):
 #   - BUILD_CERTIFICATE_BASE64        (base64-encoded Apple Distribution .p12 certificate)
 #   - P12_PASSWORD                    (password protecting the .p12 certificate)
 on:
@@ -23,6 +24,7 @@ jobs:
     runs-on: macos-15
     steps:
       - name: Verify required TestFlight secrets
+        id: secrets
         shell: bash
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -37,8 +39,6 @@ jobs:
             APP_STORE_CONNECT_KEY_ID
             APP_STORE_CONNECT_ISSUER_ID
             APP_STORE_CONNECT_PRIVATE_KEY
-            BUILD_CERTIFICATE_BASE64
-            P12_PASSWORD
           )
           missing=()
           for var in "${required[@]}"; do
@@ -48,16 +48,15 @@ jobs:
           done
           if [ "${#missing[@]}" -gt 0 ]; then
             echo "::error::Missing ${#missing[@]} required TestFlight GitHub Actions secret(s): ${missing[*]}"
-            echo ""
-            echo "Add the missing secret(s) in GitHub:"
-            echo "  Repository -> Settings -> Secrets and variables -> Actions -> New repository secret"
-            echo ""
-            for var in "${missing[@]}"; do
-              echo "  - $var"
-            done
             exit 1
           fi
-          echo "All 6 required TestFlight secrets are configured."
+          if [ -n "${BUILD_CERTIFICATE_BASE64:-}" ] && [ -n "${P12_PASSWORD:-}" ]; then
+            echo "use_p12=true" >> "$GITHUB_OUTPUT"
+            echo "All 4 API secrets + Distribution .p12 are configured."
+          else
+            echo "use_p12=false" >> "$GITHUB_OUTPUT"
+            echo "All 4 App Store Connect API secrets are configured; using Apple Cloud-Managed Distribution signing."
+          fi
 
       - uses: actions/checkout@v4
 
@@ -70,7 +69,8 @@ jobs:
           command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen generate
 
-      - name: Import Apple Distribution certificate
+      - name: Import Apple Distribution certificate (optional .p12)
+        if: steps.secrets.outputs.use_p12 == 'true'
         env:
           BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
           P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
@@ -131,6 +131,8 @@ jobs:
             <string>upload</string>
             <key>signingStyle</key>
             <string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key>
+            <true/>
             <key>teamID</key>
             <string>${APPLE_TEAM_ID}</string>
           </dict>
