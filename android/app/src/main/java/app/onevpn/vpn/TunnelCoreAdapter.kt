@@ -34,6 +34,7 @@ data class TunnelCoreConfig(
  */
 interface TunnelCoreAdapter {
     val engineName: String
+    val forwardsPackets: Boolean
     fun start(config: TunnelCoreConfig, rules: RoutingRules): Result<Unit>
     fun stop()
     fun isRunning(): Boolean
@@ -52,6 +53,7 @@ class LocalFallbackTunnelAdapter : TunnelCoreAdapter {
         private set
 
     override val engineName: String = "onevpn-local-adapter"
+    override val forwardsPackets: Boolean = false
 
     override fun start(config: TunnelCoreConfig, rules: RoutingRules): Result<Unit> {
         lastConfig = config

@@ -14,6 +14,12 @@ final class VPNStore {
 
     private(set) var state: ConnectionState = .disconnected
     private var connectTask: Task<Void, Never>?
+    #if !targetEnvironment(simulator)
+    private nonisolated(unsafe) var statusObserver: (any NSObjectProtocol)?
+    private var lastRequestedRouteName: String = "Automatic"
+    private var lastRequestedProtocol: VPNProtocol = .automatic
+    private var activeManager: NETunnelProviderManager?
+    #endif
     #if canImport(ActivityKit)
     private var liveActivity: Activity<OneVPNActivityAttributes>?
     #endif
@@ -22,7 +28,19 @@ final class VPNStore {
         self.settings = settings
         self.catalog = catalog
         self.routingRules = routingRules
+        #if !targetEnvironment(simulator)
+        setupStatusObserver()
+        syncExistingManagerStatus()
+        #endif
     }
+
+    #if !targetEnvironment(simulator)
+    deinit {
+        if let statusObserver {
+            NotificationCenter.default.removeObserver(statusObserver)
+        }
+    }
+    #endif
 
     var isFullMaskActive: Bool {
         settings.tunnelMode == .fullTunnel && settings.routingProfile == .fullMask
@@ -249,7 +267,81 @@ final class VPNStore {
     }
 
     #if !targetEnvironment(simulator)
+    private func setupStatusObserver() {
+        statusObserver = NotificationCenter.default.addObserver(
+            forName: .NEVPNStatusDidChange,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let connection = notification.object as? NEVPNConnection else { return }
+            let status = connection.status
+            let connectedDate = connection.connectedDate
+            Task { @MainActor in
+                guard let self else { return }
+                if let activeManager = self.activeManager, connection !== activeManager.connection {
+                    return
+                }
+                self.applySystemVPNStatus(status, connectedDate: connectedDate)
+            }
+        }
+    }
+
+    private func syncExistingManagerStatus() {
+        NETunnelProviderManager.loadAllFromPreferences { [weak self] managers, _ in
+            Task { @MainActor in
+                guard let self else { return }
+                guard let manager = managers?.first(where: {
+                    ($0.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == "app.onevpn.tunnel"
+                }) else {
+                    return
+                }
+                self.activeManager = manager
+                self.applySystemVPNStatus(manager.connection.status, connectedDate: manager.connection.connectedDate)
+            }
+        }
+    }
+
+    private func applySystemVPNStatus(_ status: NEVPNStatus, connectedDate: Date?) {
+        switch status {
+        case .connected:
+            let since = connectedDate ?? Date()
+            state = .connected(
+                since: since,
+                routeName: lastRequestedRouteName,
+                protocolUsed: lastRequestedProtocol,
+                simulated: false
+            )
+            updateLiveActivity(
+                routeName: lastRequestedRouteName,
+                statusText: settings.tunnelMode == .dnsOnly ? "Encrypted DoH" : lastRequestedProtocol.displayName,
+                isConnected: true,
+                startedAt: since
+            )
+        case .connecting, .reasserting:
+            let message = status == .reasserting
+                ? "Reconnecting…"
+                : "Connecting via \(lastRequestedProtocol.displayName)…"
+            state = .connecting(attempt: 1, protocolUsed: lastRequestedProtocol, message: message)
+            updateLiveActivity(
+                routeName: lastRequestedRouteName,
+                statusText: message,
+                isConnected: false,
+                startedAt: nil
+            )
+        case .disconnected, .disconnecting, .invalid:
+            if case .error = state {
+                return
+            }
+            state = .disconnected
+            endLiveActivity()
+        @unknown default:
+            break
+        }
+    }
+
     private func startDeviceTunnel(routeName: String, chosenProtocol: VPNProtocol, host: String) {
+        lastRequestedRouteName = routeName
+        lastRequestedProtocol = chosenProtocol
         state = .connecting(attempt: 1, protocolUsed: chosenProtocol, message: "Configuring tunnel…")
         NETunnelProviderManager.loadAllFromPreferences { [weak self] managers, error in
             Task { @MainActor in
@@ -261,6 +353,7 @@ final class VPNStore {
                 let manager = managers?.first(where: {
                     ($0.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == "app.onevpn.tunnel"
                 }) ?? NETunnelProviderManager()
+                self.activeManager = manager
 
                 let proto = NETunnelProviderProtocol()
                 proto.providerBundleIdentifier = "app.onevpn.tunnel"
@@ -282,7 +375,9 @@ final class VPNStore {
                     "remoteAddress": host
                 ]
                 proto.disconnectOnSleep = false
-                proto.includeAllNetworks = (self.settings.tunnelMode == .fullTunnel) && self.settings.killSwitch
+                // Keep includeAllNetworks disabled until a packet-forwarding .xcframework engine
+                // is linked so normal device traffic is never blocked by the OS kill switch.
+                proto.includeAllNetworks = false
                 proto.excludeLocalNetworks = self.settings.lanBypass
 
                 manager.protocolConfiguration = proto
@@ -295,16 +390,23 @@ final class VPNStore {
                             self.state = .error(saveError.localizedDescription)
                             return
                         }
-                        do {
-                            try manager.connection.startVPNTunnel()
-                            self.state = .connected(
-                                since: Date(),
-                                routeName: routeName,
-                                protocolUsed: chosenProtocol,
-                                simulated: false
-                            )
-                        } catch {
-                            self.state = .error(error.localizedDescription)
+                        // Apple requires loadFromPreferences after the first save before starting the tunnel.
+                        manager.loadFromPreferences { reloadError in
+                            Task { @MainActor in
+                                if let reloadError {
+                                    self.state = .error(reloadError.localizedDescription)
+                                    return
+                                }
+                                do {
+                                    try manager.connection.startVPNTunnel()
+                                    self.applySystemVPNStatus(
+                                        manager.connection.status,
+                                        connectedDate: manager.connection.connectedDate
+                                    )
+                                } catch {
+                                    self.state = .error(error.localizedDescription)
+                                }
+                            }
                         }
                     }
                 }

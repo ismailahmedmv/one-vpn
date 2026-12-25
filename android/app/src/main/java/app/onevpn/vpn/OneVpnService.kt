@@ -35,7 +35,10 @@ import java.net.InetAddress
 class OneVpnService : VpnService() {
 
     private var tunnelInterface: ParcelFileDescriptor? = null
-    private var coreAdapter: TunnelCoreAdapter = LocalFallbackTunnelAdapter()
+    private var coreAdapter: TunnelCoreAdapter = DohDnsTunnelAdapter(
+        socketProtector = { socket -> protect(socket) },
+        tunProvider = { tunnelInterface },
+    )
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -175,7 +178,8 @@ class OneVpnService : VpnService() {
     }
 
     private fun buildVpnInterface(snap: SettingsSnapshot, stop: MasterStop): Builder {
-        val enforceKillSwitch = (stop != MasterStop.DNS_ONLY) && snap.killSwitch
+        val routeAllTraffic = (stop != MasterStop.DNS_ONLY) && coreAdapter.forwardsPackets
+        val enforceKillSwitch = routeAllTraffic && snap.killSwitch
         val builder = Builder()
             .setSession("One VPN · ${stop.displayName}")
             .setMtu(1280)
@@ -191,17 +195,13 @@ class OneVpnService : VpnService() {
 
         // Configure DNS servers for both Full Tunnel and DNS-Only protection.
         val dnsServers = snap.dnsProvider.dnsIpv4Servers
-        if (dnsServers.isNotEmpty()) {
-            dnsServers.forEach { server -> builder.addDnsServer(server) }
-        } else if (stop == MasterStop.DNS_ONLY) {
-            // Fallback resolver when DNS Only is selected with System DNS.
-            builder.addDnsServer("1.1.1.2")
-        }
+        val effectiveDnsServers = dnsServers.ifEmpty { listOf("1.1.1.2", "1.0.0.2") }
+        effectiveDnsServers.forEach { server -> builder.addDnsServer(server) }
 
-        if (stop == MasterStop.DNS_ONLY) {
-            // Route only the configured DNS resolver IPs into the local TUN interface.
-            val targetDns = dnsServers.ifEmpty { listOf("1.1.1.2") }
-            targetDns.forEach { ip -> builder.addRoute(ip, 32) }
+        if (!routeAllTraffic) {
+            // Route only the configured DNS resolver IPs into the local TUN interface
+            // so normal traffic stays online while DNS queries are forwarded over DoH.
+            effectiveDnsServers.forEach { ip -> builder.addRoute(ip, 32) }
         } else {
             // Dual-stack IPv4 + IPv6 tunnel prevents IPv6 traffic from bypassing the VPN.
             builder.addAddress("fd00:1::2", 128)

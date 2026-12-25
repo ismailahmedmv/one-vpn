@@ -48,6 +48,7 @@ struct TunnelCoreConfig: Sendable, Equatable {
 protocol TunnelCoreAdapter: AnyObject {
     var engineName: String { get }
     var licenseName: String { get }
+    var forwardsPackets: Bool { get }
     var isRunning: Bool { get }
     func start(with config: TunnelCoreConfig) throws
     func stop()
@@ -63,6 +64,7 @@ final class LocalFallbackTunnelAdapter: TunnelCoreAdapter {
 
     let engineName = "onevpn-local-adapter"
     let licenseName = "MIT"
+    let forwardsPackets = false
 
     var isRunning: Bool {
         lock.lock()

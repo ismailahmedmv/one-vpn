@@ -262,4 +262,22 @@ final class RoutingAndCatalogTests: XCTestCase {
         }
         XCTAssertEqual(try String(contentsOf: iosDomains, encoding: .utf8), try String(contentsOf: androidDomains, encoding: .utf8))
     }
+
+    func testLocalFallbackAdapterDoesNotBlackholeTraffic() throws {
+        let adapter = LocalFallbackTunnelAdapter()
+        XCTAssertFalse(adapter.forwardsPackets)
+        XCTAssertFalse(adapter.isRunning)
+
+        let config = TunnelCoreConfig.fromProviderConfiguration([:])
+        XCTAssertEqual(config.tunnelMode, "full-tunnel")
+        XCTAssertEqual(config.routingProfile, "full-speed")
+        XCTAssertEqual(config.dnsServer, "1.1.1.2")
+        XCTAssertFalse(config.multiHop)
+        XCTAssertFalse(config.trafficPadding)
+
+        try adapter.start(with: config)
+        XCTAssertTrue(adapter.isRunning)
+        adapter.stop()
+        XCTAssertFalse(adapter.isRunning)
+    }
 }

@@ -25,10 +25,11 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         settings.mtu = 1280
 
         let ipv4 = NEIPv4Settings(addresses: ["10.8.0.2"], subnetMasks: ["255.255.255.255"])
-        if tunnelMode == "full-tunnel" {
+        let shouldRouteAllTraffic = (tunnelMode == "full-tunnel") && coreAdapter.forwardsPackets
+        if shouldRouteAllTraffic {
             ipv4.includedRoutes = [NEIPv4Route.default()]
         }
-        if bypassLAN {
+        if bypassLAN && shouldRouteAllTraffic {
             ipv4.excludedRoutes = [
                 NEIPv4Route(destinationAddress: "10.0.0.0", subnetMask: "255.0.0.0"),
                 NEIPv4Route(destinationAddress: "172.16.0.0", subnetMask: "255.240.0.0"),
@@ -40,7 +41,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         }
         settings.ipv4Settings = ipv4
 
-        if tunnelMode == "full-tunnel" {
+        if shouldRouteAllTraffic {
             let ipv6 = NEIPv6Settings(addresses: ["fd00:1::2"], networkPrefixLengths: [128])
             ipv6.includedRoutes = [NEIPv6Route.default()]
             if bypassLAN {
@@ -53,15 +54,24 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             settings.ipv6Settings = ipv6
         }
 
-        if dnsServer != "system" && !dnsServer.isEmpty {
+        // Always configure encrypted DoH when no full-tunnel packet engine is attached
+        // so normal traffic stays online while DNS queries are protected via OS DoH.
+        let effectiveDns: String
+        if !coreAdapter.forwardsPackets && (dnsServer == "system" || dnsServer.isEmpty) {
+            effectiveDns = "https://security.cloudflare-dns.com/dns-query"
+        } else {
+            effectiveDns = dnsServer
+        }
+
+        if effectiveDns != "system" && !effectiveDns.isEmpty {
             let dnsSettings: NEDNSSettings
-            if let dohURL = URL(string: dnsServer), dnsServer.hasPrefix("https://") {
+            if let dohURL = URL(string: effectiveDns), effectiveDns.hasPrefix("https://") {
                 let bootstrapServers = Self.dohBootstrapServers(for: dohURL.host?.lowercased())
                 let doh = NEDNSOverHTTPSSettings(servers: bootstrapServers)
                 doh.serverURL = dohURL
                 dnsSettings = doh
             } else {
-                dnsSettings = NEDNSSettings(servers: [dnsServer])
+                dnsSettings = NEDNSSettings(servers: [effectiveDns])
             }
             dnsSettings.matchDomains = [""]
             settings.dnsSettings = dnsSettings
