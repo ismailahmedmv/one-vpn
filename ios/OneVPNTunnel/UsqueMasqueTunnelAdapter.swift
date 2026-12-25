@@ -25,7 +25,7 @@ final class PacketFlowBridge: NSObject, OnevpncorePacketBridgeProtocol {
         semaphore.signal()
     }
 
-    func readPacket(_ error: NSErrorPointer) -> Data? {
+    func readPacket() throws -> Data {
         while true {
             var next: Data?
             var stopped = false
@@ -39,14 +39,11 @@ final class PacketFlowBridge: NSObject, OnevpncorePacketBridgeProtocol {
                 return next
             }
             if stopped {
-                if let error {
-                    error.pointee = NSError(
-                        domain: "app.onevpn.tunnel",
-                        code: 1,
-                        userInfo: [NSLocalizedDescriptionKey: "Tunnel stopped"]
-                    )
-                }
-                return nil
+                throw NSError(
+                    domain: "app.onevpn.tunnel",
+                    code: 1,
+                    userInfo: [NSLocalizedDescriptionKey: "Tunnel stopped"]
+                )
             }
 
             packetFlow.readPackets { [weak self] packets, _ in
