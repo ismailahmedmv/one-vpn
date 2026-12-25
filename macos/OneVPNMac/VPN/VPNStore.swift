@@ -280,7 +280,17 @@ final class VPNStore {
 
         let chosen = ladder.first ?? .torWebTunnel
         let host = customProfile?.host ?? selectedNode?.endpointHint ?? "198.51.100.1"
-        startSystemTunnel(routeName: routeName, chosenProtocol: chosen, host: host)
+        let customRaw = customProfile.flatMap { settings.rawConfig(for: $0.id) }
+        let exitCountry = (selectedNode?.id.hasPrefix("tor-exit-") == true)
+            ? (selectedNode?.countryCode.uppercased() ?? "")
+            : ""
+        startSystemTunnel(
+            routeName: routeName,
+            chosenProtocol: chosen,
+            host: host,
+            rawCustomConfig: customRaw,
+            exitCountry: exitCountry
+        )
     }
 
     func disconnect() {
@@ -384,7 +394,13 @@ final class VPNStore {
         }
     }
 
-    private func startSystemTunnel(routeName: String, chosenProtocol: VPNProtocol, host: String) {
+    private func startSystemTunnel(
+        routeName: String,
+        chosenProtocol: VPNProtocol,
+        host: String,
+        rawCustomConfig: String? = nil,
+        exitCountry: String = ""
+    ) {
         let bundleID = Self.tunnelBundleIdentifier
         switchGeneration += 1
         let generation = switchGeneration
@@ -421,7 +437,9 @@ final class VPNStore {
                     "splitMode": self.settings.splitMode.rawValue,
                     "bypassLAN": self.settings.lanBypass,
                     "dnsServer": self.settings.dnsProvider.endpoint,
-                    "remoteAddress": host
+                    "remoteAddress": host,
+                    "rawCustomConfig": rawCustomConfig ?? "",
+                    "exitCountry": exitCountry
                 ]
                 proto.disconnectOnSleep = false
                 proto.includeAllNetworks = (self.settings.tunnelMode == .fullTunnel) && self.settings.killSwitch

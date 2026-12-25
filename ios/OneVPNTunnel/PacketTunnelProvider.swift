@@ -38,6 +38,10 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
         #if canImport(OneVPNCore)
         if tunnelMode == "full-tunnel" {
+            if !coreConfig.exitCountry.isEmpty {
+                startTorExitTunnel(coreConfig: coreConfig, dnsServer: dnsServer, bypassLAN: bypassLAN, completionHandler: completionHandler)
+                return
+            }
             if coreConfig.protocolName == "wireguard",
                let rawConf = coreConfig.rawCustomConfig,
                !rawConf.isEmpty {
@@ -63,6 +67,51 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     }
 
     #if canImport(OneVPNCore)
+    private func startTorExitTunnel(
+        coreConfig: TunnelCoreConfig,
+        dnsServer: String,
+        bypassLAN: Bool,
+        completionHandler: @escaping (Error?) -> Void
+    ) {
+        #if canImport(OneVPNTor)
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self else { return }
+            let adapter = TorSocksTunnelAdapter(packetFlow: self.packetFlow)
+            self.applyNetworkSettingsAndStart(
+                coreConfig: coreConfig,
+                adapter: adapter,
+                tunnelRemoteAddress: "127.0.0.1",
+                assignedIPv4: "10.8.0.2",
+                assignedIPv6: "fd00:1::2",
+                dnsServer: "1.1.1.1",
+                bypassLAN: bypassLAN,
+                routeAllTraffic: true,
+                completionHandler: completionHandler
+            )
+        }
+        #else
+        let err = NSError(
+            domain: "app.onevpn.tunnel",
+            code: 8,
+            userInfo: [NSLocalizedDescriptionKey: "Tor exit-country (\(coreConfig.exitCountry)) requires the OneVPNTor engine slice in this build."]
+        )
+        tunnelLog.error("Tor exit unavailable: \(err.localizedDescription, privacy: .public)")
+        TunnelStatusStore.write(
+            TunnelStatusSnapshot(
+                state: "error",
+                mode: coreConfig.tunnelMode,
+                profile: coreConfig.routingProfile,
+                engine: "arti-tor",
+                endpoint: coreConfig.exitCountry,
+                assignedIPv4: "",
+                lastError: err.localizedDescription,
+                updatedAt: Date()
+            )
+        )
+        completionHandler(err)
+        #endif
+    }
+
     private func startWireGuardTunnel(
         coreConfig: TunnelCoreConfig,
         rawConf: String,

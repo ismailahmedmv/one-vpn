@@ -137,11 +137,14 @@ class OneVpnService : VpnService() {
             closeTunnelResources()
 
             try {
-                val useWireGuardByo = (stop != MasterStop.DNS_ONLY) &&
+                val useTorExit = (stop != MasterStop.DNS_ONLY) && target.exitCountry.isNotBlank()
+                val useWireGuardByo = !useTorExit &&
+                    (stop != MasterStop.DNS_ONLY) &&
                     target.protocol == VPNProtocol.WIREGUARD &&
                     !target.rawCustomConfig.isNullOrBlank() &&
                     WireGuardTunnelAdapter.isAvailable()
-                val useUsqueMasque = !useWireGuardByo &&
+                val useUsqueMasque = !useTorExit &&
+                    !useWireGuardByo &&
                     (stop != MasterStop.DNS_ONLY) &&
                     UsqueMasqueTunnelAdapter.isAvailable()
                 val usqueConfigPath = File(filesDir, "usque-config.json").absolutePath
@@ -161,13 +164,20 @@ class OneVpnService : VpnService() {
                 }
                 if (startGeneration.get() != gen) return@execute
 
-                val routeAllTraffic = useWireGuardByo || useUsqueMasque
+                val routeAllTraffic = useTorExit || useWireGuardByo || useUsqueMasque
                 val builder = buildVpnInterface(snap, stop, routeAllTraffic, tunnelInfo, wgInfo)
                 val tun = builder.establish()
                     ?: throw IllegalStateException("VPN permission not granted or tunnel interface unavailable.")
                 tunnelInterface = tun
 
                 val adapter: TunnelCoreAdapter = when {
+                    useTorExit -> TorSocksTunnelAdapter(
+                        context = this@OneVpnService,
+                        exitCountry = target.exitCountry,
+                        detachedFdProvider = {
+                            ParcelFileDescriptor.dup(tun.fileDescriptor).detachFd()
+                        },
+                    )
                     useWireGuardByo -> WireGuardTunnelAdapter(
                         rawConfig = target.rawCustomConfig!!,
                         detachedFdProvider = {
@@ -212,6 +222,7 @@ class OneVpnService : VpnService() {
 
                 val transportLabel = when {
                     stop == MasterStop.DNS_ONLY -> "Encrypted DoH"
+                    useTorExit -> "Tor Exit · ${target.exitCountry}"
                     useWireGuardByo -> "WireGuard"
                     useUsqueMasque && stop == MasterStop.FULL_MASK -> "MASQUE HTTP/2 · PQ"
                     useUsqueMasque -> "MASQUE HTTP/3"

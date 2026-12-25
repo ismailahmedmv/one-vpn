@@ -708,9 +708,15 @@
     <!-- TAB 2: ROUTES & IMPORT -->
     <section id="panel-routes" class="panel">
       <div>
-        <h2 class="section-title">Zero-Server Free Routes</h2>
+        <h2 class="section-title">Zero-Server Free Routes (Fastest)</h2>
         <div class="group" id="serversList"></div>
-        <p class="hint">Zero paid servers required. Automatic adapts between Cloudflare WARP / MASQUE in Full Speed and Tor WebTunnel / Snowflake bridges in Full Mask.</p>
+        <p class="hint">Zero paid servers required. Automatic uses Cloudflare WARP MASQUE (anycast nearest edge) or Tor bridges when restricted.</p>
+      </div>
+
+      <div>
+        <h2 class="section-title">Free Exit Countries (Tor)</h2>
+        <div class="group" id="torExitList"></div>
+        <p class="hint">Free country routing via embedded Arti Tor exit relays (slower speeds and more CAPTCHAs than Cloudflare WARP).</p>
       </div>
 
       <div>
@@ -994,7 +1000,19 @@
           { id: "hybrid-warp-tor", name: "Cloudflare + Tor Hybrid", city: "Adaptive · Fewer CAPTCHAs", protocols: ["tor-webtunnel", "tor-snowflake", "masque"], stealthRecommended: true },
           { id: "cf-warp-masque", name: "Cloudflare WARP", city: "Full Speed · Global Edge", protocols: ["masque", "wireguard"], stealthRecommended: false },
           { id: "tor-webtunnel-cn", name: "Tor Bridge · WebTunnel", city: "Full Mask · HTTPS Camouflage", protocols: ["tor-webtunnel"], stealthRecommended: true },
-          { id: "tor-snowflake-cn", name: "Tor Bridge · Snowflake", city: "Full Mask · Volunteer WebRTC", protocols: ["tor-snowflake"], stealthRecommended: true }
+          { id: "tor-snowflake-cn", name: "Tor Bridge · Snowflake", city: "Full Mask · Volunteer WebRTC", protocols: ["tor-snowflake"], stealthRecommended: true },
+          { id: "tor-exit-us", name: "United States", countryCode: "US", city: "Tor Exit · Free country route", protocols: ["tor-webtunnel", "tor-snowflake"], stealthRecommended: true },
+          { id: "tor-exit-gb", name: "United Kingdom", countryCode: "GB", city: "Tor Exit · Free country route", protocols: ["tor-webtunnel", "tor-snowflake"], stealthRecommended: true },
+          { id: "tor-exit-de", name: "Germany", countryCode: "DE", city: "Tor Exit · Free country route", protocols: ["tor-webtunnel", "tor-snowflake"], stealthRecommended: true },
+          { id: "tor-exit-nl", name: "Netherlands", countryCode: "NL", city: "Tor Exit · Free country route", protocols: ["tor-webtunnel", "tor-snowflake"], stealthRecommended: true },
+          { id: "tor-exit-ch", name: "Switzerland", countryCode: "CH", city: "Tor Exit · Free country route", protocols: ["tor-webtunnel", "tor-snowflake"], stealthRecommended: true },
+          { id: "tor-exit-fr", name: "France", countryCode: "FR", city: "Tor Exit · Free country route", protocols: ["tor-webtunnel", "tor-snowflake"], stealthRecommended: true },
+          { id: "tor-exit-se", name: "Sweden", countryCode: "SE", city: "Tor Exit · Free country route", protocols: ["tor-webtunnel", "tor-snowflake"], stealthRecommended: true },
+          { id: "tor-exit-ca", name: "Canada", countryCode: "CA", city: "Tor Exit · Free country route", protocols: ["tor-webtunnel", "tor-snowflake"], stealthRecommended: true },
+          { id: "tor-exit-sg", name: "Singapore", countryCode: "SG", city: "Tor Exit · Free country route", protocols: ["tor-webtunnel", "tor-snowflake"], stealthRecommended: true },
+          { id: "tor-exit-jp", name: "Japan", countryCode: "JP", city: "Tor Exit · Free country route", protocols: ["tor-webtunnel", "tor-snowflake"], stealthRecommended: true },
+          { id: "tor-exit-au", name: "Australia", countryCode: "AU", city: "Tor Exit · Free country route", protocols: ["tor-webtunnel", "tor-snowflake"], stealthRecommended: true },
+          { id: "tor-exit-fi", name: "Finland", countryCode: "FI", city: "Tor Exit · Free country route", protocols: ["tor-webtunnel", "tor-snowflake"], stealthRecommended: true }
         ],
         customProfiles: [],
         appPacks: [
@@ -1162,7 +1180,11 @@
         // Zero-server routes
         const serversList = $("serversList");
         clearEl(serversList);
-        (status.servers || []).forEach((srv) => {
+        const serversList = $("serversList");
+        const torExitList = $("torExitList");
+        clearEl(serversList);
+        clearEl(torExitList);
+        const renderServerRow = (srv, targetEl) => {
           const row = document.createElement("div");
           row.className = "row row-clickable";
           const main = document.createElement("div");
@@ -1187,7 +1209,14 @@
             row.appendChild(chk);
           }
           row.addEventListener("click", () => patchSettings({ serverId: srv.id }));
-          serversList.appendChild(row);
+          targetEl.appendChild(row);
+        };
+        (status.servers || []).forEach((srv) => {
+          if (srv.id && srv.id.startsWith("tor-exit-")) {
+            renderServerRow(srv, torExitList);
+          } else {
+            renderServerRow(srv, serversList);
+          }
         });
 
         // Custom Profiles

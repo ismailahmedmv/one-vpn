@@ -18,6 +18,7 @@ data class ResolvedRouteTarget(
     val endpointPort: Int,
     val protocol: VPNProtocol,
     val rawCustomConfig: String?,
+    val exitCountry: String = "",
 )
 
 /**
@@ -138,12 +139,18 @@ class VpnSessionController(
             profile = snap.routingProfile,
             preferred = snap.preferredProtocol,
         )
+        val exitCountry = if (node?.id?.startsWith("tor-exit-") == true) {
+            node.countryCode.uppercase()
+        } else {
+            ""
+        }
         return ResolvedRouteTarget(
             routeName = node?.name ?: "Automatic",
             endpointHost = node?.endpointHint ?: "198.51.100.1",
             endpointPort = 443,
             protocol = ladder.firstOrNull() ?: VPNProtocol.TOR_WEBTUNNEL,
             rawCustomConfig = null,
+            exitCountry = exitCountry,
         )
     }
 

@@ -216,6 +216,12 @@ func buildEngineArgs(engineName string, port int, cfg config.TunnelConfig, proto
 	switch engineName {
 	case "usque":
 		return []string{"socks", "-b", "127.0.0.1", "-p", portStr}, "", nil
+	case "onevpn-tor":
+		args := []string{"--port", portStr}
+		if cc := strings.TrimSpace(strings.ToUpper(cfg.ExitCountry)); len(cc) == 2 {
+			args = append(args, "--country", cc)
+		}
+		return args, "", nil
 	case "arti":
 		return []string{"proxy", "-p", portStr}, "", nil
 	case "xray-core":

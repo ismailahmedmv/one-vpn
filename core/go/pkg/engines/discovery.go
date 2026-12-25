@@ -21,6 +21,12 @@ func KnownSpecs() []EngineSpec {
 			Protocols:  []config.Protocol{config.ProtocolMASQUE},
 		},
 		{
+			Name:       "onevpn-tor",
+			BinaryName: "onevpn-tor",
+			License:    "MIT/Apache-2.0",
+			Protocols:  []config.Protocol{config.ProtocolTorWebTunnel, config.ProtocolTorSnowflake},
+		},
+		{
 			Name:       "arti",
 			BinaryName: "arti",
 			License:    "MIT/Apache-2.0",

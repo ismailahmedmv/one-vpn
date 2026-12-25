@@ -242,6 +242,7 @@ type TacticsConfig struct {
 type TunnelConfig struct {
 	Version        int             `json:"version"`
 	ServerID       string          `json:"serverId"`
+	ExitCountry    string          `json:"exitCountry,omitempty"`
 	TunnelMode     TunnelMode      `json:"tunnelMode"`
 	Protocol       Protocol        `json:"protocol"`
 	FailoverLadder []Protocol      `json:"failoverLadder,omitempty"`

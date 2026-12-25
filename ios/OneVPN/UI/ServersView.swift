@@ -44,9 +44,47 @@ struct ServersView: View {
                         }
                     }
                 } header: {
-                    Text("Zero-Server Free")
+                    Text("Zero-Server Free (Fastest)")
                 } footer: {
-                    Text("No paid server required. Automatic picks Full Speed routes or switches to Full Mask Tor bridges when restricted.")
+                    Text("No paid server required. Automatic uses Cloudflare WARP MASQUE (anycast nearest edge) or Tor bridges when restricted.")
+                }
+
+                if !filteredTorExitCountries.isEmpty {
+                    Section {
+                        ForEach(filteredTorExitCountries) { node in
+                            Button {
+                                settings.selectedRouteId = node.id
+                                if vpnStore.isActive && settings.tunnelMode == .fullTunnel {
+                                    vpnStore.reconnectIfActive()
+                                }
+                                selectedTab = .home
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Text(flagEmoji(for: node.countryCode))
+                                        .font(.title3)
+                                        .frame(width: 30, height: 30)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(node.name)
+                                            .font(.body)
+                                            .foregroundStyle(.primary)
+                                        Text(node.city)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    if settings.selectedRouteId == node.id {
+                                        Image(systemName: "checkmark")
+                                            .font(.footnote.weight(.bold))
+                                            .foregroundStyle(OnePalette.teal(for: colorScheme))
+                                    }
+                                }
+                            }
+                        }
+                    } header: {
+                        Text("Free Exit Countries (Tor)")
+                    } footer: {
+                        Text("Free country routing via embedded Arti Tor exit relays (slower speeds and more CAPTCHAs than Cloudflare WARP). Requires the OneVPNTor engine slice.")
+                    }
                 }
 
                 Section("My Profiles") {
@@ -116,11 +154,27 @@ struct ServersView: View {
     }
 
     private var filteredFreeServers: [ServerNode] {
+        let base = catalog.servers.filter { !$0.id.hasPrefix("tor-exit-") }
         let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !q.isEmpty else { return catalog.servers }
-        return catalog.servers.filter {
+        guard !q.isEmpty else { return base }
+        return base.filter {
             $0.name.lowercased().contains(q) || $0.city.lowercased().contains(q)
         }
+    }
+
+    private var filteredTorExitCountries: [ServerNode] {
+        let base = catalog.servers.filter { $0.id.hasPrefix("tor-exit-") }
+        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !q.isEmpty else { return base }
+        return base.filter {
+            $0.name.lowercased().contains(q) || $0.countryCode.lowercased().contains(q) || $0.city.lowercased().contains(q)
+        }
+    }
+
+    private func flagEmoji(for countryCode: String) -> String {
+        let base: UInt32 = 127397
+        let scalars = countryCode.uppercased().unicodeScalars.compactMap { UnicodeScalar(base + $0.value) }
+        return scalars.count == 2 ? String(String.UnicodeScalarView(scalars)) : "🌐"
     }
 
     private var filteredCustomProfiles: [ImportedProfile] {

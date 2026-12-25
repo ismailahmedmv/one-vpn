@@ -98,6 +98,174 @@
       "stealthRecommended": true,
       "freeTier": true,
       "zeroServerCost": true
+    },
+    {
+      "id": "tor-exit-us",
+      "name": "United States",
+      "countryCode": "US",
+      "city": "Tor Exit \u00b7 Free country route",
+      "endpointHint": "exit-us.tor.onevpn.local",
+      "protocols": [
+        "tor-webtunnel",
+        "tor-snowflake"
+      ],
+      "stealthRecommended": true,
+      "freeTier": true,
+      "zeroServerCost": true
+    },
+    {
+      "id": "tor-exit-gb",
+      "name": "United Kingdom",
+      "countryCode": "GB",
+      "city": "Tor Exit \u00b7 Free country route",
+      "endpointHint": "exit-gb.tor.onevpn.local",
+      "protocols": [
+        "tor-webtunnel",
+        "tor-snowflake"
+      ],
+      "stealthRecommended": true,
+      "freeTier": true,
+      "zeroServerCost": true
+    },
+    {
+      "id": "tor-exit-de",
+      "name": "Germany",
+      "countryCode": "DE",
+      "city": "Tor Exit \u00b7 Free country route",
+      "endpointHint": "exit-de.tor.onevpn.local",
+      "protocols": [
+        "tor-webtunnel",
+        "tor-snowflake"
+      ],
+      "stealthRecommended": true,
+      "freeTier": true,
+      "zeroServerCost": true
+    },
+    {
+      "id": "tor-exit-nl",
+      "name": "Netherlands",
+      "countryCode": "NL",
+      "city": "Tor Exit \u00b7 Free country route",
+      "endpointHint": "exit-nl.tor.onevpn.local",
+      "protocols": [
+        "tor-webtunnel",
+        "tor-snowflake"
+      ],
+      "stealthRecommended": true,
+      "freeTier": true,
+      "zeroServerCost": true
+    },
+    {
+      "id": "tor-exit-ch",
+      "name": "Switzerland",
+      "countryCode": "CH",
+      "city": "Tor Exit \u00b7 Free country route",
+      "endpointHint": "exit-ch.tor.onevpn.local",
+      "protocols": [
+        "tor-webtunnel",
+        "tor-snowflake"
+      ],
+      "stealthRecommended": true,
+      "freeTier": true,
+      "zeroServerCost": true
+    },
+    {
+      "id": "tor-exit-fr",
+      "name": "France",
+      "countryCode": "FR",
+      "city": "Tor Exit \u00b7 Free country route",
+      "endpointHint": "exit-fr.tor.onevpn.local",
+      "protocols": [
+        "tor-webtunnel",
+        "tor-snowflake"
+      ],
+      "stealthRecommended": true,
+      "freeTier": true,
+      "zeroServerCost": true
+    },
+    {
+      "id": "tor-exit-se",
+      "name": "Sweden",
+      "countryCode": "SE",
+      "city": "Tor Exit \u00b7 Free country route",
+      "endpointHint": "exit-se.tor.onevpn.local",
+      "protocols": [
+        "tor-webtunnel",
+        "tor-snowflake"
+      ],
+      "stealthRecommended": true,
+      "freeTier": true,
+      "zeroServerCost": true
+    },
+    {
+      "id": "tor-exit-ca",
+      "name": "Canada",
+      "countryCode": "CA",
+      "city": "Tor Exit \u00b7 Free country route",
+      "endpointHint": "exit-ca.tor.onevpn.local",
+      "protocols": [
+        "tor-webtunnel",
+        "tor-snowflake"
+      ],
+      "stealthRecommended": true,
+      "freeTier": true,
+      "zeroServerCost": true
+    },
+    {
+      "id": "tor-exit-sg",
+      "name": "Singapore",
+      "countryCode": "SG",
+      "city": "Tor Exit \u00b7 Free country route",
+      "endpointHint": "exit-sg.tor.onevpn.local",
+      "protocols": [
+        "tor-webtunnel",
+        "tor-snowflake"
+      ],
+      "stealthRecommended": true,
+      "freeTier": true,
+      "zeroServerCost": true
+    },
+    {
+      "id": "tor-exit-jp",
+      "name": "Japan",
+      "countryCode": "JP",
+      "city": "Tor Exit \u00b7 Free country route",
+      "endpointHint": "exit-jp.tor.onevpn.local",
+      "protocols": [
+        "tor-webtunnel",
+        "tor-snowflake"
+      ],
+      "stealthRecommended": true,
+      "freeTier": true,
+      "zeroServerCost": true
+    },
+    {
+      "id": "tor-exit-au",
+      "name": "Australia",
+      "countryCode": "AU",
+      "city": "Tor Exit \u00b7 Free country route",
+      "endpointHint": "exit-au.tor.onevpn.local",
+      "protocols": [
+        "tor-webtunnel",
+        "tor-snowflake"
+      ],
+      "stealthRecommended": true,
+      "freeTier": true,
+      "zeroServerCost": true
+    },
+    {
+      "id": "tor-exit-fi",
+      "name": "Finland",
+      "countryCode": "FI",
+      "city": "Tor Exit \u00b7 Free country route",
+      "endpointHint": "exit-fi.tor.onevpn.local",
+      "protocols": [
+        "tor-webtunnel",
+        "tor-snowflake"
+      ],
+      "stealthRecommended": true,
+      "freeTier": true,
+      "zeroServerCost": true
     }
   ]
 }

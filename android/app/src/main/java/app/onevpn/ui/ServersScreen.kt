@@ -58,6 +58,14 @@ import app.onevpn.ui.theme.GlassCard
 import app.onevpn.ui.theme.GradientIconBadge
 import app.onevpn.ui.theme.OnePalette
 
+private fun countryCodeToFlag(countryCode: String): String {
+    val cc = countryCode.trim().uppercase()
+    if (cc.length != 2 || cc.any { it !in 'A'..'Z' }) return "\uD83C\uDF10"
+    val first = Character.toChars(0x1F1E6 + (cc[0] - 'A'))
+    val second = Character.toChars(0x1F1E6 + (cc[1] - 'A'))
+    return String(first) + String(second)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ServersScreen(
@@ -73,9 +81,19 @@ fun ServersScreen(
 
     val query = searchQuery.trim().lowercase()
     val filteredServers = remember(catalog.servers, query) {
-        if (query.isEmpty()) catalog.servers
-        else catalog.servers.filter {
+        val base = catalog.servers.filter { !it.id.startsWith("tor-exit-") }
+        if (query.isEmpty()) base
+        else base.filter {
             it.name.lowercase().contains(query) || it.city.lowercase().contains(query)
+        }
+    }
+    val filteredTorExitCountries = remember(catalog.servers, query) {
+        val base = catalog.servers.filter { it.id.startsWith("tor-exit-") }
+        if (query.isEmpty()) base
+        else base.filter {
+            it.name.lowercase().contains(query) ||
+                it.countryCode.lowercase().contains(query) ||
+                it.city.lowercase().contains(query)
         }
     }
     val filteredProfiles = remember(settings.customProfiles, query) {
@@ -135,7 +153,7 @@ fun ServersScreen(
         // Zero-Server Free routes section
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = "ZERO-SERVER FREE",
+                text = "ZERO-SERVER FREE (FASTEST)",
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = OnePalette.secondaryText(isDark),
@@ -190,11 +208,80 @@ fun ServersScreen(
                 }
             }
             Text(
-                text = "No paid server required. Automatic picks Full Speed routes or switches to Full Mask Tor bridges when restricted.",
+                text = "No paid server required. Automatic uses Cloudflare WARP MASQUE (anycast nearest edge) or Tor bridges when restricted.",
                 style = MaterialTheme.typography.bodySmall,
                 color = OnePalette.secondaryText(isDark),
                 modifier = Modifier.padding(horizontal = 6.dp),
             )
+        }
+
+        if (filteredTorExitCountries.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "FREE EXIT COUNTRIES (TOR)",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = OnePalette.secondaryText(isDark),
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                )
+                GlassCard(isDark = isDark, cornerRadius = 22.dp) {
+                    filteredTorExitCountries.forEachIndexed { index, node ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelectRoute(node.id) }
+                                .padding(horizontal = 16.dp, vertical = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(
+                                text = countryCodeToFlag(node.countryCode),
+                                style = MaterialTheme.typography.titleLarge,
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = node.name,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Medium,
+                                    color = OnePalette.primaryText(isDark),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = node.city,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = OnePalette.secondaryText(isDark),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (settings.selectedRouteId == node.id) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = "Selected",
+                                    tint = OnePalette.teal(isDark),
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                        if (index < filteredTorExitCountries.lastIndex) {
+                            HorizontalDivider(
+                                color = OnePalette.dividerColor(isDark),
+                                modifier = Modifier.padding(start = 52.dp),
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = "Free country routing via embedded Arti Tor exit relays (slower speeds and more CAPTCHAs than Cloudflare WARP).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = OnePalette.secondaryText(isDark),
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                )
+            }
         }
 
         // My Profiles section
@@ -299,6 +386,14 @@ fun ServersScreen(
             },
         )
     }
+}
+
+private fun countryCodeToFlag(countryCode: String): String {
+    val cc = countryCode.trim().uppercase()
+    if (cc.length != 2 || cc.any { it !in 'A'..'Z' }) return "\uD83C\uDF10"
+    val first = Character.toChars(0x1F1E6 + (cc[0] - 'A'))
+    val second = Character.toChars(0x1F1E6 + (cc[1] - 'A'))
+    return String(first) + String(second)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

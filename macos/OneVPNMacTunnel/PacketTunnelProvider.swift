@@ -41,8 +41,32 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         if tunnelMode == "full-tunnel" {
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
                 guard let self else { return }
-                let isWireGuard = coreConfig.protocolName == "wireguard" && (coreConfig.rawCustomConfig?.isEmpty == false)
+                let isTorExit = !coreConfig.exitCountry.isEmpty
+                let isWireGuard = !isTorExit && coreConfig.protocolName == "wireguard" && (coreConfig.rawCustomConfig?.isEmpty == false)
                 do {
+                    if isTorExit {
+                        #if canImport(OneVPNTor)
+                        let adapter = TorSocksTunnelAdapter(packetFlow: self.packetFlow)
+                        self.applyNetworkSettingsAndStart(
+                            coreConfig: coreConfig,
+                            adapter: adapter,
+                            tunnelRemoteAddress: "127.0.0.1",
+                            assignedIPv4: "10.8.0.2",
+                            assignedIPv6: "fd00:1::2",
+                            dnsServer: "1.1.1.1",
+                            bypassLAN: bypassLAN,
+                            routeAllTraffic: true,
+                            completionHandler: completionHandler
+                        )
+                        return
+                        #else
+                        throw NSError(
+                            domain: "app.onevpn.mac.tunnel",
+                            code: 8,
+                            userInfo: [NSLocalizedDescriptionKey: "Tor exit-country (\(coreConfig.exitCountry)) requires the OneVPNTor engine slice in this build."]
+                        )
+                        #endif
+                    }
                     if isWireGuard, let rawConf = coreConfig.rawCustomConfig {
                         let info = try WireGuardTunnelAdapter.parseConfig(rawConf)
                         let adapter = WireGuardTunnelAdapter(rawConfig: rawConf, packetFlow: self.packetFlow)

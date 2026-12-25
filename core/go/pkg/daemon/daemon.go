@@ -458,6 +458,11 @@ func (d *Daemon) UpdateSettings(ctx context.Context, patch SettingsPatch) (Statu
 	if patch.ServerID != nil && strings.TrimSpace(*patch.ServerID) != "" {
 		id := strings.TrimSpace(*patch.ServerID)
 		d.cfg.ServerID = id
+		if strings.HasPrefix(id, "tor-exit-") && len(id) == len("tor-exit-")+2 {
+			d.cfg.ExitCountry = strings.ToUpper(id[len("tor-exit-"):])
+		} else {
+			d.cfg.ExitCountry = ""
+		}
 		d.cfg.Outbound = d.outboundForRouteLocked(id)
 		needReconnect = true
 	}

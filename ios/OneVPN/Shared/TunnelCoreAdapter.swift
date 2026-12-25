@@ -19,9 +19,13 @@ enum TunnelStatusStore {
     static let filename = "tunnel-status.json"
 
     static func fileURL(appGroupIdentifier: String = appGroupIdentifier) -> URL? {
-        FileManager.default
+        guard let caches = FileManager.default
             .containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier)?
-            .appendingPathComponent(filename)
+            .appendingPathComponent("Library/Caches", isDirectory: true) else {
+            return nil
+        }
+        try? FileManager.default.createDirectory(at: caches, withIntermediateDirectories: true)
+        return caches.appendingPathComponent(filename)
     }
 
     static func write(_ snapshot: TunnelStatusSnapshot, to url: URL? = nil) {
@@ -107,6 +111,7 @@ struct TunnelCoreConfig: Sendable, Equatable {
     let blockAds: Bool
     let blockTrackers: Bool
     let rawCustomConfig: String?
+    let exitCountry: String
 
     static func fromProviderConfiguration(_ config: [String: Any]) -> TunnelCoreConfig {
         let tunnelMode = (config["tunnelMode"] as? String) ?? "full-tunnel"
@@ -116,6 +121,7 @@ struct TunnelCoreConfig: Sendable, Equatable {
         let manualMultiHop = (config["multiHop"] as? Bool) ?? false
         let rawConfig = (config["rawCustomConfig"] as? String)
         let normalizedRaw = (rawConfig?.isEmpty == false) ? rawConfig : nil
+        let rawCountry = ((config["exitCountry"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
 
         return TunnelCoreConfig(
             tunnelMode: tunnelMode,
@@ -131,7 +137,8 @@ struct TunnelCoreConfig: Sendable, Equatable {
             tlsFragmentation: (config["tlsFragmentation"] as? Bool) ?? true,
             blockAds: (config["blockAds"] as? Bool) ?? false,
             blockTrackers: (config["blockTrackers"] as? Bool) ?? false,
-            rawCustomConfig: normalizedRaw
+            rawCustomConfig: normalizedRaw,
+            exitCountry: rawCountry
         )
     }
 }

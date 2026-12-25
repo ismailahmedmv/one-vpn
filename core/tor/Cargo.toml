@@ -1,0 +1,35 @@
+[package]
+name = "onevpn-tor"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Non-GPL embedded Arti (Tor in Rust) SOCKS5 engine with GeoIP exit-country selection for One VPN."
+
+[lib]
+name = "onevpn_tor"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "onevpn-tor"
+path = "src/main.rs"
+
+[dependencies]
+arti-client = { version = "0.49.0", default-features = false, features = [
+    "tokio",
+    "rustls",
+    "static-sqlite",
+    "geoip",
+    "memquota",
+    "compression",
+] }
+tokio = { version = "1", features = [
+    "rt-multi-thread",
+    "net",
+    "io-util",
+    "sync",
+    "time",
+    "macros",
+] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"

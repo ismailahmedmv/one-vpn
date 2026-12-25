@@ -281,4 +281,109 @@ final class WireGuardTunnelAdapter: TunnelCoreAdapter {
         )
     }
 }
+
+#if canImport(OneVPNTor)
+import OneVPNTor
+
+/// Real packet-forwarding `TunnelCoreAdapter` powered by embedded Arti Tor
+/// (`MIT OR Apache-2.0`) + Apache-2.0 gVisor TUN-to-SOCKS5 (`OneVPNCore`)
+/// for free exit-country selection.
+final class TorSocksTunnelAdapter: TunnelCoreAdapter {
+    private let packetFlow: NEPacketTunnelFlow
+    private let lock = NSLock()
+    private var torHandle: UnsafeMutableRawPointer?
+    private var bridge: PacketFlowBridge?
+    private var tunnel: OnevpncoreSocksTunnel?
+
+    let engineName = "arti-tor"
+    let licenseName = "MIT/Apache-2.0"
+    let forwardsPackets = true
+
+    init(packetFlow: NEPacketTunnelFlow) {
+        self.packetFlow = packetFlow
+    }
+
+    var isRunning: Bool {
+        lock.lock()
+        let activeTunnel = tunnel
+        let activeHandle = torHandle
+        lock.unlock()
+        guard let activeHandle else { return false }
+        return onevpn_tor_is_running(activeHandle) && (activeTunnel?.isRunning() ?? false)
+    }
+
+    func start(with config: TunnelCoreConfig) throws {
+        stop()
+
+        let fm = FileManager.default
+        let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+        let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask).first!
+        let stateDir = support.appendingPathComponent("arti-state", isDirectory: true)
+        let cacheDir = caches.appendingPathComponent("arti-cache", isDirectory: true)
+        try fm.createDirectory(at: stateDir, withIntermediateDirectories: true)
+        try fm.createDirectory(at: cacheDir, withIntermediateDirectories: true)
+
+        var socksPort: UInt16 = 0
+        var errBuf = [CChar](repeating: 0, count: 512)
+        let handle = stateDir.path.withCString { statePtr in
+            cacheDir.path.withCString { cachePtr in
+                config.exitCountry.withCString { countryPtr in
+                    onevpn_tor_start(statePtr, cachePtr, countryPtr, &socksPort, &errBuf, errBuf.count)
+                }
+            }
+        }
+        guard let handle else {
+            let msg = String(cString: errBuf)
+            throw NSError(
+                domain: "app.onevpn.tunnel",
+                code: 6,
+                userInfo: [NSLocalizedDescriptionKey: msg.isEmpty ? "Unable to start embedded Tor engine." : msg]
+            )
+        }
+
+        let newBridge = PacketFlowBridge(packetFlow: packetFlow)
+        let socksAddr = "127.0.0.1:\(socksPort)"
+        var err: NSError?
+        guard let created = OnevpncoreStartSocksTunBridgeEx(
+            socksAddr,
+            newBridge,
+            config.blockAds,
+            config.blockTrackers,
+            1280,
+            &err
+        ) else {
+            newBridge.stop()
+            onevpn_tor_stop(handle)
+            throw err ?? NSError(
+                domain: "app.onevpn.tunnel",
+                code: 7,
+                userInfo: [NSLocalizedDescriptionKey: "Unable to bind gVisor TUN to Tor SOCKS5."]
+            )
+        }
+
+        lock.lock()
+        torHandle = handle
+        bridge = newBridge
+        tunnel = created
+        lock.unlock()
+    }
+
+    func stop() {
+        lock.lock()
+        let activeBridge = bridge
+        bridge = nil
+        let activeTunnel = tunnel
+        tunnel = nil
+        let activeHandle = torHandle
+        torHandle = nil
+        lock.unlock()
+
+        activeBridge?.stop()
+        activeTunnel?.stop()
+        if let activeHandle {
+            onevpn_tor_stop(activeHandle)
+        }
+    }
+}
+#endif
 #endif
