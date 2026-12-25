@@ -1,0 +1,94 @@
+name: Release All (iOS + Android)
+
+# One-tap Mac-free cloud release workflow (usable from GitHub Mobile, web, or a Remote Agent).
+# Runs guardrails, bumps version numbers across all client targets, pushes the bump commit
+# to main, and dispatches TestFlight (iOS) and/or Android Release workflows on free runners.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Semantic version (e.g. 1.0.1)"
+        required: true
+        type: string
+      release_tag:
+        description: "Optional Android GitHub Release tag (defaults to v<version>-beta)"
+        required: false
+        default: ""
+        type: string
+      platforms:
+        description: "Platforms to release"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - ios
+          - android
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: release-all
+  cancel-in-progress: false
+
+jobs:
+  bump-and-dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Run preflight guardrails and routing parity checks
+        run: |
+          python3 tools/build_routing_lists.py --check
+          python3 tools/check_guardrails.py
+
+      - name: Bump version across all client targets
+        env:
+          TARGET_VERSION: ${{ inputs.version }}
+        run: |
+          python3 tools/bump_version.py --version "$TARGET_VERSION"
+          python3 tools/check_guardrails.py
+
+      - name: Commit and push version bump to main
+        env:
+          TARGET_VERSION: ${{ inputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ios/project.yml android/app/build.gradle.kts extensions/browser/manifest.json
+          if [ -f macos/OneVPNMac.xcodeproj/project.pbxproj ]; then
+            git add macos/OneVPNMac.xcodeproj/project.pbxproj
+          fi
+          if git diff --cached --quiet; then
+            echo "Version files already match $TARGET_VERSION; skipping commit."
+          else
+            git commit -m "Release v${TARGET_VERSION}"
+            git push origin main
+          fi
+
+      - name: Dispatch platform release workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLATFORMS: ${{ inputs.platforms }}
+          TARGET_VERSION: ${{ inputs.version }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+        run: |
+          TAG="$INPUT_TAG"
+          if [ -z "$TAG" ]; then
+            TAG="v${TARGET_VERSION}-beta"
+          fi
+
+          if [ "$PLATFORMS" = "all" ] || [ "$PLATFORMS" = "ios" ]; then
+            echo "Dispatching testflight.yml..."
+            gh workflow run testflight.yml --ref main
+          fi
+
+          if [ "$PLATFORMS" = "all" ] || [ "$PLATFORMS" = "android" ]; then
+            echo "Dispatching android-release.yml (tag: $TAG)..."
+            gh workflow run android-release.yml --ref main -f "release_tag=$TAG"
+          fi
