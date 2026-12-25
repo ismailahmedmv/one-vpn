@@ -33,6 +33,7 @@ jobs:
         env:
           GOTOOLCHAIN: auto
         run: |
+          go mod tidy
           go test -tags=livevpn -v -run TestLive .
 
   android-emulator-e2e:
