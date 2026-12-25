@@ -25,6 +25,12 @@ tor-rtcompat = { version = "0.49.0", default-features = false, features = [
     "tokio",
     "rustls",
 ] }
+rustls = { version = "0.23", default-features = false, features = [
+    "ring",
+    "std",
+    "tls12",
+    "logging",
+] }
 tokio = { version = "1", features = [
     "rt-multi-thread",
     "net",

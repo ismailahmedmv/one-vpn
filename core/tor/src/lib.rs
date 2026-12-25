@@ -128,6 +128,10 @@ impl TorSocksServer {
         exit_country: Option<CountryCode>,
         requested_port: u16,
     ) -> Result<Self, String> {
+        // rustls 0.23 requires an explicit process-level CryptoProvider when
+        // neither aws-lc-rs nor ring is auto-selected by tor-rtcompat.
+        let _ = rustls::crypto::ring::default_provider().install_default();
+
         std::fs::create_dir_all(state_dir)
             .map_err(|e| format!("create Tor state_dir: {e}"))?;
         std::fs::create_dir_all(cache_dir)
