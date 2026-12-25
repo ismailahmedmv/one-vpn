@@ -1,50 +1,82 @@
-# One VPN — Remote Agent Handoff
+# One VPN — Agent Handoff Guide
 
-## Current Status
-- **Source-Available (All Rights Reserved)** public repository (`ismailahmedmv/one-vpn`) running exclusively on **standard free GitHub-hosted runners** (`macos-26`, `ubuntu-latest`, `windows-latest`, `retention-days: 7`).
-- **Store Identifiers (App Store Connect & Google Play Console):**
-  - Display Name: **`OneVPN Privacy`**
-  - App / Package ID: **`app.onevpn`**
-  - iOS Extensions: **`app.onevpn.tunnel`**, **`app.onevpn.widgets`**
-  - iOS App Group: **`group.app.onevpn`**
-  - Apple App Store Connect: Version `1.0 (1)` uploaded & cleared Export Compliance (`Internal Testers` group active).
-  - Google Play Console: **`OneVPN Privacy`** created with **`Internal testing`** email list configured.
-- **App Icons:** Twin-layer liquid glass shield opaque 1024×1024 RGB PNGs committed for iOS (`Light`, `Dark`, `Tinted`) and adaptive/mipmap PNGs committed for Android.
-- **Real Cloudflare WARP MASQUE Engine (`core/mobile/`, MIT `Diniboy1123/usque`):**
-  - Shared Go mobile bridge (`EnsureRegistered`, `StartMasqueFd`, `StartMasqueBridge`) compiled in CI via `gomobile bind` (`go get -tool golang.org/x/mobile/cmd/gobind@latest`).
-  - **Android (`android/`):** `UsqueMasqueTunnelAdapter.kt` + `OneVpnService.kt` run full-tunnel WARP MASQUE (`HTTP/3` in **Full Speed**, `HTTP/2 + PQ TLS` in **Full Mask**) off the main thread when `onevpn-core.aar` is bundled; `DohDnsTunnelAdapter.kt` + `DohDnsPacket.kt` handle real RFC 8484 DoH + optional ad/tracker `NXDOMAIN` blocking in **DNS Only** (and prevent `0.0.0.0/0` blackholing when no packet engine is attached).
-  - **iOS (`ios/`):** `UsqueMasqueTunnelAdapter.swift` + `PacketTunnelProvider.swift` + CI linker `tools/attach_ios_engine.py` link `OneVPNCore.xcframework` into `OneVPNTunnel` for full-tunnel MASQUE; OS-native DoH (`NEDNSOverHTTPSSettings`) runs in **DNS Only** with zero blackhole. `VPNStore.swift` reloads preferences after save, observes `.NEVPNStatusDidChange`, updates Dynamic Island Live Activities from real OS status, and keeps `includeAllNetworks = false` until full-tunnel device testing is complete.
-  - **macOS (`macos/`):** Shares `ios/OneVPN/` core logic and prevents `0.0.0.0/0` blackholing when `forwardsPackets == false`. CI switched to `macos-26`.
-- **Desktop Core (`core/go/`, `desktop/`) & Browser Extension (`extensions/browser/`):**
-  - Zero-dependency Go loopback daemon + Control API + Windows/Linux templates and MV3 Chrome/Edge/Brave/Firefox extension with 4 optional DNS/DNR shields (off by default).
-- **Secure Storage & Optional Auth:**
-  - BYO profile `rawConfig` values live in Apple Keychain / AndroidKeyStore AES-256-GCM (`SecureProfileStore`).
-  - Optional zero-SDK Firebase Anonymous Auth (`firebase.json` enables `anonymous` only; local SDK config files are gitignored).
-- **Verified CI Status:**
-  - `Android build` (`51763457498`): **PASSED** with real `onevpn-core.aar` compiled and unit tests green.
-  - `Repository guardrails` (`51763457387`): **PASSED** (220 files).
-  - `Desktop Core build` (`51763056134`): **PASSED**.
-  - `iOS build`: `OneVPNCore.xcframework` built cleanly; fixed `PacketFlowBridge.readPacket() throws -> Data` signature in `84fb392` (`51764149464` running).
-  - `macOS build`: `51763056138` running on `macos-26`.
+Quick orientation for any AI coding assistant or developer continuing work in this repository.
 
-## Mac-Free Releasing (Remote Agent or GitHub Mobile)
-All Apple TestFlight & Android signing secrets are stored encrypted in GitHub Actions repository secrets (see `docs/releasing.md` for the secret names). Never commit `.jks`, `.p12`, `.p8`, Firebase configs, Team/Issuer/Key IDs, or local paths.
+## Architecture & License Policy
 
-1. **One-tap from GitHub Mobile / Web (zero Mac needed):**
-   Run the **`Release All (iOS + Android)`** workflow (`.github/workflows/release-all.yml`), enter `version` (e.g. `1.0.1`), choose `all` / `ios` / `android`, and it runs guardrails, bumps all targets, pushes to `main`, and dispatches `testflight.yml` + `android-release.yml`.
-2. **From a Remote Agent or terminal:**
-   ```bash
-   ./tools/release.sh all --bump 1.0.1 --watch
-   ./tools/release.sh status
-   ```
+- **Goal:** Zero-server, free, multi-platform privacy & tunneling app across `ios/`, `macos/`, `android/`, `core/mobile/`, `core/go/`, `desktop/`, and `browser/`.
+- **Strict non-GPL policy:** Zero GPL/LGPL/AGPL shipping dependencies (`usque` MIT, `wireguard-go` MIT, Go stdlib, Apache-2.0/MIT mobile libraries).
+- **Zero-server default:** Free modes (`DNS Only`, `Full Speed`, `Full Mask`) use Cloudflare WARP MASQUE (anycast, automatic nearest edge datacenter). Users who need a specific country import WireGuard `.conf`/QR, OpenVPN `.ovpn`, `vless://`, or `hysteria2://` configs under **Servers → My Profiles**.
+- **Shared defaults:**
+  - Apple appearance defaults to **System** (`AppTheme.system`, following device Light/Dark mode) with `System | Light | Dark` in Settings.
+  - **Regional Direct** bypass defaults to **`false`** across iOS, macOS, Android, and Desktop Core/UI.
+  - Traffic padding activates automatically in **Full Mask** mode.
 
-## Guardrails (Always Run Before Pushing)
+## Mandatory Pre-Push Checks
+
+Run these before every push:
+
 ```bash
-python3 tools/build_routing_lists.py --check
 python3 tools/check_guardrails.py
+python3 tools/build_routing_lists.py --check
+cmp -s desktop/ui/index.html core/go/pkg/daemon/ui/index.html
 ```
 
-## Remaining Next Steps
-1. Confirm `iOS build` (`51764149464`) and `macOS build` (`51763056138`) finish green.
-2. Dispatch **`Release All (iOS + Android)`** with `version: 1.0.1` to ship the real MASQUE-powered **iOS TestFlight Build 2** and **Android `v1.0.1-beta`** (signed APK + Play-ready AAB).
-3. Upload the new `OneVPN-v1.0.1-release.aab` to Google Play Console **Internal testing** and test Full Speed (HTTP/3), Full Mask (HTTP/2 + PQ), DNS Only (DoH + ad/tracker blocking), LAN bypass, and per-app split tunneling on both physical phones.
+- `check_guardrails.py` enforces wording rules, non-GPL license compliance, no committed secrets/local paths, routing list parity, and free-tier GitHub-hosted CI runners.
+- Keep `desktop/ui/index.html` and `core/go/pkg/daemon/ui/index.html` byte-identical whenever editing Desktop UI.
+- Regenerate `ios/OneVPN.xcodeproj` with `(cd ios && xcodegen generate)` after editing `ios/project.yml`.
+
+## Current Release & CI State
+
+- **Android (`app.onevpn`):**
+  - `1.0.4 (6)` is published on Google Play Internal Testing.
+  - Default store listing is saved as a draft (do not submit publicly to Production unless explicitly requested).
+- **iOS (`app.onevpn`, `app.onevpn.tunnel`, `app.onevpn.widgets`, App Group `group.app.onevpn`):**
+  - `1.0.2 (4)` cleared Export Compliance on TestFlight (confirmed `OneVPNTunnel` registers WARP and creates `usque-config.json` on device).
+  - `1.0.3 (5)` builds via `.github/workflows/testflight.yml` (`xcode-27`) with:
+    - `PacketFlowBridge` `NSCondition` rewrite + fresh bridge per `start(with:)` in `ios/OneVPNTunnel/UsqueMasqueTunnelAdapter.swift` (fixes permanently-stopped bridge bug on `Full Speed` / `Full Mask` / `WireGuard`).
+    - Stop-before-start mode switching, `reconnectIfActive()`, `excludeAPNs`/`excludeCellularServices`, and `TunnelStatusStore` error surfacing in `ios/OneVPN/VPN/VPNStore.swift`.
+    - `resolveIPv4OrIPv6Literal` and cleaned `excludedRoutes` (dropping `127.0.0.0/8`, `::1/128`, `fe80::/10`, and conditional `172.16.0.0/12`) in `ios/OneVPNTunnel/PacketTunnelProvider.swift` & `macos/OneVPNMacTunnel/PacketTunnelProvider.swift`.
+    - Pooled 2048 B buffers in `core/mobile/padding.go` for Apple's 50 MiB extension ceiling.
+    - **Settings → Verify Connection** trace checker (`https://1.1.1.1/cdn-cgi/trace`).
+    - Default **System** appearance (`ce32dc9`).
+  - Commit `01152c5` disabled **Regional Direct** bypass by default across all platforms (include in the next iOS build bump).
+- **CI & On-Demand E2E Workflows:**
+  - Use free GitHub-hosted runners only (`ubuntu-latest`, `windows-latest`, `macos-15`, `xcode-27`). Note that `xcode-27` handles one job smoothly at a time; concurrent Apple jobs can hit the 15-minute queue timeout.
+  - `.github/workflows/e2e-emulator.yml` (`workflow_dispatch`):
+    1. `live-vpn-core-e2e` (`ubuntu-latest`): `go mod tidy && go test -tags=livevpn -v -run TestLive .` in `core/mobile`.
+    2. `android-emulator-e2e` (`ubuntu-latest`, KVM): builds `onevpn-core.aar` + debug APK, boots Android 14 (`pixel_6`), checks launch & 4-state switch labels (`Off`, `DNS`, `Speed`, `Mask`), uploads screenshot artifact.
+    3. `ios-simulator-ui-e2e` (`xcode-27`): runs `OneVPNUITests` on iOS Simulator (note: Apple does not run `NEPacketTunnelProvider` in Simulator).
+
+## USB Device Diagnostics
+
+### iPhone (`xcrun devicectl`)
+Find the paired device UDID with `xcrun devicectl list devices`, then:
+
+```bash
+# Running OneVPN processes (OneVPN, OneVPNTunnel, OneVPNWidgets)
+xcrun devicectl device info processes --device <UDID> | grep -i onevpn
+
+# Live tunnel status (written by 1.0.3+)
+xcrun devicectl device copy from --device <UDID> \
+  --domain-type appGroupDataContainer --domain-identifier group.app.onevpn \
+  --source tunnel-status.json --destination /tmp/tunnel-status.json
+
+# Verify WARP registration file exists
+xcrun devicectl device info files --device <UDID> \
+  --domain-type appDataContainer --domain-identifier app.onevpn.tunnel \
+  --subdirectory "Library/Application Support"
+
+# Screenshot & crash/Jetsam check
+xcrun devicectl device capture screenshot --device <UDID> --destination /tmp/iphone.png
+xcrun devicectl device info files --device <UDID> --domain-type systemCrashLogs | grep -i onevpn
+```
+
+### Android (`adb`)
+Verify all 4 modes (`Off`, `DNS`, `Speed`, `Mask`) and check `https://1.1.1.1/cdn-cgi/trace` reports `warp=on` and `kex=X25519MLKEM768` in Full Speed / Full Mask (and `warp=off` in DNS Only / Off).
+
+## Security & Secrets Rules
+
+- Never commit API keys, signing certificates (`.p8`, `.p12`, `.jks`), provisioning profiles, or Firebase configs (`GoogleService-Info.plist`, `google-services.json`). All release secrets live in GitHub Actions Secrets or gitignored local files.
+- Never include browsing domains, DNS queries, or credentials in `tunnel-status.json` or logs.
+- Avoid automating logins or rapid clicks on Apple/Google developer web consoles.
