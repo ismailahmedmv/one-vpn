@@ -108,7 +108,7 @@ enum AppRulePacks {
         )
     ]
 
-    static let defaultExcludedIds: [String] = ["wechat", "alipay", "taobao"]
+    static let defaultExcludedIds: [String] = []
 
     static func domains(forAppIDs ids: [String]) -> Set<String> {
         let lookup = Set(ids)

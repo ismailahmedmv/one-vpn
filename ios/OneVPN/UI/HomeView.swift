@@ -116,7 +116,7 @@ struct HomeView: View {
                                     .font(.body)
                                     .foregroundStyle(.primary)
                                 Spacer()
-                                Text("\(settings.splitMode == .exclude ? "Exclude" : "Include") · \(settings.selectedAppIDs.count) apps")
+                                Text("\(settings.splitMode.displayName) · \(settings.splitApps.count) \(settings.splitApps.count == 1 ? "app" : "apps")")
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
                                 Image(systemName: "chevron.right")

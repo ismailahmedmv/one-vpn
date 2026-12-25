@@ -18,7 +18,7 @@ final class AppSettings {
         static let regionalDirectBypass = "regionalDirectBypass"
         static let lanBypass = "lanBypass"
         static let trustedWifiPause = "trustedWifiPause"
-        static let selectedAppIDs = "selectedAppIDs"
+        static let splitApps = "splitApps"
         static let customRules = "customRules"
         static let tlsFragmentation = "tlsFragmentation"
         static let autoHotSwap = "autoHotSwap"
@@ -68,8 +68,15 @@ final class AppSettings {
     var trustedWifiPause: Bool {
         didSet { defaults.set(trustedWifiPause, forKey: Key.trustedWifiPause) }
     }
+    var splitApps: [SplitAppEntry] {
+        didSet {
+            if let data = try? JSONEncoder().encode(splitApps) {
+                defaults.set(data, forKey: Key.splitApps)
+            }
+        }
+    }
     var selectedAppIDs: [String] {
-        didSet { defaults.set(selectedAppIDs, forKey: Key.selectedAppIDs) }
+        splitApps.map(\.id)
     }
     var customRules: [String] {
         didSet { defaults.set(customRules, forKey: Key.customRules) }
@@ -139,8 +146,13 @@ final class AppSettings {
         regionalDirectBypass = defaults.bool(forKey: Key.regionalDirectBypass)
         lanBypass = defaults.bool(forKey: Key.lanBypass)
         trustedWifiPause = defaults.bool(forKey: Key.trustedWifiPause)
-        selectedAppIDs = defaults.stringArray(forKey: Key.selectedAppIDs) ?? AppRulePacks.defaultExcludedIds
-        customRules = defaults.stringArray(forKey: Key.customRules) ?? ["home-nas.local", "192.168.10.0/24"]
+        if let data = defaults.data(forKey: Key.splitApps),
+           let decoded = try? JSONDecoder().decode([SplitAppEntry].self, from: data) {
+            splitApps = decoded
+        } else {
+            splitApps = []
+        }
+        customRules = defaults.stringArray(forKey: Key.customRules) ?? []
         tlsFragmentation = defaults.bool(forKey: Key.tlsFragmentation)
         autoHotSwap = defaults.bool(forKey: Key.autoHotSwap)
         killSwitch = defaults.bool(forKey: Key.killSwitch)
@@ -182,15 +194,39 @@ final class AppSettings {
     }
 
     func isAppSelected(_ id: String) -> Bool {
-        selectedAppIDs.contains(id)
+        splitApps.contains { $0.id == id }
+    }
+
+    func addSplitApp(_ app: SplitAppEntry) {
+        guard !splitApps.contains(where: { $0.id == app.id }) else { return }
+        splitApps.append(app)
+        splitApps.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    func removeSplitApp(id: String) {
+        splitApps.removeAll { $0.id == id }
     }
 
     func toggleApp(_ id: String) {
-        if let index = selectedAppIDs.firstIndex(of: id) {
-            selectedAppIDs.remove(at: index)
+        if isAppSelected(id) {
+            removeSplitApp(id: id)
+        } else if let pack = AppRulePacks.all.first(where: { $0.id == id }) {
+            addSplitApp(
+                SplitAppEntry(
+                    id: pack.id,
+                    name: pack.name,
+                    kind: .catalog,
+                    domains: pack.domains
+                )
+            )
         } else {
-            selectedAppIDs.append(id)
-            selectedAppIDs.sort()
+            addSplitApp(
+                SplitAppEntry(
+                    id: id,
+                    name: id,
+                    kind: .custom
+                )
+            )
         }
     }
 

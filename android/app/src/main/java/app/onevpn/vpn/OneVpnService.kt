@@ -12,6 +12,8 @@ import android.net.ConnectivityManager
 import android.net.IpPrefix
 import android.net.VpnService
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -48,6 +50,10 @@ class OneVpnService : VpnService() {
     private var coreAdapter: TunnelCoreAdapter? = null
     private val startExecutor = Executors.newSingleThreadExecutor()
     private val startGeneration = AtomicInteger(0)
+    private val reconfigureHandler = Handler(Looper.getMainLooper())
+    private val reconfigureRunnable = Runnable {
+        activeStop?.let { startTunnel(it) }
+    }
 
     @Volatile
     private var lastErrorMessage: String? = null
@@ -57,6 +63,12 @@ class OneVpnService : VpnService() {
             ACTION_STOP -> {
                 stopTunnel()
                 return START_NOT_STICKY
+            }
+
+            ACTION_RECONFIGURE -> {
+                reconfigureHandler.removeCallbacks(reconfigureRunnable)
+                reconfigureHandler.postDelayed(reconfigureRunnable, 800L)
+                return START_STICKY
             }
 
             ACTION_START -> {
@@ -98,6 +110,7 @@ class OneVpnService : VpnService() {
 
     private fun startTunnel(stop: MasterStop) {
         lastErrorMessage = null
+        activeStop = stop
         val gen = startGeneration.incrementAndGet()
         val settings = AppSettings.fromContext(this)
         val catalog = ServerCatalog.fromAssets(assets)
@@ -259,6 +272,7 @@ class OneVpnService : VpnService() {
                 Log.e(TAG, "Failed to start VPN ($stop)", t)
                 closeTunnelResources()
                 if (startGeneration.get() == gen) {
+                    activeStop = null
                     val msg = t.message?.ifBlank { null } ?: t.javaClass.simpleName
                     lastErrorMessage = msg
                     OneVpnRuntime.publish(
@@ -377,9 +391,9 @@ class OneVpnService : VpnService() {
                     }
                 }
                 if (addedAllowed == 0) {
-                    // Android VpnService.Builder forbids mixing allowed and disallowed lists;
-                    // when no allowed packages exist on device, disallow self to avoid a loop.
-                    safeDisallowPackage(builder, selfPackage)
+                    throw IllegalStateException(
+                        "Select at least one installed app for Allow Only mode, or switch to Exceptions.",
+                    )
                 }
             }
         }
@@ -417,6 +431,8 @@ class OneVpnService : VpnService() {
         }.getOrDefault("")
 
     private fun stopTunnel(preserveError: Boolean = false) {
+        reconfigureHandler.removeCallbacks(reconfigureRunnable)
+        activeStop = null
         startGeneration.incrementAndGet()
         closeTunnelResources()
         if (!preserveError) {
@@ -499,7 +515,11 @@ class OneVpnService : VpnService() {
         private const val NOTIFICATION_ID = 1042
         private const val ACTION_START = "app.onevpn.action.START_VPN"
         private const val ACTION_STOP = "app.onevpn.action.STOP_VPN"
+        private const val ACTION_RECONFIGURE = "app.onevpn.action.RECONFIGURE_VPN"
         private const val EXTRA_MASTER_STOP = "app.onevpn.extra.MASTER_STOP"
+
+        @Volatile
+        private var activeStop: MasterStop? = null
 
         private val IPV6_LAN_EXCLUDED_PREFIXES = listOf(
             "fc00::" to 7,
@@ -511,6 +531,16 @@ class OneVpnService : VpnService() {
                 putExtra(EXTRA_MASTER_STOP, stop.index)
             }
             ContextCompat.startForegroundService(context, intent)
+        }
+
+        fun reconfigureIfActive(context: Context) {
+            if (activeStop == null) return
+            val intent = Intent(context, OneVpnService::class.java).setAction(ACTION_RECONFIGURE)
+            try {
+                context.startService(intent)
+            } catch (_: IllegalStateException) {
+                // Ignore background start restriction if service is already stopping.
+            }
         }
 
         fun stop(context: Context) {

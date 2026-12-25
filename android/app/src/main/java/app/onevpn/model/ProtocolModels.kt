@@ -72,8 +72,8 @@ enum class SplitTunnelMode(
     val rawValue: String,
     val displayName: String,
 ) {
-    EXCLUDE("exclude", "Exclude"),
-    INCLUDE("include", "Include Only");
+    EXCLUDE("exclude", "Exceptions"),
+    INCLUDE("include", "Allow Only");
 
     companion object {
         fun fromRawValue(raw: String?): SplitTunnelMode =

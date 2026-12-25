@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.onevpn.data.AppSettings
 import app.onevpn.data.RoutingRules
@@ -31,6 +32,7 @@ import app.onevpn.model.MasterStop
 import app.onevpn.ui.theme.OnePalette
 import app.onevpn.ui.theme.OneVpnTheme
 import app.onevpn.vpn.OneVpnRuntime
+import app.onevpn.vpn.OneVpnService
 
 enum class OneTab(
     val label: String,
@@ -52,6 +54,7 @@ fun OneVpnRoot(
     val settings by appSettings.state.collectAsStateWithLifecycle()
     val connectionState by OneVpnRuntime.connectionState.collectAsStateWithLifecycle()
     val activeStop by OneVpnRuntime.activeStop.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var selectedTab by rememberSaveable { mutableStateOf(OneTab.HOME) }
     val isDark = settings.theme == AppTheme.DARK
 
@@ -126,11 +129,20 @@ fun OneVpnRoot(
                         settings = settings,
                         routingRules = routingRules,
                         isDark = isDark,
-                        onSetSplitMode = appSettings::setSplitMode,
+                        onSetSplitMode = { mode ->
+                            appSettings.setSplitMode(mode)
+                            OneVpnService.reconfigureIfActive(context)
+                        },
                         onSetRegionalDirect = appSettings::setRegionalDirectBypass,
-                        onSetLanBypass = appSettings::setLanBypass,
+                        onSetLanBypass = { enabled ->
+                            appSettings.setLanBypass(enabled)
+                            OneVpnService.reconfigureIfActive(context)
+                        },
                         onSetTrustedWifiPause = appSettings::setTrustedWifiPause,
-                        onToggleAppPackage = appSettings::toggleAppPackage,
+                        onToggleAppPackage = { pkg ->
+                            appSettings.toggleAppPackage(pkg)
+                            OneVpnService.reconfigureIfActive(context)
+                        },
                         onAddCustomRule = appSettings::addCustomRule,
                         onRemoveCustomRule = appSettings::removeCustomRule,
                     )

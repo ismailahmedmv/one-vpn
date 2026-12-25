@@ -52,6 +52,8 @@ class AppSettingsAndControllerTest {
         assertFalse(snap.blockAds)
         assertFalse(snap.blockTrackers)
         assertEquals(SplitTunnelMode.EXCLUDE, snap.splitMode)
+        assertTrue(snap.selectedAppPackages.isEmpty())
+        assertTrue(snap.customRules.isEmpty())
         assertEquals(4, snap.anonymousId.split(' ').size)
         assertTrue(snap.anonymousId.split(' ').all { it.length == 4 && it.all(Char::isDigit) })
     }

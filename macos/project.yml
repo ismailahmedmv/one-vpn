@@ -12,6 +12,7 @@ targets:
       - path: ../ios/OneVPN/Shared/ProtocolModels.swift
       - path: ../ios/OneVPN/Shared/ProtocolParser.swift
       - path: ../ios/OneVPN/Shared/AppRulePacks.swift
+      - path: ../ios/OneVPN/Shared/SplitAppEntry.swift
       - path: ../ios/OneVPN/Shared/RoutingRules.swift
       - path: ../ios/OneVPN/Shared/SecureProfileStore.swift
       - path: ../ios/OneVPN/Shared/BiometricLockManager.swift
@@ -85,6 +86,7 @@ targets:
       - path: ../ios/OneVPN/Shared/ProtocolModels.swift
       - path: ../ios/OneVPN/Shared/ProtocolParser.swift
       - path: ../ios/OneVPN/Shared/AppRulePacks.swift
+      - path: ../ios/OneVPN/Shared/SplitAppEntry.swift
       - path: ../ios/OneVPN/Shared/RoutingRules.swift
       - path: ../ios/OneVPN/Shared/SecureProfileStore.swift
       - path: ../ios/OneVPN/Shared/BiometricLockManager.swift

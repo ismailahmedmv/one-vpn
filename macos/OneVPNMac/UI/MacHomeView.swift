@@ -135,7 +135,7 @@ struct MacHomeView: View {
                                     Text("Split Tunneling")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
-                                    Text("\(settings.splitMode.displayName) · \(settings.selectedAppIDs.count) packs")
+                                    Text("\(settings.splitMode.displayName) · \(settings.splitApps.count) \(settings.splitApps.count == 1 ? "app" : "apps")")
                                         .font(.headline)
                                         .foregroundStyle(.primary)
                                         .lineLimit(1)

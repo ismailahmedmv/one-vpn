@@ -337,7 +337,7 @@ fun HomeScreen(
                             color = OnePalette.primaryText(isDark),
                         )
                         Spacer(modifier = Modifier.weight(1f))
-                        val modeLabel = if (settings.splitMode == SplitTunnelMode.EXCLUDE) "Exclude" else "Include"
+                        val modeLabel = settings.splitMode.displayName
                         val count = settings.selectedAppPackages.size
                         Text(
                             text = "$modeLabel · $count ${if (count == 1) "app" else "apps"}",

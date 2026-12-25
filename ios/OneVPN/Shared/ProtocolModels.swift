@@ -52,8 +52,8 @@ enum SplitTunnelMode: String, CaseIterable, Identifiable, Codable {
 
     var displayName: String {
         switch self {
-        case .exclude: "Exclude"
-        case .include: "Include Only"
+        case .exclude: "Exceptions"
+        case .include: "Allow Only"
         }
     }
 }

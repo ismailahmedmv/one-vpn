@@ -25,7 +25,9 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertFalse(settings.blockAds)
         XCTAssertFalse(settings.blockTrackers)
         XCTAssertEqual(settings.dnsProvider, .cloudflareMalware)
-        XCTAssertEqual(settings.selectedAppIDs, AppRulePacks.defaultExcludedIds)
+        XCTAssertTrue(settings.splitApps.isEmpty)
+        XCTAssertTrue(settings.selectedAppIDs.isEmpty)
+        XCTAssertTrue(settings.customRules.isEmpty)
         XCTAssertEqual(settings.anonymousID.split(separator: " ").count, 4)
     }
 

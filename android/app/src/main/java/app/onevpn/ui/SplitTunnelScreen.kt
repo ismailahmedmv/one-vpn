@@ -1,6 +1,7 @@
 package app.onevpn.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,23 +10,31 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +61,7 @@ import app.onevpn.ui.theme.OnePalette
 import app.onevpn.ui.theme.OneSegmentedControl
 import app.onevpn.ui.theme.OneSwitch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SplitTunnelScreen(
     settings: SettingsSnapshot,
@@ -68,12 +78,26 @@ fun SplitTunnelScreen(
     val context = LocalContext.current
     var installedApps by remember { mutableStateOf<List<InstalledAppInfo>>(emptyList()) }
     var appsLoaded by remember { mutableStateOf(false) }
+    var showAppPicker by remember { mutableStateOf(false) }
     var appSearch by remember { mutableStateOf("") }
     var newRule by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         installedApps = InstalledAppsRepository.loadLaunchableApps(context)
         appsLoaded = true
+    }
+
+    val appsByPackage = remember(installedApps) {
+        installedApps.associateBy { it.packageName }
+    }
+    val selectedEntries = remember(settings.selectedAppPackages, appsByPackage) {
+        settings.selectedAppPackages.sorted().map { pkg ->
+            appsByPackage[pkg] ?: InstalledAppInfo(
+                packageName = pkg,
+                label = pkg,
+                isSystemApp = false,
+            )
+        }
     }
 
     val query = appSearch.trim().lowercase()
@@ -151,7 +175,7 @@ fun SplitTunnelScreen(
                 text = if (settings.splitMode == SplitTunnelMode.EXCLUDE) {
                     "Selected apps, domains, and local networks bypass the VPN directly."
                 } else {
-                    "Only selected apps, domains, and IP ranges use the VPN tunnel."
+                    "Only selected apps use the VPN tunnel. Add at least one app before connecting."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = OnePalette.secondaryText(isDark),
@@ -159,7 +183,7 @@ fun SplitTunnelScreen(
             )
         }
 
-        // Installed Android Applications section
+        // Selected Applications section (zero prefilled apps)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier
@@ -169,53 +193,45 @@ fun SplitTunnelScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "APPLICATIONS",
+                    text = if (settings.splitMode == SplitTunnelMode.EXCLUDE) {
+                        "EXCEPTIONS"
+                    } else {
+                        "ALLOWED APPS"
+                    },
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = OnePalette.secondaryText(isDark),
                 )
-                Text(
-                    text = "${settings.selectedAppPackages.size} Selected",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = OnePalette.secondaryText(isDark),
-                )
+                TextButton(
+                    onClick = {
+                        appSearch = ""
+                        showAppPicker = true
+                    },
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Add App")
+                }
             }
 
-            OutlinedTextField(
-                value = appSearch,
-                onValueChange = { appSearch = it },
-                placeholder = { Text("Search installed apps") },
-                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (appSearch.isNotEmpty()) {
-                        IconButton(onClick = { appSearch = "" }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Clear")
-                        }
-                    }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-
             GlassCard(isDark = isDark, cornerRadius = 22.dp) {
-                if (!appsLoaded) {
+                if (selectedEntries.isEmpty()) {
                     Text(
-                        text = "Loading installed apps…",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = OnePalette.secondaryText(isDark),
-                        modifier = Modifier.padding(16.dp),
-                    )
-                } else if (filteredApps.isEmpty()) {
-                    Text(
-                        text = "No matching installed apps found.",
+                        text = if (settings.splitMode == SplitTunnelMode.EXCLUDE) {
+                            "No exceptions added. Tap Add App to pick any installed app to bypass the VPN."
+                        } else {
+                            "No allowed apps added. Tap Add App to pick which installed apps should use the VPN."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = OnePalette.secondaryText(isDark),
                         modifier = Modifier.padding(16.dp),
                     )
                 } else {
-                    filteredApps.forEachIndexed { index, app ->
-                        val isSelected = app.packageName in settings.selectedAppPackages
+                    selectedEntries.forEachIndexed { index, app ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -243,13 +259,16 @@ fun SplitTunnelScreen(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            OneSwitch(
-                                checked = isSelected,
-                                onCheckedChange = { onToggleAppPackage(app.packageName) },
-                                isDark = isDark,
-                            )
+                            IconButton(onClick = { onToggleAppPackage(app.packageName) }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Delete,
+                                    contentDescription = "Remove ${app.label}",
+                                    tint = OnePalette.tertiaryText(isDark),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
                         }
-                        if (index < filteredApps.lastIndex) {
+                        if (index < selectedEntries.lastIndex) {
                             HorizontalDivider(
                                 color = OnePalette.dividerColor(isDark),
                                 modifier = Modifier.padding(start = 60.dp),
@@ -259,7 +278,7 @@ fun SplitTunnelScreen(
                 }
             }
             Text(
-                text = "Android applies native OS-level per-app VPN routing directly through VpnService.",
+                text = "Android applies native OS-level per-app VPN routing directly through VpnService. Changes reapply automatically while connected.",
                 style = MaterialTheme.typography.bodySmall,
                 color = OnePalette.secondaryText(isDark),
                 modifier = Modifier.padding(horizontal = 6.dp),
@@ -340,6 +359,127 @@ fun SplitTunnelScreen(
         }
 
         Spacer(modifier = Modifier.height(12.dp))
+    }
+
+    if (showAppPicker) {
+        ModalBottomSheet(
+            onDismissRequest = { showAppPicker = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (settings.splitMode == SplitTunnelMode.EXCLUDE) {
+                            "Add Exception App"
+                        } else {
+                            "Allow App"
+                        },
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = OnePalette.primaryText(isDark),
+                    )
+                    TextButton(onClick = { showAppPicker = false }) {
+                        Text("Done")
+                    }
+                }
+
+                OutlinedTextField(
+                    value = appSearch,
+                    onValueChange = { appSearch = it },
+                    placeholder = { Text("Search installed apps") },
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (appSearch.isNotEmpty()) {
+                            IconButton(onClick = { appSearch = "" }) {
+                                Icon(Icons.Rounded.Close, contentDescription = "Clear")
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                if (!appsLoaded) {
+                    Text(
+                        text = "Loading installed apps…",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = OnePalette.secondaryText(isDark),
+                        modifier = Modifier.padding(vertical = 16.dp),
+                    )
+                } else if (filteredApps.isEmpty()) {
+                    Text(
+                        text = "No matching installed apps found.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = OnePalette.secondaryText(isDark),
+                        modifier = Modifier.padding(vertical = 16.dp),
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 420.dp),
+                    ) {
+                        itemsIndexed(
+                            items = filteredApps,
+                            key = { _, app -> app.packageName },
+                        ) { index, app ->
+                            val isSelected = app.packageName in settings.selectedAppPackages
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onToggleAppPackage(app.packageName) }
+                                    .padding(vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                AppLetterBadge(label = app.label, packageName = app.packageName)
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = app.label,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = OnePalette.primaryText(isDark),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = app.packageName,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = OnePalette.secondaryText(isDark),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                OneSwitch(
+                                    checked = isSelected,
+                                    onCheckedChange = { onToggleAppPackage(app.packageName) },
+                                    isDark = isDark,
+                                )
+                            }
+                            if (index < filteredApps.lastIndex) {
+                                HorizontalDivider(
+                                    color = OnePalette.dividerColor(isDark),
+                                    modifier = Modifier.padding(start = 44.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

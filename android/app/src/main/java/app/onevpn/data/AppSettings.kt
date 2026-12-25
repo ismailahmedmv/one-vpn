@@ -364,7 +364,7 @@ class AppSettings(
     companion object {
         private const val PREFS_NAME = "one_vpn_settings"
         const val DEFAULT_ROUTE_ID = "auto-stealth-cn"
-        val DEFAULT_CUSTOM_RULES = listOf("home-nas.local", "192.168.10.0/24")
+        val DEFAULT_CUSTOM_RULES: List<String> = emptyList()
 
         private const val KEY_THEME = "appTheme"
         private const val KEY_TUNNEL_MODE = "tunnelMode"
