@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "One VPN",
   "short_name": "One VPN",
-  "version": "0.1.0",
+  "version": "1.0.1",
   "description": "Browser proxy companion for One VPN with optional One Browser privacy shields.",
   "author": "One VPN Contributors",
   "icons": {
