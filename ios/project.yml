@@ -39,7 +39,9 @@ targets:
   OneVPNTunnel:
     type: app-extension
     platform: iOS
-    sources: [OneVPNTunnel]
+    sources:
+      - OneVPNTunnel
+      - OneVPN/Shared/TunnelCoreAdapter.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.onevpn.tunnel

@@ -129,7 +129,7 @@ class VpnSessionController(
                 endpointHost = custom.host,
                 endpointPort = custom.port,
                 protocol = custom.vpnProtocol,
-                rawCustomConfig = custom.rawConfig,
+                rawCustomConfig = settings.rawConfigFor(custom.id),
             )
         }
         val node = catalog.route(snap.selectedRouteId) ?: catalog.servers.firstOrNull()

@@ -2,6 +2,7 @@ package app.onevpn
 
 import app.onevpn.data.AppSettings
 import app.onevpn.data.InMemoryKeyValueStore
+import app.onevpn.data.InMemoryProfileSecretStore
 import app.onevpn.data.ProtocolParser
 import app.onevpn.data.RoutingRules
 import app.onevpn.data.ServerCatalog
@@ -15,6 +16,7 @@ import app.onevpn.vpn.VpnSessionController
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -54,7 +56,8 @@ class AppSettingsAndControllerTest {
     @Test
     fun settingsPersistAcrossReload() {
         val store = InMemoryKeyValueStore()
-        val settings = AppSettings(store)
+        val secrets = InMemoryProfileSecretStore()
+        val settings = AppSettings(store, secrets)
         val initialId = settings.current.anonymousId
         settings.setTheme(AppTheme.DARK)
         settings.setRoutingProfile(RoutingProfile.FULL_MASK)
@@ -68,7 +71,10 @@ class AppSettingsAndControllerTest {
         settings.addProfile(profile)
         settings.regenerateAnonymousId()
 
-        val reloaded = AppSettings(store)
+        val rawStoredProfiles = store.getString("customProfiles", null) ?: ""
+        assertFalse(rawStoredProfiles.contains("secret"))
+
+        val reloaded = AppSettings(store, secrets)
         val snap = reloaded.current
         assertEquals(AppTheme.DARK, snap.theme)
         assertEquals(RoutingProfile.FULL_MASK, snap.routingProfile)
@@ -79,8 +85,28 @@ class AppSettingsAndControllerTest {
         assertTrue(snap.blockAds)
         assertTrue(snap.blockTrackers)
         assertEquals(1, snap.customProfiles.size)
+        assertEquals("", snap.customProfiles.first().rawConfig)
+        assertEquals(profile.rawConfig, reloaded.rawConfigFor(profile.id))
         assertEquals(profile.id, snap.selectedRouteId)
         assertNotEquals(initialId, snap.anonymousId)
+
+        reloaded.removeProfile(profile)
+        assertNull(reloaded.rawConfigFor(profile.id))
+    }
+
+    @Test
+    fun legacyPlaintextProfilesMigrateToSecretStore() {
+        val store = InMemoryKeyValueStore()
+        val legacyJson = """[{"id":"legacy-1","name":"Legacy","host":"hy.example","port":8443,"vpnProtocol":"hysteria2","isFullMaskCapable":true,"rawConfig":"hy2://legacy-private@hy.example:8443#Legacy"}]"""
+        store.putString("customProfiles", legacyJson)
+
+        val secrets = InMemoryProfileSecretStore()
+        val settings = AppSettings(store, secrets)
+
+        val rewritten = store.getString("customProfiles", null) ?: ""
+        assertFalse(rewritten.contains("legacy-private"))
+        assertEquals("", settings.current.customProfiles.first().rawConfig)
+        assertEquals("hy2://legacy-private@hy.example:8443#Legacy", settings.rawConfigFor("legacy-1"))
     }
 
     @Test

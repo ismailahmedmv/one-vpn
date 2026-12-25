@@ -48,6 +48,31 @@ final class OneVPNMacSettingsTests: XCTestCase {
         XCTAssertTrue(reloaded.isAppSelected("youtube"))
         XCTAssertTrue(reloaded.customRules.contains("example.cn"))
     }
+
+    func testCustomProfileSecretsStoredOutsideUserDefaultsAndMigrated() throws {
+        let defaults = freshMacDefaults()
+        let secrets = InMemoryProfileSecretStore()
+        let settings = AppSettings(defaults: defaults, secretStore: secrets)
+        let profile = try ProtocolParser.parse("hy2://mac-secret-token@hy.example:8443#Mac-Hy2")
+        settings.addProfile(profile)
+
+        let storedJSON = String(data: try XCTUnwrap(defaults.data(forKey: "customProfiles")), encoding: .utf8) ?? ""
+        XCTAssertFalse(storedJSON.contains("mac-secret-token"))
+        XCTAssertEqual(settings.customProfiles.first?.rawConfig, "")
+        XCTAssertEqual(settings.rawConfig(for: profile.id), profile.rawConfig)
+
+        settings.removeProfile(profile)
+        XCTAssertNil(settings.rawConfig(for: profile.id))
+
+        let legacyDefaults = freshMacDefaults("legacy")
+        let legacy = try ProtocolParser.parse("hy2://legacy-mac-key@hy.example:8443#Legacy-Mac")
+        legacyDefaults.set(try JSONEncoder().encode([legacy]), forKey: "customProfiles")
+        let legacySecrets = InMemoryProfileSecretStore()
+        let migrated = AppSettings(defaults: legacyDefaults, secretStore: legacySecrets)
+        let migratedJSON = String(data: try XCTUnwrap(legacyDefaults.data(forKey: "customProfiles")), encoding: .utf8) ?? ""
+        XCTAssertFalse(migratedJSON.contains("legacy-mac-key"))
+        XCTAssertEqual(migrated.rawConfig(for: legacy.id), legacy.rawConfig)
+    }
 }
 
 final class OneVPNMacProtocolParserTests: XCTestCase {

@@ -44,6 +44,36 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertTrue(reloaded.isAppSelected("youtube"))
         XCTAssertTrue(reloaded.customRules.contains("example.cn"))
     }
+
+    func testCustomProfileSecretsStoredOutsideUserDefaults() throws {
+        let defaults = freshDefaults()
+        let secrets = InMemoryProfileSecretStore()
+        let settings = AppSettings(defaults: defaults, secretStore: secrets)
+        let profile = try ProtocolParser.parse("hy2://super-secret-pass@hy.example:8443#Private-Hy2")
+        settings.addProfile(profile)
+
+        let storedJSON = String(data: try XCTUnwrap(defaults.data(forKey: "customProfiles")), encoding: .utf8) ?? ""
+        XCTAssertFalse(storedJSON.contains("super-secret-pass"))
+        XCTAssertEqual(settings.customProfiles.first?.rawConfig, "")
+        XCTAssertEqual(settings.rawConfig(for: profile.id), "hy2://super-secret-pass@hy.example:8443#Private-Hy2")
+
+        settings.removeProfile(profile)
+        XCTAssertNil(settings.rawConfig(for: profile.id))
+    }
+
+    func testLegacyPlaintextProfilesMigrateToSecretStore() throws {
+        let defaults = freshDefaults()
+        let legacy = try ProtocolParser.parse("hy2://legacy-secret-token@hy.example:8443#Legacy")
+        defaults.set(try JSONEncoder().encode([legacy]), forKey: "customProfiles")
+
+        let secrets = InMemoryProfileSecretStore()
+        let settings = AppSettings(defaults: defaults, secretStore: secrets)
+
+        let storedJSON = String(data: try XCTUnwrap(defaults.data(forKey: "customProfiles")), encoding: .utf8) ?? ""
+        XCTAssertFalse(storedJSON.contains("legacy-secret-token"))
+        XCTAssertEqual(settings.customProfiles.first?.rawConfig, "")
+        XCTAssertEqual(settings.rawConfig(for: legacy.id), legacy.rawConfig)
+    }
 }
 
 final class ProtocolParserTests: XCTestCase {

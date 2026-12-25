@@ -33,6 +33,7 @@ final class AppSettings {
     }
 
     private let defaults: UserDefaults
+    private let secretStore: any ProfileSecretStore
 
     var theme: AppTheme {
         didSet { defaults.set(theme.rawValue, forKey: Key.theme) }
@@ -102,14 +103,16 @@ final class AppSettings {
     }
     var customProfiles: [ImportedProfile] {
         didSet {
-            if let data = try? JSONEncoder().encode(customProfiles) {
-                defaults.set(data, forKey: Key.customProfiles)
-            }
+            persistSanitizedProfiles(customProfiles)
         }
     }
 
-    init(defaults: UserDefaults = .standard) {
+    init(
+        defaults: UserDefaults = .standard,
+        secretStore: any ProfileSecretStore = KeychainProfileSecretStore()
+    ) {
         self.defaults = defaults
+        self.secretStore = secretStore
         defaults.register(defaults: [
             Key.regionalDirectBypass: true,
             Key.lanBypass: true,
@@ -157,7 +160,18 @@ final class AppSettings {
 
         if let data = defaults.data(forKey: Key.customProfiles),
            let decoded = try? JSONDecoder().decode([ImportedProfile].self, from: data) {
-            customProfiles = decoded
+            var migrated = false
+            customProfiles = decoded.map { profile in
+                if !profile.rawConfig.isEmpty {
+                    secretStore.saveSecret(profile.rawConfig, for: profile.id)
+                    migrated = true
+                    return Self.sanitized(profile)
+                }
+                return profile
+            }
+            if migrated {
+                persistSanitizedProfiles(customProfiles)
+            }
         } else {
             customProfiles = []
         }
@@ -190,16 +204,43 @@ final class AppSettings {
         customRules.removeAll { $0 == rule }
     }
 
+    func rawConfig(for profileID: String) -> String? {
+        secretStore.loadSecret(for: profileID)
+    }
+
     func addProfile(_ profile: ImportedProfile) {
-        customProfiles.insert(profile, at: 0)
+        if !profile.rawConfig.isEmpty {
+            secretStore.saveSecret(profile.rawConfig, for: profile.id)
+        }
+        customProfiles.insert(Self.sanitized(profile), at: 0)
         selectedRouteId = profile.id
     }
 
     func removeProfile(_ profile: ImportedProfile) {
+        secretStore.deleteSecret(for: profile.id)
         customProfiles.removeAll { $0.id == profile.id }
         if selectedRouteId == profile.id {
             selectedRouteId = "auto-stealth-cn"
         }
+    }
+
+    private func persistSanitizedProfiles(_ profiles: [ImportedProfile]) {
+        let stripped = profiles.map(Self.sanitized)
+        if let data = try? JSONEncoder().encode(stripped) {
+            defaults.set(data, forKey: Key.customProfiles)
+        }
+    }
+
+    private static func sanitized(_ profile: ImportedProfile) -> ImportedProfile {
+        ImportedProfile(
+            id: profile.id,
+            name: profile.name,
+            host: profile.host,
+            port: profile.port,
+            vpnProtocol: profile.vpnProtocol,
+            isFullMaskCapable: profile.isFullMaskCapable,
+            rawConfig: ""
+        )
     }
 
     static func generateAnonymousID() -> String {

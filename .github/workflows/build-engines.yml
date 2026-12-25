@@ -1,0 +1,75 @@
+name: Build non-GPL engines
+
+# Manual workflow that builds the MIT-licensed usque desktop binary
+# (Cloudflare WARP MASQUE over HTTP/3) on free standard GitHub-hosted runners.
+on:
+  workflow_dispatch:
+    inputs:
+      usque_ref:
+        description: "Git ref or tag for Diniboy1123/usque (MIT)"
+        required: false
+        default: "main"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-engines-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-usque:
+    name: usque (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            goos: linux
+            goarch: amd64
+            target: linux-amd64
+            ext: ""
+          - runner: ubuntu-latest
+            goos: windows
+            goarch: amd64
+            target: windows-amd64
+            ext: ".exe"
+          - runner: macos-15
+            goos: darwin
+            goarch: arm64
+            target: darwin-arm64
+            ext: ""
+
+    steps:
+      - name: Checkout Diniboy1123/usque (MIT)
+        uses: actions/checkout@v4
+        with:
+          repository: Diniboy1123/usque
+          ref: ${{ inputs.usque_ref || 'main' }}
+          path: usque
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: usque/go.mod
+          cache: false
+
+      - name: Build usque binary
+        working-directory: usque
+        env:
+          CGO_ENABLED: "0"
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          mkdir -p ../dist
+          go build -trimpath -ldflags="-s -w" -o "../dist/usque${{ matrix.ext }}" .
+          cp LICENSE ../dist/usque-LICENSE.txt
+
+      - name: Upload engine artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: onevpn-engine-usque-${{ matrix.target }}
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error

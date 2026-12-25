@@ -126,6 +126,7 @@ data class SettingsSnapshot(
  */
 class AppSettings(
     private val store: KeyValueStore,
+    private val secretStore: ProfileSecretStore = InMemoryProfileSecretStore(),
 ) {
     private val _state = MutableStateFlow(readSnapshot())
     val state: StateFlow<SettingsSnapshot> = _state.asStateFlow()
@@ -269,14 +270,22 @@ class AppSettings(
         update { it.copy(anonymousId = generated) }
     }
 
+    fun rawConfigFor(profileId: String): String? =
+        secretStore.getSecret(profileId)
+
     fun addProfile(profile: ImportedProfile) {
-        val updated = listOf(profile) + current.customProfiles
+        if (profile.rawConfig.isNotEmpty()) {
+            secretStore.putSecret(profile.id, profile.rawConfig)
+        }
+        val sanitized = profile.copy(rawConfig = "")
+        val updated = listOf(sanitized) + current.customProfiles
         store.putString(KEY_CUSTOM_PROFILES, encodeProfiles(updated))
-        store.putString(KEY_SELECTED_ROUTE_ID, profile.id)
-        update { it.copy(customProfiles = updated, selectedRouteId = profile.id) }
+        store.putString(KEY_SELECTED_ROUTE_ID, sanitized.id)
+        update { it.copy(customProfiles = updated, selectedRouteId = sanitized.id) }
     }
 
     fun removeProfile(profile: ImportedProfile) {
+        secretStore.deleteSecret(profile.id)
         val updated = current.customProfiles.filterNot { it.id == profile.id }
         val nextRouteId = if (current.selectedRouteId == profile.id) {
             DEFAULT_ROUTE_ID
@@ -307,7 +316,20 @@ class AppSettings(
 
         val savedProfiles = store.getString(KEY_CUSTOM_PROFILES, null)
         val customProfiles = if (savedProfiles != null) {
-            decodeProfiles(savedProfiles)
+            var migrated = false
+            val decoded = decodeProfiles(savedProfiles).map { profile ->
+                if (profile.rawConfig.isNotEmpty()) {
+                    secretStore.putSecret(profile.id, profile.rawConfig)
+                    migrated = true
+                    profile.copy(rawConfig = "")
+                } else {
+                    profile
+                }
+            }
+            if (migrated) {
+                store.putString(KEY_CUSTOM_PROFILES, encodeProfiles(decoded))
+            }
+            decoded
         } else {
             emptyList()
         }
@@ -372,7 +394,10 @@ class AppSettings(
 
         fun fromContext(context: Context): AppSettings {
             val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            return AppSettings(SharedPreferencesKeyValueStore(prefs))
+            return AppSettings(
+                store = SharedPreferencesKeyValueStore(prefs),
+                secretStore = AndroidKeystoreProfileSecretStore(context),
+            )
         }
 
         fun generateAnonymousId(): String =
@@ -403,7 +428,7 @@ class AppSettings(
                     addProperty("port", p.port)
                     addProperty("vpnProtocol", p.vpnProtocol.rawValue)
                     addProperty("isFullMaskCapable", p.isFullMaskCapable)
-                    addProperty("rawConfig", p.rawConfig)
+                    addProperty("rawConfig", "")
                 }
                 array.add(obj)
             }

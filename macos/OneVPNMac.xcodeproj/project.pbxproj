@@ -13,18 +13,22 @@
 		1A9C861B40536295700A118D /* ad-domains.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7C636D7CC86883754DB652CA /* ad-domains.txt */; };
 		2271811DC293ED2E0DE5064E /* free-bootstrap-catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = 90B8BB3B8528B34FE7D567BC /* free-bootstrap-catalog.json */; };
 		28A4B9D7974B69136AEBB916 /* tracker-domains.txt in Resources */ = {isa = PBXBuildFile; fileRef = 89A5E9CE95F30A6D89C36999 /* tracker-domains.txt */; };
+		2B7963BB6589E26BCD54CA0B /* TunnelCoreAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCFCB47E0B4D156D28204FBA /* TunnelCoreAdapter.swift */; };
 		39689691AB69B6B30D6C3FF4 /* ProtocolModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0554DCA58788FB9F3A0D18C3 /* ProtocolModels.swift */; };
 		3A0EEA78BD52FB318DDB73C2 /* ServerCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FD27B32783EE40B2ADBD572 /* ServerCatalog.swift */; };
 		3F088E3BD60F2F8D2107D280 /* OneVPNMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 986E34614D32A42D63EC6F73 /* OneVPNMacApp.swift */; };
 		472CFE05EA9DBB0CF8448224 /* MacSplitTunnelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E170C92D78BDD82CFE39D434 /* MacSplitTunnelView.swift */; };
 		4C14EFF42FE71A9755F52387 /* AppRulePacks.swift in Sources */ = {isa = PBXBuildFile; fileRef = A29846F627410E6D2D99AC75 /* AppRulePacks.swift */; };
+		50163051BEDEEACF8E30B542 /* SecureProfileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFEB0FAC4D7A045AF0E044D1 /* SecureProfileStore.swift */; };
 		593F826D0102168766FADBFE /* RoutingRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1547F612E7D43538D48BD4E3 /* RoutingRules.swift */; };
 		5B32DE5EDA7E2E1630E8DE23 /* free-bootstrap-catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = 90B8BB3B8528B34FE7D567BC /* free-bootstrap-catalog.json */; };
 		5D6F118D8046180C7013B2BE /* MacServersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7843FF48954F32D59D0700DD /* MacServersView.swift */; };
 		5D89A80EBC65D295DDF149FB /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4B6D90286DE9C329ADD6D2E /* Theme.swift */; };
 		73F4C887CEB2EA444FF3891A /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30F014369FA1777811F50228 /* AppSettings.swift */; };
 		74D274E676525DF0602D23BB /* regional-direct-domains.txt in Resources */ = {isa = PBXBuildFile; fileRef = F099AF26A2D91C7561429875 /* regional-direct-domains.txt */; };
+		751C9D2C48C73360EBBC3F6D /* SecureProfileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFEB0FAC4D7A045AF0E044D1 /* SecureProfileStore.swift */; };
 		780618469F94BEE56DD12168 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5BD7E17B3C59D2CD1D4C3BA8 /* Assets.xcassets */; };
+		7C1C30B3A6B0DB19934A24A3 /* TunnelCoreAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCFCB47E0B4D156D28204FBA /* TunnelCoreAdapter.swift */; };
 		80EA20861133298369494DA1 /* MenuBarPopoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9C25A70CD2C82F8BD8919A9 /* MenuBarPopoverView.swift */; };
 		85672B2CD5FEC59E023BA25E /* ServerCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FD27B32783EE40B2ADBD572 /* ServerCatalog.swift */; };
 		A14506F31C24730A39DCFAD5 /* ProtocolParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 754A80BEF41C34CF9333A5B6 /* ProtocolParser.swift */; };
@@ -38,6 +42,7 @@
 		E9EA98578B29C727EC202215 /* ad-domains.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7C636D7CC86883754DB652CA /* ad-domains.txt */; };
 		EA1A9E71351FDA5F4E1AC430 /* MacContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D7D7A765A8AA440798E09E4 /* MacContentView.swift */; };
 		F312A977F616801ACFDBE5DD /* VPNStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADD3720C326B4523BD39DFC4 /* VPNStore.swift */; };
+		FC5DCB243DC349301AC5CF27 /* TunnelCoreAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCFCB47E0B4D156D28204FBA /* TunnelCoreAdapter.swift */; };
 		FC7A2FE781089EBECDA81FCC /* OneVPNMacTunnel.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 73F2FF3869C09AB51F56D7A5 /* OneVPNMacTunnel.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		FDB55904E7D0853B4566287B /* PacketTunnelProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94FBF2BCCCF68B488DB8DC1A /* PacketTunnelProvider.swift */; };
 		FDE63506DE536EC3EA8F4D18 /* MacHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F92FCEA9D8DDD2DC30203939 /* MacHomeView.swift */; };
@@ -92,11 +97,13 @@
 		ADD3720C326B4523BD39DFC4 /* VPNStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VPNStore.swift; sourceTree = "<group>"; };
 		AF5C0FF0A8279C7E88259259 /* MacSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSettingsView.swift; sourceTree = "<group>"; };
 		B4B6D90286DE9C329ADD6D2E /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		BCFCB47E0B4D156D28204FBA /* TunnelCoreAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelCoreAdapter.swift; sourceTree = "<group>"; };
 		C0FE0A3BFB1FD121D3E23D07 /* OneVPNMacTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OneVPNMacTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E170C92D78BDD82CFE39D434 /* MacSplitTunnelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSplitTunnelView.swift; sourceTree = "<group>"; };
 		F099AF26A2D91C7561429875 /* regional-direct-domains.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "regional-direct-domains.txt"; sourceTree = "<group>"; };
 		F92FCEA9D8DDD2DC30203939 /* MacHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacHomeView.swift; sourceTree = "<group>"; };
 		F9C25A70CD2C82F8BD8919A9 /* MenuBarPopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarPopoverView.swift; sourceTree = "<group>"; };
+		FFEB0FAC4D7A045AF0E044D1 /* SecureProfileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecureProfileStore.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -116,7 +123,9 @@
 				0554DCA58788FB9F3A0D18C3 /* ProtocolModels.swift */,
 				754A80BEF41C34CF9333A5B6 /* ProtocolParser.swift */,
 				1547F612E7D43538D48BD4E3 /* RoutingRules.swift */,
+				FFEB0FAC4D7A045AF0E044D1 /* SecureProfileStore.swift */,
 				B4B6D90286DE9C329ADD6D2E /* Theme.swift */,
+				BCFCB47E0B4D156D28204FBA /* TunnelCoreAdapter.swift */,
 			);
 			name = Shared;
 			path = ../ios/OneVPN/Shared;
@@ -359,8 +368,10 @@
 				E010DAFF24103DD6DE8621B8 /* ProtocolModels.swift in Sources */,
 				FDFA00199A0AB70758E5B048 /* ProtocolParser.swift in Sources */,
 				593F826D0102168766FADBFE /* RoutingRules.swift in Sources */,
+				50163051BEDEEACF8E30B542 /* SecureProfileStore.swift in Sources */,
 				85672B2CD5FEC59E023BA25E /* ServerCatalog.swift in Sources */,
 				5D89A80EBC65D295DDF149FB /* Theme.swift in Sources */,
+				2B7963BB6589E26BCD54CA0B /* TunnelCoreAdapter.swift in Sources */,
 				F312A977F616801ACFDBE5DD /* VPNStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -370,6 +381,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				FDB55904E7D0853B4566287B /* PacketTunnelProvider.swift in Sources */,
+				FC5DCB243DC349301AC5CF27 /* TunnelCoreAdapter.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -383,8 +395,10 @@
 				39689691AB69B6B30D6C3FF4 /* ProtocolModels.swift in Sources */,
 				A14506F31C24730A39DCFAD5 /* ProtocolParser.swift in Sources */,
 				A19B0C2BB00B8847CFE9C0A7 /* RoutingRules.swift in Sources */,
+				751C9D2C48C73360EBBC3F6D /* SecureProfileStore.swift in Sources */,
 				3A0EEA78BD52FB318DDB73C2 /* ServerCatalog.swift in Sources */,
 				10F11AC7C4423142CD443E01 /* Theme.swift in Sources */,
+				7C1C30B3A6B0DB19934A24A3 /* TunnelCoreAdapter.swift in Sources */,
 				B83E63EBA370246AC88A5F2A /* VPNStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

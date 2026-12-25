@@ -3,26 +3,23 @@ import NetworkExtension
 
 /// Native macOS NetworkExtension packet tunnel provider for One VPN.
 ///
-/// The non-GPL engine bridge (`TunnelCoreAdapter`) is isolated below so the
-/// prebuilt `Arti` (MIT/Apache-2.0), `MASQUE`, `Xray-core` (MPL-2.0),
-/// `Hysteria 2` (MIT), and `wireguard-go` (MIT) engines plug directly into
-/// `packetFlow` while staying lean in memory.
+/// The non-GPL engine bridge (`TunnelCoreAdapter`) drives prebuilt
+/// `usque` (MIT), `Leaf` (Apache-2.0), `IPtProxy` (MIT), `Arti` (MIT/Apache-2.0),
+/// `Xray-core` (MPL-2.0), `Hysteria 2` (MIT), or `wireguard-go` (MIT) engines
+/// while staying lean in memory.
 final class PacketTunnelProvider: NEPacketTunnelProvider {
-    private var isCoreRunning = false
+    private let coreAdapter: any TunnelCoreAdapter = LocalFallbackTunnelAdapter()
 
     override func startTunnel(
         options: [String: NSObject]?,
         completionHandler: @escaping (Error?) -> Void
     ) {
-        let config = (protocolConfiguration as? NETunnelProviderProtocol)?.providerConfiguration ?? [:]
-        let tunnelMode = (config["tunnelMode"] as? String) ?? "full-tunnel"
-        let dnsServer = (config["dnsServer"] as? String) ?? "1.1.1.2"
-        let bypassLAN = (config["bypassLAN"] as? Bool) ?? true
-        let remoteAddress = (config["remoteAddress"] as? String) ?? "198.51.100.1"
-        let trafficPadding = (config["trafficPadding"] as? Bool) ?? false
-        let blockAds = (config["blockAds"] as? Bool) ?? false
-        let blockTrackers = (config["blockTrackers"] as? Bool) ?? false
-        _ = (trafficPadding, blockAds, blockTrackers)
+        let rawConfig = (protocolConfiguration as? NETunnelProviderProtocol)?.providerConfiguration ?? [:]
+        let coreConfig = TunnelCoreConfig.fromProviderConfiguration(rawConfig)
+        let tunnelMode = coreConfig.tunnelMode
+        let dnsServer = coreConfig.dnsServer
+        let bypassLAN = coreConfig.bypassLAN
+        let remoteAddress = coreConfig.remoteAddress
 
         let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: remoteAddress)
         settings.mtu = 1280
@@ -75,9 +72,12 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 completionHandler(error)
                 return
             }
-            // Hook for non-GPL TunnelCoreAdapter (Arti / MASQUE / Xray-core / Hysteria 2 / wireguard-go).
-            self?.isCoreRunning = true
-            completionHandler(nil)
+            do {
+                try self?.coreAdapter.start(with: coreConfig)
+                completionHandler(nil)
+            } catch {
+                completionHandler(error)
+            }
         }
     }
 
@@ -85,7 +85,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         with reason: NEProviderStopReason,
         completionHandler: @escaping () -> Void
     ) {
-        isCoreRunning = false
+        coreAdapter.stop()
         completionHandler()
     }
 
@@ -93,7 +93,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         _ messageData: Data,
         completionHandler: ((Data?) -> Void)?
     ) {
-        let status = isCoreRunning ? "running" : "stopped"
+        let status = coreAdapter.isRunning ? "running" : "stopped"
         completionHandler?(Data(status.utf8))
     }
 

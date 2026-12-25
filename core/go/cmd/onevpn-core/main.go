@@ -15,6 +15,7 @@ import (
 
 	"github.com/ismailahmedmv/one-vpn/core/go/pkg/config"
 	"github.com/ismailahmedmv/one-vpn/core/go/pkg/daemon"
+	"github.com/ismailahmedmv/one-vpn/core/go/pkg/engines"
 )
 
 func main() {
@@ -22,6 +23,7 @@ func main() {
 		showUI      = flag.Bool("ui", false, "Serve the Liquid Glass desktop console on --control-addr and open it in the browser")
 		noOpen      = flag.Bool("no-open", false, "Do not auto-open the browser when --ui is enabled")
 		uiDir       = flag.String("ui-dir", "", "Optional directory containing a custom desktop index.html (falls back to embedded UI)")
+		enginesDir  = flag.String("engines-dir", "", "Optional directory containing non-GPL engine binaries (usque, arti, xray, hysteria)")
 		modeFlag    = flag.String("mode", string(config.ModeOff), "Initial VPN mode: off, dns, speed, or mask")
 		proxyAddr   = flag.String("proxy-addr", daemon.DefaultProxyAddr, "Loopback HTTP CONNECT and SOCKS5 proxy listen address")
 		controlAddr = flag.String("control-addr", daemon.DefaultControlAddr, "Loopback control HTTP API listen address")
@@ -40,12 +42,15 @@ func main() {
 		os.Exit(2)
 	}
 
+	registry, discovered := engines.BuildDefaultRegistry(*enginesDir)
+
 	d, err := daemon.New(daemon.Options{
 		ControlAddr: *controlAddr,
 		ProxyAddr:   *proxyAddr,
 		InitialMode: initialMode,
 		ServeUI:     *showUI,
 		UIDir:       *uiDir,
+		Registry:    registry,
 	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "onevpn-core: %v\n", err)
@@ -60,8 +65,13 @@ func main() {
 		os.Exit(1)
 	}
 
+	engineNames := make([]string, 0, len(discovered))
+	for _, info := range discovered {
+		engineNames = append(engineNames, fmt.Sprintf("%s (%s)", info.Name, info.License))
+	}
 	fmt.Printf("One VPN Core %s started\n", daemon.Version)
 	fmt.Printf("  Mode:        %s\n", initialMode)
+	fmt.Printf("  Engines:     %s\n", strings.Join(engineNames, ", "))
 	fmt.Printf("  Proxy:       http://%s (HTTP CONNECT + SOCKS5)\n", d.ProxyAddr())
 	fmt.Printf("  Control API: http://%s/api/status\n", d.ControlAddr())
 	if *showUI {

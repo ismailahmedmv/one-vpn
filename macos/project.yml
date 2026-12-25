@@ -13,6 +13,8 @@ targets:
       - path: ../ios/OneVPN/Shared/ProtocolParser.swift
       - path: ../ios/OneVPN/Shared/AppRulePacks.swift
       - path: ../ios/OneVPN/Shared/RoutingRules.swift
+      - path: ../ios/OneVPN/Shared/SecureProfileStore.swift
+      - path: ../ios/OneVPN/Shared/TunnelCoreAdapter.swift
       - path: ../ios/OneVPN/Shared/Theme.swift
       - path: ../ios/OneVPN/Settings/AppSettings.swift
       - path: ../ios/OneVPN/VPN/ServerCatalog.swift
@@ -49,6 +51,7 @@ targets:
     platform: macOS
     sources:
       - path: OneVPNMacTunnel
+      - path: ../ios/OneVPN/Shared/TunnelCoreAdapter.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.onevpn.mac.tunnel
@@ -80,6 +83,8 @@ targets:
       - path: ../ios/OneVPN/Shared/ProtocolParser.swift
       - path: ../ios/OneVPN/Shared/AppRulePacks.swift
       - path: ../ios/OneVPN/Shared/RoutingRules.swift
+      - path: ../ios/OneVPN/Shared/SecureProfileStore.swift
+      - path: ../ios/OneVPN/Shared/TunnelCoreAdapter.swift
       - path: ../ios/OneVPN/Shared/Theme.swift
       - path: ../ios/OneVPN/Settings/AppSettings.swift
       - path: ../ios/OneVPN/VPN/ServerCatalog.swift
