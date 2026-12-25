@@ -20,3 +20,8 @@ core/target/
 *.jks
 *.keystore
 *.pass
+
+# Firebase project config stays local (never committed to public repo)
+.firebaserc
+ios/OneVPN/Resources/GoogleService-Info.plist
+android/app/google-services.json

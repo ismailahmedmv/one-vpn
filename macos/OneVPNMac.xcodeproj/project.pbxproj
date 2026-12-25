@@ -14,6 +14,8 @@
 		2271811DC293ED2E0DE5064E /* free-bootstrap-catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = 90B8BB3B8528B34FE7D567BC /* free-bootstrap-catalog.json */; };
 		28A4B9D7974B69136AEBB916 /* tracker-domains.txt in Resources */ = {isa = PBXBuildFile; fileRef = 89A5E9CE95F30A6D89C36999 /* tracker-domains.txt */; };
 		2B7963BB6589E26BCD54CA0B /* TunnelCoreAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCFCB47E0B4D156D28204FBA /* TunnelCoreAdapter.swift */; };
+		2D86DF2AF9F38B4ABB15694E /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 66647C27674CF95EDE359291 /* GoogleService-Info.plist */; };
+		3388D6FC81CD4AAA9F2DCE0A /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 66647C27674CF95EDE359291 /* GoogleService-Info.plist */; };
 		39689691AB69B6B30D6C3FF4 /* ProtocolModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0554DCA58788FB9F3A0D18C3 /* ProtocolModels.swift */; };
 		3A0EEA78BD52FB318DDB73C2 /* ServerCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FD27B32783EE40B2ADBD572 /* ServerCatalog.swift */; };
 		3F088E3BD60F2F8D2107D280 /* OneVPNMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 986E34614D32A42D63EC6F73 /* OneVPNMacApp.swift */; };
@@ -31,6 +33,8 @@
 		7C1C30B3A6B0DB19934A24A3 /* TunnelCoreAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCFCB47E0B4D156D28204FBA /* TunnelCoreAdapter.swift */; };
 		80EA20861133298369494DA1 /* MenuBarPopoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9C25A70CD2C82F8BD8919A9 /* MenuBarPopoverView.swift */; };
 		85672B2CD5FEC59E023BA25E /* ServerCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FD27B32783EE40B2ADBD572 /* ServerCatalog.swift */; };
+		92B095986AD8B7150628A853 /* FirebaseAnonymousAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF80BBFA20C6412C9BC6F26E /* FirebaseAnonymousAuth.swift */; };
+		9D792D8210F49655CF70850C /* FirebaseAnonymousAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF80BBFA20C6412C9BC6F26E /* FirebaseAnonymousAuth.swift */; };
 		A14506F31C24730A39DCFAD5 /* ProtocolParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 754A80BEF41C34CF9333A5B6 /* ProtocolParser.swift */; };
 		A19B0C2BB00B8847CFE9C0A7 /* RoutingRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1547F612E7D43538D48BD4E3 /* RoutingRules.swift */; };
 		B43C9BBCAC23D3671B98A070 /* OneVPNMacTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 708DED8D398E78DD14E321E1 /* OneVPNMacTests.swift */; };
@@ -83,6 +87,7 @@
 		30F014369FA1777811F50228 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		3541756A412E328AF66B61BC /* OneVPNMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OneVPNMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5BD7E17B3C59D2CD1D4C3BA8 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		66647C27674CF95EDE359291 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 		708DED8D398E78DD14E321E1 /* OneVPNMacTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OneVPNMacTests.swift; sourceTree = "<group>"; };
 		73F2FF3869C09AB51F56D7A5 /* OneVPNMacTunnel.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = OneVPNMacTunnel.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		754A80BEF41C34CF9333A5B6 /* ProtocolParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtocolParser.swift; sourceTree = "<group>"; };
@@ -98,6 +103,7 @@
 		AF5C0FF0A8279C7E88259259 /* MacSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSettingsView.swift; sourceTree = "<group>"; };
 		B4B6D90286DE9C329ADD6D2E /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		BCFCB47E0B4D156D28204FBA /* TunnelCoreAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelCoreAdapter.swift; sourceTree = "<group>"; };
+		BF80BBFA20C6412C9BC6F26E /* FirebaseAnonymousAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirebaseAnonymousAuth.swift; sourceTree = "<group>"; };
 		C0FE0A3BFB1FD121D3E23D07 /* OneVPNMacTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OneVPNMacTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E170C92D78BDD82CFE39D434 /* MacSplitTunnelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSplitTunnelView.swift; sourceTree = "<group>"; };
 		F099AF26A2D91C7561429875 /* regional-direct-domains.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "regional-direct-domains.txt"; sourceTree = "<group>"; };
@@ -120,6 +126,7 @@
 			isa = PBXGroup;
 			children = (
 				A29846F627410E6D2D99AC75 /* AppRulePacks.swift */,
+				BF80BBFA20C6412C9BC6F26E /* FirebaseAnonymousAuth.swift */,
 				0554DCA58788FB9F3A0D18C3 /* ProtocolModels.swift */,
 				754A80BEF41C34CF9333A5B6 /* ProtocolParser.swift */,
 				1547F612E7D43538D48BD4E3 /* RoutingRules.swift */,
@@ -192,6 +199,7 @@
 			children = (
 				7C636D7CC86883754DB652CA /* ad-domains.txt */,
 				90B8BB3B8528B34FE7D567BC /* free-bootstrap-catalog.json */,
+				66647C27674CF95EDE359291 /* GoogleService-Info.plist */,
 				F099AF26A2D91C7561429875 /* regional-direct-domains.txt */,
 				89A5E9CE95F30A6D89C36999 /* tracker-domains.txt */,
 			);
@@ -330,6 +338,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				3388D6FC81CD4AAA9F2DCE0A /* GoogleService-Info.plist in Resources */,
 				1A9C861B40536295700A118D /* ad-domains.txt in Resources */,
 				5B32DE5EDA7E2E1630E8DE23 /* free-bootstrap-catalog.json in Resources */,
 				D459F5D3CB81BDAC9DFF3FA5 /* regional-direct-domains.txt in Resources */,
@@ -342,6 +351,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				780618469F94BEE56DD12168 /* Assets.xcassets in Resources */,
+				2D86DF2AF9F38B4ABB15694E /* GoogleService-Info.plist in Resources */,
 				E9EA98578B29C727EC202215 /* ad-domains.txt in Resources */,
 				2271811DC293ED2E0DE5064E /* free-bootstrap-catalog.json in Resources */,
 				74D274E676525DF0602D23BB /* regional-direct-domains.txt in Resources */,
@@ -358,6 +368,7 @@
 			files = (
 				C29870F35E597D9991A6436C /* AppRulePacks.swift in Sources */,
 				03FFBF277D70BD4A85735BE3 /* AppSettings.swift in Sources */,
+				92B095986AD8B7150628A853 /* FirebaseAnonymousAuth.swift in Sources */,
 				EA1A9E71351FDA5F4E1AC430 /* MacContentView.swift in Sources */,
 				FDE63506DE536EC3EA8F4D18 /* MacHomeView.swift in Sources */,
 				5D6F118D8046180C7013B2BE /* MacServersView.swift in Sources */,
@@ -391,6 +402,7 @@
 			files = (
 				4C14EFF42FE71A9755F52387 /* AppRulePacks.swift in Sources */,
 				73F4C887CEB2EA444FF3891A /* AppSettings.swift in Sources */,
+				9D792D8210F49655CF70850C /* FirebaseAnonymousAuth.swift in Sources */,
 				B43C9BBCAC23D3671B98A070 /* OneVPNMacTests.swift in Sources */,
 				39689691AB69B6B30D6C3FF4 /* ProtocolModels.swift in Sources */,
 				A14506F31C24730A39DCFAD5 /* ProtocolParser.swift in Sources */,

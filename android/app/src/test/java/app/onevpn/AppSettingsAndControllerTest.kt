@@ -1,6 +1,9 @@
 package app.onevpn
 
 import app.onevpn.data.AppSettings
+import app.onevpn.data.FirebaseAnonymousAuthException
+import app.onevpn.data.FirebaseAnonymousAuthService
+import app.onevpn.data.FirebaseHttpClient
 import app.onevpn.data.InMemoryKeyValueStore
 import app.onevpn.data.InMemoryProfileSecretStore
 import app.onevpn.data.ProtocolParser
@@ -107,6 +110,35 @@ class AppSettingsAndControllerTest {
         assertFalse(rewritten.contains("legacy-private"))
         assertEquals("", settings.current.customProfiles.first().rawConfig)
         assertEquals("hy2://legacy-private@hy.example:8443#Legacy", settings.rawConfigFor("legacy-1"))
+    }
+
+    @Test
+    fun firebaseAnonymousAuthStoresSecretsAndSignsOut() {
+        val mockClient = object : FirebaseHttpClient {
+            override fun postJson(url: String, body: String): Pair<Int, String> {
+                assertTrue(url.startsWith("https://identitytoolkit.googleapis.com/v1/accounts:signUp"))
+                return 200 to """{"localId":"android-anon-1","refreshToken":"android-refresh-2"}"""
+            }
+        }
+        val secrets = InMemoryProfileSecretStore()
+        val unconfigured = FirebaseAnonymousAuthService(secrets, mockClient) { null }
+        assertFalse(unconfigured.isConfigured)
+        val threwNotConfigured = try {
+            unconfigured.signInAnonymously()
+            false
+        } catch (_: FirebaseAnonymousAuthException.NotConfigured) {
+            true
+        }
+        assertTrue(threwNotConfigured)
+
+        val service = FirebaseAnonymousAuthService(secrets, mockClient) { "test-api-key" }
+        val session = service.signInAnonymously()
+        assertEquals("android-anon-1", session.uid)
+        assertEquals("android-refresh-2", session.refreshToken)
+        assertEquals(session, service.currentSession)
+
+        service.signOut()
+        assertNull(service.currentSession)
     }
 
     @Test

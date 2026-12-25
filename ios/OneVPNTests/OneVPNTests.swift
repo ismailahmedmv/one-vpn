@@ -74,6 +74,35 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(settings.customProfiles.first?.rawConfig, "")
         XCTAssertEqual(settings.rawConfig(for: legacy.id), legacy.rawConfig)
     }
+
+    func testFirebaseAnonymousAuthStoresSecretsAndSignsOut() async throws {
+        struct MockClient: FirebaseHTTPClient {
+            func postJSON(url: URL, body: Data) async throws -> (Data, Int) {
+                XCTAssertEqual(url.host, "identitytoolkit.googleapis.com")
+                let json = #"{"localId":"anon-uid-123","refreshToken":"anon-refresh-456"}"#
+                return (Data(json.utf8), 200)
+            }
+        }
+
+        let secrets = InMemoryProfileSecretStore()
+        let unconfigured = FirebaseAnonymousAuthService(secretStore: secrets, httpClient: MockClient(), apiKeyProvider: { nil })
+        XCTAssertFalse(unconfigured.isConfigured)
+        do {
+            _ = try await unconfigured.signInAnonymously()
+            XCTFail("Expected notConfigured error")
+        } catch let error as FirebaseAnonymousAuthError {
+            XCTAssertEqual(error, .notConfigured)
+        }
+
+        let service = FirebaseAnonymousAuthService(secretStore: secrets, httpClient: MockClient(), apiKeyProvider: { "test-api-key" })
+        let session = try await service.signInAnonymously()
+        XCTAssertEqual(session.uid, "anon-uid-123")
+        XCTAssertEqual(session.refreshToken, "anon-refresh-456")
+        XCTAssertEqual(service.currentSession, session)
+
+        service.signOut()
+        XCTAssertNil(service.currentSession)
+    }
 }
 
 final class ProtocolParserTests: XCTestCase {

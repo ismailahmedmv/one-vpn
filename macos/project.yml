@@ -14,6 +14,7 @@ targets:
       - path: ../ios/OneVPN/Shared/AppRulePacks.swift
       - path: ../ios/OneVPN/Shared/RoutingRules.swift
       - path: ../ios/OneVPN/Shared/SecureProfileStore.swift
+      - path: ../ios/OneVPN/Shared/FirebaseAnonymousAuth.swift
       - path: ../ios/OneVPN/Shared/TunnelCoreAdapter.swift
       - path: ../ios/OneVPN/Shared/Theme.swift
       - path: ../ios/OneVPN/Settings/AppSettings.swift
@@ -84,6 +85,7 @@ targets:
       - path: ../ios/OneVPN/Shared/AppRulePacks.swift
       - path: ../ios/OneVPN/Shared/RoutingRules.swift
       - path: ../ios/OneVPN/Shared/SecureProfileStore.swift
+      - path: ../ios/OneVPN/Shared/FirebaseAnonymousAuth.swift
       - path: ../ios/OneVPN/Shared/TunnelCoreAdapter.swift
       - path: ../ios/OneVPN/Shared/Theme.swift
       - path: ../ios/OneVPN/Settings/AppSettings.swift

@@ -73,6 +73,22 @@ final class OneVPNMacSettingsTests: XCTestCase {
         XCTAssertFalse(migratedJSON.contains("legacy-mac-key"))
         XCTAssertEqual(migrated.rawConfig(for: legacy.id), legacy.rawConfig)
     }
+
+    func testFirebaseAnonymousAuthUsesSecretStore() async throws {
+        struct MockClient: FirebaseHTTPClient {
+            func postJSON(url: URL, body: Data) async throws -> (Data, Int) {
+                let json = #"{"localId":"mac-anon-1","refreshToken":"mac-refresh-2"}"#
+                return (Data(json.utf8), 200)
+            }
+        }
+        let secrets = InMemoryProfileSecretStore()
+        let service = FirebaseAnonymousAuthService(secretStore: secrets, httpClient: MockClient(), apiKeyProvider: { "test-key" })
+        let session = try await service.signInAnonymously()
+        XCTAssertEqual(session.uid, "mac-anon-1")
+        XCTAssertEqual(service.currentSession, session)
+        service.signOut()
+        XCTAssertNil(service.currentSession)
+    }
 }
 
 final class OneVPNMacProtocolParserTests: XCTestCase {
