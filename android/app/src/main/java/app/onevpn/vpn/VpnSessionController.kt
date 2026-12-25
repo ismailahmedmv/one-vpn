@@ -20,6 +20,7 @@ data class ResolvedRouteTarget(
     val rawCustomConfig: String?,
     val exitCountry: String = "",
     val useTor: Boolean = false,
+    val isCustomProfile: Boolean = false,
 )
 
 /**
@@ -132,6 +133,7 @@ class VpnSessionController(
                 endpointPort = custom.port,
                 protocol = custom.vpnProtocol,
                 rawCustomConfig = settings.rawConfigFor(custom.id),
+                isCustomProfile = true,
             )
         }
         val node = catalog.route(snap.selectedRouteId) ?: catalog.servers.firstOrNull()

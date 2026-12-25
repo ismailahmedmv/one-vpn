@@ -234,7 +234,8 @@ final class VPNStore {
             host: host,
             rawCustomConfig: customRaw,
             exitCountry: exitCountry,
-            useTor: useTor
+            useTor: useTor,
+            isCustomProfile: customProfile != nil
         )
         #endif
     }
@@ -420,7 +421,8 @@ final class VPNStore {
         host: String,
         rawCustomConfig: String? = nil,
         exitCountry: String = "",
-        useTor: Bool = false
+        useTor: Bool = false,
+        isCustomProfile: Bool = false
     ) {
         switchGeneration += 1
         let generation = switchGeneration
@@ -460,13 +462,15 @@ final class VPNStore {
                     "remoteAddress": host,
                     "rawCustomConfig": rawCustomConfig ?? "",
                     "exitCountry": exitCountry,
-                    "useTor": useTor
+                    "useTor": useTor,
+                    "isCustomProfile": isCustomProfile
                 ]
                 proto.disconnectOnSleep = false
                 // Disable includeAllNetworks on Tor routes so Arti's tokio sockets
                 // can refresh guard/directory circuits over the physical interface while
                 // 0.0.0.0/0 + ::/0 still routes all user traffic through Tor.
                 proto.includeAllNetworks = (self.settings.tunnelMode == .fullTunnel && self.settings.killSwitch && !useTor && exitCountry.isEmpty)
+                proto.enforceRoutes = (self.settings.tunnelMode == .fullTunnel) && !proto.includeAllNetworks
                 proto.excludeLocalNetworks = self.settings.lanBypass
                 #if os(iOS)
                 proto.excludeAPNs = true

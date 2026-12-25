@@ -89,6 +89,12 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                             routeAllTraffic: true,
                             completionHandler: completionHandler
                         )
+                    } else if coreConfig.isCustomProfile || coreConfig.rawCustomConfig != nil {
+                        throw NSError(
+                            domain: "app.onevpn.mac.tunnel",
+                            code: 10,
+                            userInfo: [NSLocalizedDescriptionKey: "Unsupported or incomplete custom profile configuration."]
+                        )
                     } else {
                         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
                         try FileManager.default.createDirectory(at: appSupport, withIntermediateDirectories: true)
@@ -134,6 +140,28 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             return
         }
         #endif
+
+        guard tunnelMode == "dns-only" else {
+            let err = NSError(
+                domain: "app.onevpn.mac.tunnel",
+                code: 9,
+                userInfo: [NSLocalizedDescriptionKey: "Full-tunnel engine missing from this build."]
+            )
+            TunnelStatusStore.write(
+                TunnelStatusSnapshot(
+                    state: "error",
+                    mode: tunnelMode,
+                    profile: coreConfig.routingProfile,
+                    engine: "unavailable",
+                    endpoint: remoteAddress,
+                    assignedIPv4: "",
+                    lastError: err.localizedDescription,
+                    updatedAt: Date()
+                )
+            )
+            completionHandler(err)
+            return
+        }
 
         applyNetworkSettingsAndStart(
             coreConfig: coreConfig,

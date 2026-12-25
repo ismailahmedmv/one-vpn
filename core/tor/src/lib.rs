@@ -168,9 +168,13 @@ impl TorSocksServer {
                 .build()
                 .map_err(|e| format!("build TorClientConfig: {e}"))?;
 
-            let tor_client = TorClient::create_bootstrapped(cfg)
-                .await
-                .map_err(|e| format!("bootstrap Arti Tor client: {e}"))?;
+            let tor_client = tokio::time::timeout(
+                Duration::from_secs(45),
+                TorClient::create_bootstrapped(cfg),
+            )
+            .await
+            .map_err(|_| "Tor bootstrap timed out after 45s".to_string())?
+            .map_err(|e| format!("bootstrap Arti Tor client: {e}"))?;
 
             Ok::<_, String>((listener, port, tor_client))
         })?;
@@ -214,6 +218,7 @@ impl TorSocksServer {
                     }
                     running_loop.store(false, Ordering::SeqCst);
                 });
+                rt.shutdown_timeout(Duration::from_secs(2));
             })
             .map_err(|e| format!("spawn Tor loop thread: {e}"))?;
 
@@ -286,8 +291,13 @@ async fn handle_socks5_conn(
         }
     };
 
+    let mut stream_prefs = (*prefs).clone();
+    if target.host.parse::<Ipv6Addr>().is_ok() {
+        stream_prefs.ipv6_only();
+    }
+
     let tor_stream = match tor_client
-        .connect_with_prefs((target.host.as_str(), target.port), &prefs)
+        .connect_with_prefs((target.host.as_str(), target.port), &stream_prefs)
         .await
     {
         Ok(s) => s,

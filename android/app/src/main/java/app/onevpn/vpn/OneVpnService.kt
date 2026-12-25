@@ -41,7 +41,10 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 class OneVpnService : VpnService() {
 
+    @Volatile
     private var tunnelInterface: ParcelFileDescriptor? = null
+
+    @Volatile
     private var coreAdapter: TunnelCoreAdapter? = null
     private val startExecutor = Executors.newSingleThreadExecutor()
     private val startGeneration = AtomicInteger(0)
@@ -143,6 +146,9 @@ class OneVpnService : VpnService() {
                     target.protocol == VPNProtocol.WIREGUARD &&
                     !target.rawCustomConfig.isNullOrBlank() &&
                     WireGuardTunnelAdapter.isAvailable()
+                if (target.isCustomProfile && !useWireGuardByo && stop != MasterStop.DNS_ONLY) {
+                    throw IllegalStateException("Unsupported or incomplete custom profile configuration.")
+                }
                 val useUsqueMasque = !useTorExit &&
                     !useWireGuardByo &&
                     (stop != MasterStop.DNS_ONLY) &&
@@ -169,6 +175,10 @@ class OneVpnService : VpnService() {
                 val tun = builder.establish()
                     ?: throw IllegalStateException("VPN permission not granted or tunnel interface unavailable.")
                 tunnelInterface = tun
+                if (startGeneration.get() != gen) {
+                    closeTunnelResources()
+                    return@execute
+                }
 
                 val adapter: TunnelCoreAdapter = when {
                     useTorExit -> TorSocksTunnelAdapter(
@@ -219,6 +229,10 @@ class OneVpnService : VpnService() {
                     tunFd = tun.fd,
                 )
                 adapter.start(coreConfig, rules).getOrThrow()
+                if (startGeneration.get() != gen) {
+                    closeTunnelResources()
+                    return@execute
+                }
 
                 val transportLabel = when {
                     stop == MasterStop.DNS_ONLY -> "Encrypted DoH"
@@ -243,10 +257,10 @@ class OneVpnService : VpnService() {
                 OneVpnTileService.requestRefresh(this)
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to start VPN ($stop)", t)
+                closeTunnelResources()
                 if (startGeneration.get() == gen) {
                     val msg = t.message?.ifBlank { null } ?: t.javaClass.simpleName
                     lastErrorMessage = msg
-                    closeTunnelResources()
                     OneVpnRuntime.publish(
                         state = ConnectionState.Error(msg),
                         stop = MasterStop.OFF,
@@ -277,7 +291,7 @@ class OneVpnService : VpnService() {
             .addAddress(ipv4Address, 32)
             .setBlocking(enforceKillSwitch)
 
-        if (!enforceKillSwitch) {
+        if (!routeAllTraffic) {
             builder.allowBypass()
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

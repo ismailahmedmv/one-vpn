@@ -295,7 +295,8 @@ final class VPNStore {
             host: host,
             rawCustomConfig: customRaw,
             exitCountry: exitCountry,
-            useTor: useTor
+            useTor: useTor,
+            isCustomProfile: customProfile != nil
         )
     }
 
@@ -426,7 +427,8 @@ final class VPNStore {
         host: String,
         rawCustomConfig: String? = nil,
         exitCountry: String = "",
-        useTor: Bool = false
+        useTor: Bool = false,
+        isCustomProfile: Bool = false
     ) {
         let bundleID = Self.tunnelBundleIdentifier
         switchGeneration += 1
@@ -467,10 +469,12 @@ final class VPNStore {
                     "remoteAddress": host,
                     "rawCustomConfig": rawCustomConfig ?? "",
                     "exitCountry": exitCountry,
-                    "useTor": useTor
+                    "useTor": useTor,
+                    "isCustomProfile": isCustomProfile
                 ]
                 proto.disconnectOnSleep = false
                 proto.includeAllNetworks = (self.settings.tunnelMode == .fullTunnel) && self.settings.killSwitch && !useTor && exitCountry.isEmpty
+                proto.enforceRoutes = (self.settings.tunnelMode == .fullTunnel) && !proto.includeAllNetworks
                 proto.excludeLocalNetworks = self.settings.lanBypass
 
                 manager.protocolConfiguration = proto

@@ -48,10 +48,53 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 startWireGuardTunnel(coreConfig: coreConfig, rawConf: rawConf, dnsServer: dnsServer, bypassLAN: bypassLAN, completionHandler: completionHandler)
                 return
             }
+            if coreConfig.isCustomProfile || coreConfig.rawCustomConfig != nil {
+                let err = NSError(
+                    domain: "app.onevpn.tunnel",
+                    code: 10,
+                    userInfo: [NSLocalizedDescriptionKey: "Unsupported or incomplete custom profile configuration."]
+                )
+                TunnelStatusStore.write(
+                    TunnelStatusSnapshot(
+                        state: "error",
+                        mode: coreConfig.tunnelMode,
+                        profile: coreConfig.routingProfile,
+                        engine: "custom",
+                        endpoint: coreConfig.remoteAddress,
+                        assignedIPv4: "",
+                        lastError: err.localizedDescription,
+                        updatedAt: Date()
+                    )
+                )
+                completionHandler(err)
+                return
+            }
             startMasqueTunnel(coreConfig: coreConfig, dnsServer: dnsServer, bypassLAN: bypassLAN, completionHandler: completionHandler)
             return
         }
         #endif
+
+        guard tunnelMode == "dns-only" else {
+            let err = NSError(
+                domain: "app.onevpn.tunnel",
+                code: 9,
+                userInfo: [NSLocalizedDescriptionKey: "Full-tunnel engine missing from this build."]
+            )
+            TunnelStatusStore.write(
+                TunnelStatusSnapshot(
+                    state: "error",
+                    mode: coreConfig.tunnelMode,
+                    profile: coreConfig.routingProfile,
+                    engine: "unavailable",
+                    endpoint: coreConfig.remoteAddress,
+                    assignedIPv4: "",
+                    lastError: err.localizedDescription,
+                    updatedAt: Date()
+                )
+            )
+            completionHandler(err)
+            return
+        }
 
         applyNetworkSettingsAndStart(
             coreConfig: coreConfig,

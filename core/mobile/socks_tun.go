@@ -33,7 +33,7 @@ const (
 	socksTunNICID        tcpip.NICID = 1
 	socksTunDialTimeout              = 30 * time.Second
 	socksTunDNSMaxBytes              = 4096
-	socksTunMaxInflight              = 128
+	socksTunMaxInflight              = 512
 )
 
 var socksTunDoHEndpoints = []string{
@@ -178,25 +178,30 @@ func startSocksTun(
 
 	fwd := tcp.NewForwarder(netStack, 0, socksTunMaxInflight, func(r *tcp.ForwarderRequest) {
 		id := r.ID()
+		targetAddr := net.JoinHostPort(id.LocalAddress.String(), strconv.Itoa(int(id.LocalPort)))
+
+		// Dial SOCKS5 before completing the client TCP handshake so Happy Eyeballs
+		// sees unreachable IPv6 destinations fail immediately and falls back to IPv4.
+		dialCtx, dialCancel := context.WithTimeout(ctx, socksTunDialTimeout)
+		remoteConn, err := dialSOCKS5(dialCtx, socksAddr, targetAddr)
+		dialCancel()
+		if err != nil {
+			r.Complete(true)
+			return
+		}
+
 		var wq waiter.Queue
 		ep, tcpipErr := r.CreateEndpoint(&wq)
 		if tcpipErr != nil {
+			_ = remoteConn.Close()
 			r.Complete(true)
 			return
 		}
 		r.Complete(false)
 
-		targetAddr := net.JoinHostPort(id.LocalAddress.String(), strconv.Itoa(int(id.LocalPort)))
 		clientConn := gonet.NewTCPConn(&wq, ep)
-
 		go func() {
 			defer clientConn.Close()
-			dialCtx, dialCancel := context.WithTimeout(ctx, socksTunDialTimeout)
-			remoteConn, err := dialSOCKS5(dialCtx, socksAddr, targetAddr)
-			dialCancel()
-			if err != nil {
-				return
-			}
 			defer remoteConn.Close()
 			relayBidirectional(clientConn, remoteConn)
 		}()
