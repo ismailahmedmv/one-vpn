@@ -8,10 +8,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
 import android.net.IpPrefix
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import app.onevpn.MainActivity
@@ -43,6 +45,9 @@ class OneVpnService : VpnService() {
     private var coreAdapter: TunnelCoreAdapter? = null
     private val startExecutor = Executors.newSingleThreadExecutor()
     private val startGeneration = AtomicInteger(0)
+
+    @Volatile
+    private var lastErrorMessage: String? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -83,12 +88,13 @@ class OneVpnService : VpnService() {
     }
 
     override fun onDestroy() {
-        stopTunnel()
+        stopTunnel(preserveError = lastErrorMessage != null)
         startExecutor.shutdownNow()
         super.onDestroy()
     }
 
     private fun startTunnel(stop: MasterStop) {
+        lastErrorMessage = null
         val gen = startGeneration.incrementAndGet()
         val settings = AppSettings.fromContext(this)
         val catalog = ServerCatalog.fromAssets(assets)
@@ -146,6 +152,9 @@ class OneVpnService : VpnService() {
                     null
                 }
                 val tunnelInfo = if (useUsqueMasque) {
+                    val activeDnsCsv = readActiveNetworkDnsCsv()
+                    UsqueMasqueTunnelAdapter.configureAndroidNet(activeDnsCsv)
+                    Log.i(TAG, "Registering WARP device (dns=${activeDnsCsv.ifBlank { "default" }})")
                     UsqueMasqueTunnelAdapter.ensureRegistered(usqueConfigPath, "One VPN Android").getOrThrow()
                 } else {
                     null
@@ -221,10 +230,13 @@ class OneVpnService : VpnService() {
                 )
                 OneVpnTileService.requestRefresh(this)
             } catch (t: Throwable) {
+                Log.e(TAG, "Failed to start VPN ($stop)", t)
                 if (startGeneration.get() == gen) {
+                    val msg = t.message?.ifBlank { null } ?: t.javaClass.simpleName
+                    lastErrorMessage = msg
                     closeTunnelResources()
                     OneVpnRuntime.publish(
-                        state = ConnectionState.Error(t.message ?: "Unable to establish VPN tunnel."),
+                        state = ConnectionState.Error(msg),
                         stop = MasterStop.OFF,
                     )
                     stopForegroundCompat()
@@ -352,10 +364,21 @@ class OneVpnService : VpnService() {
             false
         }
 
-    private fun stopTunnel() {
+    private fun readActiveNetworkDnsCsv(): String =
+        runCatching {
+            val cm = getSystemService(ConnectivityManager::class.java) ?: return@runCatching ""
+            val network = cm.activeNetwork ?: return@runCatching ""
+            val lp = cm.getLinkProperties(network) ?: return@runCatching ""
+            lp.dnsServers.mapNotNull { it.hostAddress }.joinToString(",")
+        }.getOrDefault("")
+
+    private fun stopTunnel(preserveError: Boolean = false) {
         startGeneration.incrementAndGet()
         closeTunnelResources()
-        OneVpnRuntime.publish(ConnectionState.Disconnected, MasterStop.OFF)
+        if (!preserveError) {
+            lastErrorMessage = null
+            OneVpnRuntime.publish(ConnectionState.Disconnected, MasterStop.OFF)
+        }
         stopForegroundCompat()
         stopSelf()
         OneVpnTileService.requestRefresh(this)
@@ -423,6 +446,7 @@ class OneVpnService : VpnService() {
     }
 
     companion object {
+        private const val TAG = "OneVpnService"
         private const val CHANNEL_ID = "one_vpn_tunnel"
         private const val NOTIFICATION_ID = 1042
         private const val ACTION_START = "app.onevpn.action.START_VPN"

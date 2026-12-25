@@ -61,6 +61,7 @@ func EnsureRegistered(configPath string, deviceName string) (*TunnelInfo, error)
 	if strings.TrimSpace(deviceName) == "" {
 		deviceName = "One VPN"
 	}
+	ensureAndroidNetReady()
 
 	configMu.Lock()
 	defer configMu.Unlock()

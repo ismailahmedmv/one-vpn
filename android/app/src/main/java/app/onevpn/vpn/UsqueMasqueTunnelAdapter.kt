@@ -1,5 +1,6 @@
 package app.onevpn.vpn
 
+import android.util.Log
 import app.onevpn.data.RoutingRules
 import java.lang.reflect.Method
 import java.util.concurrent.atomic.AtomicBoolean
@@ -58,6 +59,7 @@ class UsqueMasqueTunnelAdapter(
             tunnelInstance = handle
             running.set(true)
         }.onFailure {
+            Log.e(TAG, "startMasqueFd failed", it)
             running.set(false)
             tunnelInstance = null
         }
@@ -82,12 +84,23 @@ class UsqueMasqueTunnelAdapter(
     }
 
     companion object {
+        private const val TAG = "UsqueMasque"
         private const val BRIDGE_CLASS_NAME = "onevpncore.Onevpncore"
 
         private fun loadBridgeClass(): Class<*>? =
             runCatching { Class.forName(BRIDGE_CLASS_NAME) }.getOrNull()
 
         fun isAvailable(): Boolean = loadBridgeClass() != null
+
+        fun configureAndroidNet(dnsCsv: String) {
+            runCatching {
+                val bridgeClass = loadBridgeClass() ?: return
+                bridgeClass.getMethod("configureAndroidNet", String::class.java)
+                    .invoke(null, dnsCsv)
+            }.onFailure {
+                Log.w(TAG, "configureAndroidNet unavailable: ${it.message}")
+            }
+        }
 
         fun ensureRegistered(configPath: String, deviceName: String): Result<UsqueTunnelInfo> =
             runCatching {
@@ -107,6 +120,8 @@ class UsqueMasqueTunnelAdapter(
                     endpointV4 = (cls.getMethod("getEndpointV4").invoke(info) as? String).orEmpty(),
                     endpointH2V4 = (cls.getMethod("getEndpointH2V4").invoke(info) as? String).orEmpty(),
                 )
+            }.onFailure {
+                Log.e(TAG, "ensureRegistered failed", it)
             }
     }
 }
