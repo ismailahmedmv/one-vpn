@@ -28,12 +28,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Verify required Android signing secrets
+        id: secrets_check
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
           required=(
             ANDROID_KEYSTORE_BASE64
@@ -50,6 +52,13 @@ jobs:
           if [ "${#missing[@]}" -gt 0 ]; then
             echo "::error::Missing ${#missing[@]} required Android signing secret(s): ${missing[*]}"
             exit 1
+          fi
+          if [ -n "${GOOGLE_PLAY_SERVICE_ACCOUNT_JSON:-}" ]; then
+            echo "has_play_key=true" >> "$GITHUB_OUTPUT"
+            echo "Google Play service account key is configured; Internal testing upload enabled."
+          else
+            echo "has_play_key=false" >> "$GITHUB_OUTPUT"
+            echo "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON not set; skipping Google Play upload."
           fi
           echo "All 4 Android signing secrets are configured."
 
@@ -168,6 +177,16 @@ jobs:
               --title "One VPN $TAG (Android)" \
               --notes "Signed Android beta release (v${APP_VERSION}) built on GitHub Actions with real Cloudflare WARP MASQUE + WireGuard BYO engines. Includes direct-install signed APK (\`OneVPN-v${APP_VERSION}-release.apk\`), Google Play-ready signed App Bundle (\`OneVPN-v${APP_VERSION}-release.aab\`), and \`SHA256SUMS.txt\`."
           fi
+
+      - name: Upload AAB to Google Play Internal Testing
+        if: steps.secrets_check.outputs.has_play_key == 'true'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: app.onevpn
+          releaseFiles: ${{ runner.temp }}/release-assets/OneVPN-v${{ steps.pkg.outputs.app_version }}-release.aab
+          track: internal
+          status: completed
 
       - name: Clean up temporary keystore
         if: always()
