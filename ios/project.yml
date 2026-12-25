@@ -17,12 +17,13 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.onevpn
         CODE_SIGN_STYLE: Automatic
-        MARKETING_VERSION: "1.0.1"
-        CURRENT_PROJECT_VERSION: "3"
+        MARKETING_VERSION: "1.0.2"
+        CURRENT_PROJECT_VERSION: "4"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: "One VPN"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
+        INFOPLIST_KEY_NSCameraUsageDescription: "Scan WireGuard QR codes to import VPN profiles."
         INFOPLIST_KEY_NSFaceIDUsageDescription: "Use Face ID to lock One VPN settings and imported profiles."
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
@@ -46,8 +47,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.onevpn.tunnel
         CODE_SIGN_STYLE: Automatic
-        MARKETING_VERSION: "1.0.1"
-        CURRENT_PROJECT_VERSION: "3"
+        MARKETING_VERSION: "1.0.2"
+        CURRENT_PROJECT_VERSION: "4"
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: OneVPNTunnel/Info.plist
         SWIFT_VERSION: "5.0"
@@ -65,8 +66,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.onevpn.widgets
         CODE_SIGN_STYLE: Automatic
-        MARKETING_VERSION: "1.0.1"
-        CURRENT_PROJECT_VERSION: "3"
+        MARKETING_VERSION: "1.0.2"
+        CURRENT_PROJECT_VERSION: "4"
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: OneVPNWidgets/Info.plist
         SWIFT_VERSION: "5.0"

@@ -35,6 +35,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "stable"
+          cache: false
+
+      - name: Build macOS MASQUE engine (OneVPNCore.xcframework)
+        env:
+          GOTOOLCHAIN: auto
+        run: |
+          mkdir -p macos/Frameworks
+          cd core/mobile
+          go get -tool golang.org/x/mobile/cmd/gobind@latest
+          go mod tidy
+          go test ./...
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          gomobile init
+          gomobile bind -target=macos -o ../../macos/Frameworks/OneVPNCore.xcframework .
+          cd ../..
+          python3 tools/attach_ios_engine.py --macos
+
       - name: Generate macOS Xcode project
         working-directory: macos
         run: |

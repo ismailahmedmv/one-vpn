@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material.icons.rounded.VpnLock
@@ -311,6 +312,7 @@ private fun ImportProfileModalSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var rawInput by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var showingQrScanner by remember { mutableStateOf(false) }
 
     val filePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -357,6 +359,15 @@ private fun ImportProfileModalSheet(
                 Text("Choose .ovpn or WireGuard .conf File")
             }
 
+            FilledTonalButton(
+                onClick = { showingQrScanner = true },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.Rounded.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Scan WireGuard QR Code")
+            }
+
             OutlinedTextField(
                 value = rawInput,
                 onValueChange = {
@@ -382,6 +393,19 @@ private fun ImportProfileModalSheet(
                     text = errorMessage.orEmpty(),
                     style = MaterialTheme.typography.bodySmall,
                     color = OnePalette.DangerRed,
+                )
+            }
+
+            if (showingQrScanner) {
+                QrScannerDialog(
+                    onDismiss = { showingQrScanner = false },
+                    onScanned = { scanned ->
+                        showingQrScanner = false
+                        rawInput = scanned
+                        ProtocolParser.parse(scanned)
+                            .onSuccess { onImported(it) }
+                            .onFailure { errorMessage = it.message ?: "Invalid QR profile." }
+                    },
                 )
             }
 

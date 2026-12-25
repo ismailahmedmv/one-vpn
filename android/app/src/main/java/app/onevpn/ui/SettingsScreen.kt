@@ -40,17 +40,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.onevpn.BuildConfig
+import app.onevpn.data.AndroidKeystoreProfileSecretStore
+import app.onevpn.data.FirebaseAnonymousAuthService
 import app.onevpn.data.SettingsSnapshot
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import app.onevpn.model.AppTheme
 import app.onevpn.model.DNSProvider
 import app.onevpn.model.VPNProtocol
@@ -98,6 +105,15 @@ fun SettingsScreen(
             modifier = Modifier.padding(top = 4.dp),
         )
 
+        val context = LocalContext.current
+        val coroutineScope = rememberCoroutineScope()
+        val firebaseService = remember(context) {
+            FirebaseAnonymousAuthService(AndroidKeystoreProfileSecretStore(context))
+        }
+        var firebaseUid by remember { mutableStateOf(firebaseService.currentSession?.uid) }
+        var firebaseBusy by remember { mutableStateOf(false) }
+        var firebaseError by remember { mutableStateOf<String?>(null) }
+
         // Account
         SettingsSection(title = "ACCOUNT", footer = "Free forever. No email address, phone number, or browsing logs.", isDark = isDark) {
             Row(
@@ -131,6 +147,74 @@ fun SettingsScreen(
                 TextButton(onClick = onRegenerateId) {
                     Text("New ID", color = OnePalette.teal(isDark), fontWeight = FontWeight.SemiBold)
                 }
+            }
+            HorizontalDivider(
+                color = OnePalette.dividerColor(isDark),
+                modifier = Modifier.padding(start = 60.dp),
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "Optional Cloud Session",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = OnePalette.primaryText(isDark),
+                    )
+                    Text(
+                        text = when {
+                            firebaseUid != null -> "Connected · ${firebaseUid!!.take(8)}…"
+                            firebaseService.isConfigured -> "Anonymous Firebase Auth ready"
+                            else -> "Local-only ID (optional Firebase config not bundled)"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = OnePalette.secondaryText(isDark),
+                    )
+                }
+                if (firebaseUid != null) {
+                    TextButton(onClick = {
+                        firebaseService.signOut()
+                        firebaseUid = null
+                    }) {
+                        Text("Sign Out", color = OnePalette.teal(isDark), fontWeight = FontWeight.SemiBold)
+                    }
+                } else if (firebaseService.isConfigured) {
+                    TextButton(
+                        enabled = !firebaseBusy,
+                        onClick = {
+                            firebaseBusy = true
+                            firebaseError = null
+                            coroutineScope.launch {
+                                val result = withContext(Dispatchers.IO) {
+                                    runCatching { firebaseService.signInAnonymously() }
+                                }
+                                result.onSuccess { firebaseUid = it.uid }
+                                    .onFailure { firebaseError = it.message ?: "Auth failed" }
+                                firebaseBusy = false
+                            }
+                        },
+                    ) {
+                        Text(
+                            if (firebaseBusy) "Connecting…" else "Connect",
+                            color = OnePalette.teal(isDark),
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+            firebaseError?.let { err ->
+                Text(
+                    text = err,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = OnePalette.DangerRed,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+                )
             }
         }
 
@@ -414,7 +498,7 @@ fun SettingsScreen(
                             )
                             Text(
                                 text = if (fullMaskActive) {
-                                    "Route through two independent relays"
+                                    "Full Mask relay hardening & PQ padding (2-hop chains run via Desktop Core)"
                                 } else {
                                     "Available in Full Mask mode only"
                                 },

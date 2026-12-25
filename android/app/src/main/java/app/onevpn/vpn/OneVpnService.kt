@@ -403,6 +403,7 @@ class OneVpnService : VpnService() {
     }
 
     private fun closeTunnelResources() {
+        val hadActiveResources = coreAdapter != null || tunnelInterface != null
         coreAdapter?.stop()
         coreAdapter = null
         try {
@@ -411,6 +412,9 @@ class OneVpnService : VpnService() {
             // Ignore close errors during teardown.
         } finally {
             tunnelInterface = null
+        }
+        if (hadActiveResources) {
+            runCatching { Thread.sleep(60) }
         }
     }
 

@@ -33,6 +33,7 @@ type WireGuardTunnel struct {
 	dev     *device.Device
 	wgTun   *bridgeWgTun
 	closer  io.Closer
+	padder  io.Closer
 	running atomic.Bool
 	once    sync.Once
 }
@@ -56,6 +57,18 @@ func ParseWireGuardConfig(rawConf string) (*WireGuardInfo, error) {
 // StartWireGuardFd starts a wireguard-go session bound to an Android TUN file descriptor.
 // The caller should pass a duplicated fd detached for ownership by Go.
 func StartWireGuardFd(rawConf string, tunFd int) (*WireGuardTunnel, error) {
+	return StartWireGuardFdEx(rawConf, tunFd, false, false, false)
+}
+
+// StartWireGuardFdEx starts a wireguard-go session bound to an Android TUN file descriptor
+// with optional traffic padding and full-tunnel DNS ad/tracker filtering.
+func StartWireGuardFdEx(
+	rawConf string,
+	tunFd int,
+	trafficPadding bool,
+	blockAds bool,
+	blockTrackers bool,
+) (*WireGuardTunnel, error) {
 	if tunFd < 0 {
 		return nil, errors.New("invalid TUN file descriptor")
 	}
@@ -63,7 +76,7 @@ func StartWireGuardFd(rawConf string, tunFd int) (*WireGuardTunnel, error) {
 	if f == nil {
 		return nil, errors.New("unable to wrap TUN file descriptor")
 	}
-	t, err := startWireGuard(rawConf, &fdTunnelDevice{file: f}, f)
+	t, err := startWireGuard(rawConf, &fdTunnelDevice{file: f}, f, trafficPadding, blockAds, blockTrackers)
 	if err != nil {
 		_ = f.Close()
 		return nil, err
@@ -74,10 +87,22 @@ func StartWireGuardFd(rawConf string, tunFd int) (*WireGuardTunnel, error) {
 // StartWireGuardBridge starts a wireguard-go session bound to a platform PacketBridge
 // (such as iOS NEPacketTunnelFlow).
 func StartWireGuardBridge(rawConf string, bridge PacketBridge) (*WireGuardTunnel, error) {
+	return StartWireGuardBridgeEx(rawConf, bridge, false, false, false)
+}
+
+// StartWireGuardBridgeEx starts a wireguard-go session bound to a platform PacketBridge
+// with optional traffic padding and full-tunnel DNS ad/tracker filtering.
+func StartWireGuardBridgeEx(
+	rawConf string,
+	bridge PacketBridge,
+	trafficPadding bool,
+	blockAds bool,
+	blockTrackers bool,
+) (*WireGuardTunnel, error) {
 	if bridge == nil {
 		return nil, errors.New("PacketBridge is required")
 	}
-	return startWireGuard(rawConf, &bridgeTunnelDevice{bridge: bridge}, nil)
+	return startWireGuard(rawConf, &bridgeTunnelDevice{bridge: bridge}, nil, trafficPadding, blockAds, blockTrackers)
 }
 
 // Stop shuts down the wireguard-go device and closes the owned TUN descriptor (if any).
@@ -87,6 +112,9 @@ func (t *WireGuardTunnel) Stop() {
 	}
 	t.once.Do(func() {
 		t.running.Store(false)
+		if t.padder != nil {
+			_ = t.padder.Close()
+		}
 		if t.dev != nil {
 			t.dev.Close()
 		}
@@ -107,20 +135,45 @@ func (t *WireGuardTunnel) IsRunning() bool {
 	return t.running.Load()
 }
 
-func startWireGuard(rawConf string, inner api.TunnelDevice, closer io.Closer) (*WireGuardTunnel, error) {
+func startWireGuard(
+	rawConf string,
+	inner api.TunnelDevice,
+	closer io.Closer,
+	trafficPadding bool,
+	blockAds bool,
+	blockTrackers bool,
+) (*WireGuardTunnel, error) {
 	parsed, err := parseWireGuardInternal(rawConf)
 	if err != nil {
 		return nil, err
 	}
-	wgTun := newBridgeWgTun(inner, parsed.info.MTU)
+	wrapped := inner
+	if blockAds || blockTrackers {
+		wrapped = newFilteringTunnelDevice(wrapped, blockAds, blockTrackers)
+	}
+	var padder io.Closer
+	if trafficPadding {
+		if srcV4, ok := parseIPv4OrDefault(parsed.info.IPv4); ok {
+			pd := newPaddedTunnelDevice(wrapped, srcV4)
+			wrapped = pd
+			padder = pd
+		}
+	}
+	wgTun := newBridgeWgTun(wrapped, parsed.info.MTU)
 	logger := device.NewLogger(device.LogLevelError, "onevpn-wg ")
 	dev := device.NewDevice(wgTun, conn.NewDefaultBind(), logger)
 	if err := dev.IpcSet(parsed.uapi); err != nil {
+		if padder != nil {
+			_ = padder.Close()
+		}
 		dev.Close()
 		_ = wgTun.Close()
 		return nil, fmt.Errorf("configure wireguard-go IPC: %w", err)
 	}
 	if err := dev.Up(); err != nil {
+		if padder != nil {
+			_ = padder.Close()
+		}
 		dev.Close()
 		_ = wgTun.Close()
 		return nil, fmt.Errorf("bring up wireguard-go device: %w", err)
@@ -130,6 +183,7 @@ func startWireGuard(rawConf string, inner api.TunnelDevice, closer io.Closer) (*
 		dev:    dev,
 		wgTun:  wgTun,
 		closer: closer,
+		padder: padder,
 	}
 	tunnel.running.Store(true)
 	return tunnel, nil

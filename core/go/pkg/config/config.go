@@ -139,6 +139,8 @@ const (
 	DNSCloudflareDoH     DNSProvider = "cloudflare-doh"
 	DNSCloudflareMalware DNSProvider = "cloudflare-malware"
 	DNSCloudflareFamily  DNSProvider = "cloudflare-family"
+	DNSNextDNSDoH        DNSProvider = "nextdns-doh"
+	DNSMullvadDoH        DNSProvider = "mullvad-doh"
 	DNSQuad9DoH          DNSProvider = "quad9-doh"
 	DNSAdGuardDoH        DNSProvider = "adguard-doh"
 	DNSSystem            DNSProvider = "system"
@@ -150,6 +152,8 @@ func (d DNSProvider) Valid() bool {
 	case DNSCloudflareDoH,
 		DNSCloudflareMalware,
 		DNSCloudflareFamily,
+		DNSNextDNSDoH,
+		DNSMullvadDoH,
 		DNSQuad9DoH,
 		DNSAdGuardDoH,
 		DNSSystem:
@@ -168,6 +172,10 @@ func (d DNSProvider) Endpoint() string {
 		return "https://security.cloudflare-dns.com/dns-query"
 	case DNSCloudflareFamily:
 		return "https://family.cloudflare-dns.com/dns-query"
+	case DNSNextDNSDoH:
+		return "https://dns.nextdns.io"
+	case DNSMullvadDoH:
+		return "https://dns.mullvad.net/dns-query"
 	case DNSQuad9DoH:
 		return "https://dns.quad9.net/dns-query"
 	case DNSAdGuardDoH:

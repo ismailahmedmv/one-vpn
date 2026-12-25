@@ -103,6 +103,13 @@ final class AppSettingsTests: XCTestCase {
         service.signOut()
         XCTAssertNil(service.currentSession)
     }
+
+    func testNextDNSAndMullvadProviders() {
+        XCTAssertEqual(DNSProvider.nextDNS.endpoint, "https://dns.nextdns.io")
+        XCTAssertEqual(DNSProvider.mullvad.endpoint, "https://dns.mullvad.net/dns-query")
+        XCTAssertTrue(DNSProvider.allCases.contains(.nextDNS))
+        XCTAssertTrue(DNSProvider.allCases.contains(.mullvad))
+    }
 }
 
 final class ProtocolParserTests: XCTestCase {

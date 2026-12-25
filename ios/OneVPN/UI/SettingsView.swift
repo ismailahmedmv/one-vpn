@@ -5,6 +5,10 @@ struct SettingsView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var showAdvanced = false
+    private let firebaseService = FirebaseAnonymousAuthService()
+    @State private var firebaseUID: String? = nil
+    @State private var firebaseBusy = false
+    @State private var firebaseError: String? = nil
 
     private var isFullMaskActive: Bool {
         settings.routingProfile == .fullMask && settings.tunnelMode == .fullTunnel
@@ -33,6 +37,54 @@ struct SettingsView: View {
                             settings.regenerateAnonymousID()
                         }
                         .font(.subheadline.weight(.medium))
+                    }
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Optional Cloud Session")
+                                .font(.subheadline)
+                            if let uid = firebaseUID {
+                                Text("Connected · \(String(uid.prefix(8)))…")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            } else if firebaseService.isConfigured {
+                                Text("Anonymous Firebase Auth ready")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            } else {
+                                Text("Local-only ID (optional Firebase config not bundled)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer()
+                        if firebaseUID != nil {
+                            Button("Sign Out") {
+                                firebaseService.signOut()
+                                firebaseUID = nil
+                            }
+                            .font(.caption.weight(.semibold))
+                        } else if firebaseService.isConfigured {
+                            Button(firebaseBusy ? "Connecting…" : "Connect") {
+                                firebaseBusy = true
+                                firebaseError = nil
+                                Task {
+                                    do {
+                                        let session = try await firebaseService.signInAnonymously()
+                                        firebaseUID = session.uid
+                                    } catch {
+                                        firebaseError = error.localizedDescription
+                                    }
+                                    firebaseBusy = false
+                                }
+                            }
+                            .font(.caption.weight(.semibold))
+                            .disabled(firebaseBusy)
+                        }
+                    }
+                    if let firebaseError {
+                        Text(firebaseError)
+                            .font(.caption)
+                            .foregroundStyle(.red)
                     }
                 } header: {
                     Text("Account")
@@ -169,7 +221,7 @@ struct SettingsView: View {
                                 Text("Multi-Hop Routing")
                                 Text(
                                     isFullMaskActive
-                                        ? "Route through two independent relays"
+                                        ? "Full Mask relay hardening & PQ padding (2-hop chains run via Desktop Core)"
                                         : "Available in Full Mask mode only"
                                 )
                                 .font(.caption)
@@ -193,6 +245,9 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
+            .onAppear {
+                firebaseUID = firebaseService.currentSession?.uid
+            }
         }
     }
 

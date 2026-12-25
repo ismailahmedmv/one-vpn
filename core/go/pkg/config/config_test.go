@@ -198,3 +198,12 @@ func TestGenerateAnonymousID(t *testing.T) {
 		t.Fatalf("expected distinct cryptographically random IDs, got identical %q", id1)
 	}
 }
+
+func TestNewDNSProvidersNextDNSAndMullvad(t *testing.T) {
+	if !DNSNextDNSDoH.Valid() || DNSNextDNSDoH.Endpoint() != "https://dns.nextdns.io" {
+		t.Fatalf("unexpected NextDNS provider config: %q", DNSNextDNSDoH.Endpoint())
+	}
+	if !DNSMullvadDoH.Valid() || DNSMullvadDoH.Endpoint() != "https://dns.mullvad.net/dns-query" {
+		t.Fatalf("unexpected Mullvad DNS provider config: %q", DNSMullvadDoH.Endpoint())
+	}
+}

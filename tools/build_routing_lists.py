@@ -21,6 +21,7 @@ TARGETS = [
     ROOT / "ios" / "OneVPN" / "Resources",
     ROOT / "android" / "app" / "src" / "main" / "assets",
     ROOT / "core" / "go" / "pkg" / "routing" / "lists",
+    ROOT / "core" / "mobile" / "lists",
 ]
 
 BROWSER_EXT_RULES_DIR = ROOT / "extensions" / "browser" / "rules"

@@ -6,25 +6,52 @@ import android.graphics.Color
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.onevpn.model.AppTheme
 import app.onevpn.model.MasterStop
 import app.onevpn.model.RoutingProfile
 import app.onevpn.model.TunnelMode
 import app.onevpn.ui.OneVpnRoot
+import app.onevpn.ui.theme.OnePalette
 import app.onevpn.vpn.OneVpnService
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     private var pendingMasterStop: MasterStop? = null
+    private var appLocked by mutableStateOf(false)
+    private var lockError by mutableStateOf<String?>(null)
+    private var backgroundedSinceUnlock = true
 
     private val vpnPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -46,6 +73,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = application as OneVpnApp
+        if (app.appSettings.current.biometricLock) {
+            appLocked = true
+        }
 
         setContent {
             val settings by app.appSettings.state.collectAsStateWithLifecycle()
@@ -66,13 +96,117 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            OneVpnRoot(
-                appSettings = app.appSettings,
-                catalog = app.serverCatalog,
-                routingRules = app.routingRules,
-                onSelectMasterStop = { stop -> handleMasterStopSelection(app, stop) },
-            )
+            LaunchedEffect(settings.biometricLock) {
+                if (!settings.biometricLock) {
+                    appLocked = false
+                    lockError = null
+                }
+            }
+
+            Box(modifier = Modifier.fillMaxSize()) {
+                OneVpnRoot(
+                    appSettings = app.appSettings,
+                    catalog = app.serverCatalog,
+                    routingRules = app.routingRules,
+                    onSelectMasterStop = { stop -> handleMasterStopSelection(app, stop) },
+                )
+
+                if (settings.biometricLock && appLocked) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                if (isDark) OnePalette.DarkBackground else OnePalette.LightGroupedBackground,
+                            )
+                            .padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = "Locked",
+                            tint = OnePalette.teal(isDark),
+                            modifier = Modifier.size(56.dp),
+                        )
+                        Text(
+                            text = "One VPN Locked",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = OnePalette.primaryText(isDark),
+                        )
+                        Text(
+                            text = "Authenticate with fingerprint, face, or device PIN to continue.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = OnePalette.secondaryText(isDark),
+                            textAlign = TextAlign.Center,
+                        )
+                        lockError?.let { err ->
+                            Text(
+                                text = err,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = OnePalette.DangerRed,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                        Button(
+                            onClick = { promptBiometricUnlock() },
+                            colors = ButtonDefaults.buttonColors(containerColor = OnePalette.teal(isDark)),
+                        ) {
+                            Text("Unlock")
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        backgroundedSinceUnlock = true
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val app = application as OneVpnApp
+        if (app.appSettings.current.biometricLock && backgroundedSinceUnlock) {
+            backgroundedSinceUnlock = false
+            appLocked = true
+            promptBiometricUnlock()
+        }
+    }
+
+    private fun promptBiometricUnlock() {
+        lockError = null
+        val authenticators =
+            BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        val canAuth = BiometricManager.from(this).canAuthenticate(authenticators)
+        if (canAuth != BiometricManager.BIOMETRIC_SUCCESS) {
+            // Avoid permanently trapping users on devices with no lock screen enrolled.
+            appLocked = false
+            return
+        }
+        val executor = ContextCompat.getMainExecutor(this)
+        val prompt = BiometricPrompt(
+            this,
+            executor,
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    appLocked = false
+                    lockError = null
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    lockError = errString.toString()
+                }
+            },
+        )
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Unlock One VPN")
+            .setSubtitle("Verify your identity to access settings and imported profiles")
+            .setAllowedAuthenticators(authenticators)
+            .build()
+        prompt.authenticate(promptInfo)
     }
 
     private fun handleMasterStopSelection(app: OneVpnApp, stop: MasterStop) {

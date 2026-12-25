@@ -47,6 +47,7 @@ type MasqueTunnel struct {
 	cancel  context.CancelFunc
 	running atomic.Bool
 	closer  io.Closer
+	padder  io.Closer
 	once    sync.Once
 }
 
@@ -129,6 +130,21 @@ func EnsureRegistered(configPath string, deviceName string) (*TunnelInfo, error)
 // StartMasqueFd starts a MASQUE tunnel bound to an Android TUN file descriptor.
 // The caller should pass a duplicated fd detached for ownership by Go.
 func StartMasqueFd(configPath string, tunFd int, useHTTP2 bool, postQuantum bool, mtu int) (*MasqueTunnel, error) {
+	return StartMasqueFdEx(configPath, tunFd, useHTTP2, postQuantum, false, false, false, mtu)
+}
+
+// StartMasqueFdEx starts a MASQUE tunnel bound to an Android TUN file descriptor
+// with optional traffic padding and full-tunnel DNS ad/tracker filtering.
+func StartMasqueFdEx(
+	configPath string,
+	tunFd int,
+	useHTTP2 bool,
+	postQuantum bool,
+	trafficPadding bool,
+	blockAds bool,
+	blockTrackers bool,
+	mtu int,
+) (*MasqueTunnel, error) {
 	if tunFd < 0 {
 		return nil, errors.New("invalid TUN file descriptor")
 	}
@@ -137,7 +153,7 @@ func StartMasqueFd(configPath string, tunFd int, useHTTP2 bool, postQuantum bool
 		return nil, errors.New("unable to wrap TUN file descriptor")
 	}
 	dev := &fdTunnelDevice{file: f}
-	t, err := startMasque(configPath, dev, f, useHTTP2, postQuantum, mtu)
+	t, err := startMasque(configPath, dev, f, useHTTP2, postQuantum, trafficPadding, blockAds, blockTrackers, mtu)
 	if err != nil {
 		_ = f.Close()
 		return nil, err
@@ -148,11 +164,26 @@ func StartMasqueFd(configPath string, tunFd int, useHTTP2 bool, postQuantum bool
 // StartMasqueBridge starts a MASQUE tunnel bound to a platform PacketBridge
 // (such as iOS NEPacketTunnelFlow).
 func StartMasqueBridge(configPath string, bridge PacketBridge, useHTTP2 bool, postQuantum bool, mtu int) (*MasqueTunnel, error) {
+	return StartMasqueBridgeEx(configPath, bridge, useHTTP2, postQuantum, false, false, false, mtu)
+}
+
+// StartMasqueBridgeEx starts a MASQUE tunnel bound to a platform PacketBridge
+// with optional traffic padding and full-tunnel DNS ad/tracker filtering.
+func StartMasqueBridgeEx(
+	configPath string,
+	bridge PacketBridge,
+	useHTTP2 bool,
+	postQuantum bool,
+	trafficPadding bool,
+	blockAds bool,
+	blockTrackers bool,
+	mtu int,
+) (*MasqueTunnel, error) {
 	if bridge == nil {
 		return nil, errors.New("PacketBridge is required")
 	}
 	dev := &bridgeTunnelDevice{bridge: bridge}
-	return startMasque(configPath, dev, nil, useHTTP2, postQuantum, mtu)
+	return startMasque(configPath, dev, nil, useHTTP2, postQuantum, trafficPadding, blockAds, blockTrackers, mtu)
 }
 
 // Stop cancels the tunnel loop and closes the owned TUN descriptor (if any).
@@ -162,6 +193,9 @@ func (t *MasqueTunnel) Stop() {
 	}
 	t.once.Do(func() {
 		t.running.Store(false)
+		if t.padder != nil {
+			_ = t.padder.Close()
+		}
 		if t.cancel != nil {
 			t.cancel()
 		}
@@ -185,6 +219,9 @@ func startMasque(
 	closer io.Closer,
 	useHTTP2 bool,
 	postQuantum bool,
+	trafficPadding bool,
+	blockAds bool,
+	blockTrackers bool,
 	mtu int,
 ) (*MasqueTunnel, error) {
 	if mtu < 1280 || mtu > 1500 {
@@ -226,10 +263,24 @@ func startMasque(
 		return nil, fmt.Errorf("prepare TLS config: %w", err)
 	}
 
+	wrappedDev := dev
+	if blockAds || blockTrackers {
+		wrappedDev = newFilteringTunnelDevice(wrappedDev, blockAds, blockTrackers)
+	}
+	var padder io.Closer
+	if trafficPadding {
+		if srcV4, ok := parseIPv4OrDefault(cfgCopy.IPv4); ok {
+			pd := newPaddedTunnelDevice(wrappedDev, srcV4)
+			wrappedDev = pd
+			padder = pd
+		}
+	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 	tunnel := &MasqueTunnel{
 		cancel: cancel,
 		closer: closer,
+		padder: padder,
 	}
 	tunnel.running.Store(true)
 
@@ -239,7 +290,7 @@ func startMasque(
 			TLSConfig:       tlsConfig,
 			KeepalivePeriod: 30 * time.Second,
 			Endpoint:        endpoint,
-			Device:          dev,
+			Device:          wrappedDev,
 			MTU:             mtu,
 			ReconnectDelay:  1 * time.Second,
 			AlwaysReconnect: true,

@@ -98,6 +98,14 @@ class AppSettingsAndControllerTest {
     }
 
     @Test
+    fun nextDnsAndMullvadProvidersConfigured() {
+        assertEquals("https://dns.nextdns.io", DNSProvider.NEXTDNS.endpoint)
+        assertEquals(listOf("45.90.28.0", "45.90.30.0"), DNSProvider.NEXTDNS.dnsIpv4Servers)
+        assertEquals("https://dns.mullvad.net/dns-query", DNSProvider.MULLVAD.endpoint)
+        assertEquals(listOf("194.242.2.2", "194.242.2.3"), DNSProvider.MULLVAD.dnsIpv4Servers)
+    }
+
+    @Test
     fun legacyPlaintextProfilesMigrateToSecretStore() {
         val store = InMemoryKeyValueStore()
         val legacyJson = """[{"id":"legacy-1","name":"Legacy","host":"hy.example","port":8443,"vpnProtocol":"hysteria2","isFullMaskCapable":true,"rawConfig":"hy2://legacy-private@hy.example:8443#Legacy"}]"""

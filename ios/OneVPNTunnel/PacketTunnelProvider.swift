@@ -1,5 +1,8 @@
 import Foundation
 import NetworkExtension
+import os
+
+private let tunnelLog = Logger(subsystem: "app.onevpn", category: "tunnel")
 
 /// Native NetworkExtension packet tunnel provider for One VPN.
 ///
@@ -73,6 +76,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                     completionHandler: completionHandler
                 )
             } catch {
+                tunnelLog.error("MASQUE startup failed: \(error.localizedDescription, privacy: .public)")
                 completionHandler(error)
             }
         }
@@ -91,6 +95,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 try FileManager.default.createDirectory(at: appSupport, withIntermediateDirectories: true)
                 let configPath = appSupport.appendingPathComponent("usque-config.json").path
                 let info = try UsqueMasqueTunnelAdapter.ensureRegistered(configPath: configPath)
+                tunnelLog.info("WARP registered; starting MASQUE (profile=\(coreConfig.routingProfile, privacy: .public))")
                 let adapter = UsqueMasqueTunnelAdapter(configPath: configPath, packetFlow: self.packetFlow)
                 let remote = (coreConfig.routingProfile == "full-mask" && !info.endpointH2V4.isEmpty)
                     ? info.endpointH2V4
@@ -110,6 +115,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                     completionHandler: completionHandler
                 )
             } catch {
+                tunnelLog.error("MASQUE startup failed: \(error.localizedDescription, privacy: .public)")
                 completionHandler(error)
             }
         }
@@ -175,9 +181,15 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             let dnsSettings: NEDNSSettings
             if let dohURL = URL(string: effectiveDns), effectiveDns.hasPrefix("https://") {
                 let bootstrapServers = Self.dohBootstrapServers(for: dohURL.host?.lowercased())
-                let doh = NEDNSOverHTTPSSettings(servers: bootstrapServers)
-                doh.serverURL = dohURL
-                dnsSettings = doh
+                // Inside full-tunnel mode with DNS ad/tracker blocking active, send UDP/53
+                // inside the encrypted tunnel so Go's filteringTunnelDevice can return NXDOMAIN.
+                if shouldRouteAllTraffic && (coreConfig.blockAds || coreConfig.blockTrackers) && !bootstrapServers.isEmpty {
+                    dnsSettings = NEDNSSettings(servers: bootstrapServers)
+                } else {
+                    let doh = NEDNSOverHTTPSSettings(servers: bootstrapServers)
+                    doh.serverURL = dohURL
+                    dnsSettings = doh
+                }
             } else {
                 dnsSettings = NEDNSSettings(servers: [effectiveDns])
             }
@@ -194,6 +206,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 try self?.coreAdapter.start(with: coreConfig)
                 completionHandler(nil)
             } catch {
+                tunnelLog.error("MASQUE startup failed: \(error.localizedDescription, privacy: .public)")
                 completionHandler(error)
             }
         }
@@ -223,6 +236,10 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             return ["1.1.1.2", "1.0.0.2"]
         case "family.cloudflare-dns.com":
             return ["1.1.1.3", "1.0.0.3"]
+        case "dns.nextdns.io":
+            return ["45.90.28.0", "45.90.30.0"]
+        case "dns.mullvad.net":
+            return ["194.242.2.2", "194.242.2.3"]
         case "dns.quad9.net":
             return ["9.9.9.9", "149.112.112.112"]
         case "dns.adguard-dns.com":

@@ -14,6 +14,7 @@ targets:
       - path: ../ios/OneVPN/Shared/AppRulePacks.swift
       - path: ../ios/OneVPN/Shared/RoutingRules.swift
       - path: ../ios/OneVPN/Shared/SecureProfileStore.swift
+      - path: ../ios/OneVPN/Shared/BiometricLockManager.swift
       - path: ../ios/OneVPN/Shared/FirebaseAnonymousAuth.swift
       - path: ../ios/OneVPN/Shared/TunnelCoreAdapter.swift
       - path: ../ios/OneVPN/Shared/Theme.swift
@@ -27,8 +28,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.onevpn.mac
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "1.0.2"
+        CURRENT_PROJECT_VERSION: "4"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: "One VPN"
         INFOPLIST_KEY_LSApplicationCategoryType: "public.app-category.utilities"
@@ -53,11 +54,12 @@ targets:
     sources:
       - path: OneVPNMacTunnel
       - path: ../ios/OneVPN/Shared/TunnelCoreAdapter.swift
+      - path: ../ios/OneVPNTunnel/UsqueMasqueTunnelAdapter.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.onevpn.mac.tunnel
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "1.0.2"
+        CURRENT_PROJECT_VERSION: "4"
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: OneVPNMacTunnel/Info.plist
         SWIFT_VERSION: "5.0"
@@ -85,6 +87,7 @@ targets:
       - path: ../ios/OneVPN/Shared/AppRulePacks.swift
       - path: ../ios/OneVPN/Shared/RoutingRules.swift
       - path: ../ios/OneVPN/Shared/SecureProfileStore.swift
+      - path: ../ios/OneVPN/Shared/BiometricLockManager.swift
       - path: ../ios/OneVPN/Shared/FirebaseAnonymousAuth.swift
       - path: ../ios/OneVPN/Shared/TunnelCoreAdapter.swift
       - path: ../ios/OneVPN/Shared/Theme.swift

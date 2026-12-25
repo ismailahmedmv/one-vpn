@@ -159,6 +159,22 @@ enum class DNSProvider(
         endpoint = "https://family.cloudflare-dns.com/dns-query",
         dnsIpv4Servers = listOf("1.1.1.3", "1.0.0.3"),
     ),
+    NEXTDNS(
+        rawValue = "nextdns-doh",
+        displayName = "NextDNS",
+        shortLabel = "NextDNS",
+        subtitle = "Encrypted anycast DoH",
+        endpoint = "https://dns.nextdns.io",
+        dnsIpv4Servers = listOf("45.90.28.0", "45.90.30.0"),
+    ),
+    MULLVAD(
+        rawValue = "mullvad-doh",
+        displayName = "Mullvad DNS",
+        shortLabel = "Mullvad",
+        subtitle = "No-log Swedish DoH",
+        endpoint = "https://dns.mullvad.net/dns-query",
+        dnsIpv4Servers = listOf("194.242.2.2", "194.242.2.3"),
+    ),
     QUAD9(
         rawValue = "quad9-doh",
         displayName = "Quad9",

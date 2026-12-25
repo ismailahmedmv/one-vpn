@@ -8,7 +8,7 @@ import NetworkExtension
 /// `Xray-core` (MPL-2.0), `Hysteria 2` (MIT), or `wireguard-go` (MIT) engines
 /// while staying lean in memory.
 final class PacketTunnelProvider: NEPacketTunnelProvider {
-    private let coreAdapter: any TunnelCoreAdapter = LocalFallbackTunnelAdapter()
+    private var coreAdapter: any TunnelCoreAdapter = LocalFallbackTunnelAdapter()
 
     override func startTunnel(
         options: [String: NSObject]?,
@@ -21,11 +21,88 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         let bypassLAN = coreConfig.bypassLAN
         let remoteAddress = coreConfig.remoteAddress
 
-        let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: remoteAddress)
+        #if canImport(OneVPNCore)
+        if tunnelMode == "full-tunnel" {
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                guard let self else { return }
+                do {
+                    if coreConfig.protocolName == "wireguard",
+                       let rawConf = coreConfig.rawCustomConfig,
+                       !rawConf.isEmpty {
+                        let info = try WireGuardTunnelAdapter.parseConfig(rawConf)
+                        let adapter = WireGuardTunnelAdapter(rawConfig: rawConf, packetFlow: self.packetFlow)
+                        self.applyNetworkSettingsAndStart(
+                            coreConfig: coreConfig,
+                            adapter: adapter,
+                            tunnelRemoteAddress: info.endpointHost.isEmpty ? remoteAddress : info.endpointHost,
+                            assignedIPv4: info.ipv4,
+                            assignedIPv6: info.ipv6.isEmpty ? nil : info.ipv6,
+                            dnsServer: info.dns.isEmpty ? dnsServer : info.dns,
+                            bypassLAN: bypassLAN,
+                            routeAllTraffic: true,
+                            completionHandler: completionHandler
+                        )
+                    } else {
+                        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+                        try FileManager.default.createDirectory(at: appSupport, withIntermediateDirectories: true)
+                        let configPath = appSupport.appendingPathComponent("usque-config.json").path
+                        let info = try UsqueMasqueTunnelAdapter.ensureRegistered(configPath: configPath, deviceName: "One VPN macOS")
+                        let adapter = UsqueMasqueTunnelAdapter(configPath: configPath, packetFlow: self.packetFlow)
+                        let remote = (coreConfig.routingProfile == "full-mask" && !info.endpointH2V4.isEmpty)
+                            ? info.endpointH2V4
+                            : (info.endpointV4.isEmpty ? remoteAddress : info.endpointV4)
+                        let v4 = info.ipv4.split(separator: "/").first.map(String.init) ?? "172.16.0.2"
+                        let v6 = info.ipv6.split(separator: "/").first.map(String.init)
+                        self.applyNetworkSettingsAndStart(
+                            coreConfig: coreConfig,
+                            adapter: adapter,
+                            tunnelRemoteAddress: remote,
+                            assignedIPv4: v4,
+                            assignedIPv6: v6,
+                            dnsServer: dnsServer,
+                            bypassLAN: bypassLAN,
+                            routeAllTraffic: true,
+                            completionHandler: completionHandler
+                        )
+                    }
+                } catch {
+                    completionHandler(error)
+                }
+            }
+            return
+        }
+        #endif
+
+        applyNetworkSettingsAndStart(
+            coreConfig: coreConfig,
+            adapter: LocalFallbackTunnelAdapter(),
+            tunnelRemoteAddress: remoteAddress,
+            assignedIPv4: "10.8.0.2",
+            assignedIPv6: nil,
+            dnsServer: dnsServer,
+            bypassLAN: bypassLAN,
+            routeAllTraffic: false,
+            completionHandler: completionHandler
+        )
+    }
+
+    private func applyNetworkSettingsAndStart(
+        coreConfig: TunnelCoreConfig,
+        adapter: any TunnelCoreAdapter,
+        tunnelRemoteAddress: String,
+        assignedIPv4: String,
+        assignedIPv6: String?,
+        dnsServer: String,
+        bypassLAN: Bool,
+        routeAllTraffic: Bool,
+        completionHandler: @escaping (Error?) -> Void
+    ) {
+        coreAdapter = adapter
+        let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: tunnelRemoteAddress)
         settings.mtu = 1280
 
-        let ipv4 = NEIPv4Settings(addresses: ["10.8.0.2"], subnetMasks: ["255.255.255.255"])
-        let shouldRouteAllTraffic = (tunnelMode == "full-tunnel") && coreAdapter.forwardsPackets
+        let ipv4 = NEIPv4Settings(addresses: [assignedIPv4], subnetMasks: ["255.255.255.255"])
+        let shouldRouteAllTraffic = routeAllTraffic && adapter.forwardsPackets
         if shouldRouteAllTraffic {
             ipv4.includedRoutes = [NEIPv4Route.default()]
         }
@@ -42,7 +119,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         settings.ipv4Settings = ipv4
 
         if shouldRouteAllTraffic {
-            let ipv6 = NEIPv6Settings(addresses: ["fd00:1::2"], networkPrefixLengths: [128])
+            let v6Addr = (assignedIPv6?.isEmpty == false) ? assignedIPv6! : "fd00:1::2"
+            let ipv6 = NEIPv6Settings(addresses: [v6Addr], networkPrefixLengths: [128])
             ipv6.includedRoutes = [NEIPv6Route.default()]
             if bypassLAN {
                 ipv6.excludedRoutes = [
@@ -57,7 +135,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         // Always configure encrypted DoH when no full-tunnel packet engine is attached
         // so normal traffic stays online while DNS queries are protected via OS DoH.
         let effectiveDns: String
-        if !coreAdapter.forwardsPackets && (dnsServer == "system" || dnsServer.isEmpty) {
+        if !adapter.forwardsPackets && (dnsServer == "system" || dnsServer.isEmpty) {
             effectiveDns = "https://security.cloudflare-dns.com/dns-query"
         } else {
             effectiveDns = dnsServer
@@ -67,9 +145,13 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             let dnsSettings: NEDNSSettings
             if let dohURL = URL(string: effectiveDns), effectiveDns.hasPrefix("https://") {
                 let bootstrapServers = Self.dohBootstrapServers(for: dohURL.host?.lowercased())
-                let doh = NEDNSOverHTTPSSettings(servers: bootstrapServers)
-                doh.serverURL = dohURL
-                dnsSettings = doh
+                if shouldRouteAllTraffic && (coreConfig.blockAds || coreConfig.blockTrackers) && !bootstrapServers.isEmpty {
+                    dnsSettings = NEDNSSettings(servers: bootstrapServers)
+                } else {
+                    let doh = NEDNSOverHTTPSSettings(servers: bootstrapServers)
+                    doh.serverURL = dohURL
+                    dnsSettings = doh
+                }
             } else {
                 dnsSettings = NEDNSSettings(servers: [effectiveDns])
             }
@@ -115,6 +197,10 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             return ["1.1.1.2", "1.0.0.2"]
         case "family.cloudflare-dns.com":
             return ["1.1.1.3", "1.0.0.3"]
+        case "dns.nextdns.io":
+            return ["45.90.28.0", "45.90.30.0"]
+        case "dns.mullvad.net":
+            return ["194.242.2.2", "194.242.2.3"]
         case "dns.quad9.net":
             return ["9.9.9.9", "149.112.112.112"]
         case "dns.adguard-dns.com":

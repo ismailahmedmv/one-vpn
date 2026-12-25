@@ -382,9 +382,7 @@ final class VPNStore {
                     "rawCustomConfig": rawCustomConfig ?? ""
                 ]
                 proto.disconnectOnSleep = false
-                // Keep includeAllNetworks disabled until a packet-forwarding .xcframework engine
-                // is linked so normal device traffic is never blocked by the OS kill switch.
-                proto.includeAllNetworks = false
+                proto.includeAllNetworks = (self.settings.tunnelMode == .fullTunnel && self.settings.killSwitch)
                 proto.excludeLocalNetworks = self.settings.lanBypass
 
                 manager.protocolConfiguration = proto

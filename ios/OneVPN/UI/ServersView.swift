@@ -162,7 +162,7 @@ private struct ImportProfileSheet: View {
     @State private var input = ""
     @State private var errorMessage: String?
     @State private var showingFileImporter = false
-    @State private var showingQRNote = false
+    @State private var showingQRScanner = false
 
     var body: some View {
         NavigationStack {
@@ -174,7 +174,7 @@ private struct ImportProfileSheet: View {
                         Label("Choose .ovpn or WireGuard .conf File", systemImage: "doc.badge.plus")
                     }
                     Button {
-                        showingQRNote = true
+                        showingQRScanner = true
                     } label: {
                         Label("Scan WireGuard QR Code", systemImage: "qrcode.viewfinder")
                     }
@@ -240,10 +240,17 @@ private struct ImportProfileSheet: View {
                     errorMessage = error.localizedDescription
                 }
             }
-            .alert("WireGuard QR Scanner", isPresented: $showingQRNote) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text("Camera QR scanning requires a device camera permission and connects directly in the next update. For now, choose a .conf file or paste the config text.")
+            .sheet(isPresented: $showingQRScanner) {
+                QRScannerSheet { scanned in
+                    input = scanned
+                    do {
+                        let profile = try ProtocolParser.parse(scanned)
+                        settings.addProfile(profile)
+                        dismiss()
+                    } catch {
+                        errorMessage = error.localizedDescription
+                    }
+                }
             }
         }
     }

@@ -19,6 +19,7 @@
 		39689691AB69B6B30D6C3FF4 /* ProtocolModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0554DCA58788FB9F3A0D18C3 /* ProtocolModels.swift */; };
 		3A0EEA78BD52FB318DDB73C2 /* ServerCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FD27B32783EE40B2ADBD572 /* ServerCatalog.swift */; };
 		3F088E3BD60F2F8D2107D280 /* OneVPNMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 986E34614D32A42D63EC6F73 /* OneVPNMacApp.swift */; };
+		40582EE5974F77D70E3C1EAD /* BiometricLockManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F19E20A6F8BC78C27FA1E6 /* BiometricLockManager.swift */; };
 		472CFE05EA9DBB0CF8448224 /* MacSplitTunnelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E170C92D78BDD82CFE39D434 /* MacSplitTunnelView.swift */; };
 		4C14EFF42FE71A9755F52387 /* AppRulePacks.swift in Sources */ = {isa = PBXBuildFile; fileRef = A29846F627410E6D2D99AC75 /* AppRulePacks.swift */; };
 		50163051BEDEEACF8E30B542 /* SecureProfileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFEB0FAC4D7A045AF0E044D1 /* SecureProfileStore.swift */; };
@@ -34,11 +35,13 @@
 		80EA20861133298369494DA1 /* MenuBarPopoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9C25A70CD2C82F8BD8919A9 /* MenuBarPopoverView.swift */; };
 		85672B2CD5FEC59E023BA25E /* ServerCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FD27B32783EE40B2ADBD572 /* ServerCatalog.swift */; };
 		92B095986AD8B7150628A853 /* FirebaseAnonymousAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF80BBFA20C6412C9BC6F26E /* FirebaseAnonymousAuth.swift */; };
+		9373D5D9BAB92119239A2821 /* BiometricLockManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F19E20A6F8BC78C27FA1E6 /* BiometricLockManager.swift */; };
 		9D792D8210F49655CF70850C /* FirebaseAnonymousAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF80BBFA20C6412C9BC6F26E /* FirebaseAnonymousAuth.swift */; };
 		A14506F31C24730A39DCFAD5 /* ProtocolParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 754A80BEF41C34CF9333A5B6 /* ProtocolParser.swift */; };
 		A19B0C2BB00B8847CFE9C0A7 /* RoutingRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1547F612E7D43538D48BD4E3 /* RoutingRules.swift */; };
 		B43C9BBCAC23D3671B98A070 /* OneVPNMacTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 708DED8D398E78DD14E321E1 /* OneVPNMacTests.swift */; };
 		B83E63EBA370246AC88A5F2A /* VPNStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADD3720C326B4523BD39DFC4 /* VPNStore.swift */; };
+		C16A5A38372C919EBE84A8C2 /* UsqueMasqueTunnelAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = FABFA08F8B3FA1EB92DBB614 /* UsqueMasqueTunnelAdapter.swift */; };
 		C29870F35E597D9991A6436C /* AppRulePacks.swift in Sources */ = {isa = PBXBuildFile; fileRef = A29846F627410E6D2D99AC75 /* AppRulePacks.swift */; };
 		D459F5D3CB81BDAC9DFF3FA5 /* regional-direct-domains.txt in Resources */ = {isa = PBXBuildFile; fileRef = F099AF26A2D91C7561429875 /* regional-direct-domains.txt */; };
 		E010DAFF24103DD6DE8621B8 /* ProtocolModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0554DCA58788FB9F3A0D18C3 /* ProtocolModels.swift */; };
@@ -107,8 +110,10 @@
 		C0FE0A3BFB1FD121D3E23D07 /* OneVPNMacTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OneVPNMacTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E170C92D78BDD82CFE39D434 /* MacSplitTunnelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSplitTunnelView.swift; sourceTree = "<group>"; };
 		F099AF26A2D91C7561429875 /* regional-direct-domains.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "regional-direct-domains.txt"; sourceTree = "<group>"; };
+		F1F19E20A6F8BC78C27FA1E6 /* BiometricLockManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BiometricLockManager.swift; sourceTree = "<group>"; };
 		F92FCEA9D8DDD2DC30203939 /* MacHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacHomeView.swift; sourceTree = "<group>"; };
 		F9C25A70CD2C82F8BD8919A9 /* MenuBarPopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarPopoverView.swift; sourceTree = "<group>"; };
+		FABFA08F8B3FA1EB92DBB614 /* UsqueMasqueTunnelAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsqueMasqueTunnelAdapter.swift; sourceTree = "<group>"; };
 		FFEB0FAC4D7A045AF0E044D1 /* SecureProfileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecureProfileStore.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -126,6 +131,7 @@
 			isa = PBXGroup;
 			children = (
 				A29846F627410E6D2D99AC75 /* AppRulePacks.swift */,
+				F1F19E20A6F8BC78C27FA1E6 /* BiometricLockManager.swift */,
 				BF80BBFA20C6412C9BC6F26E /* FirebaseAnonymousAuth.swift */,
 				0554DCA58788FB9F3A0D18C3 /* ProtocolModels.swift */,
 				754A80BEF41C34CF9333A5B6 /* ProtocolParser.swift */,
@@ -194,6 +200,15 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		ABA4FFA05401474FA066A955 /* OneVPNTunnel */ = {
+			isa = PBXGroup;
+			children = (
+				FABFA08F8B3FA1EB92DBB614 /* UsqueMasqueTunnelAdapter.swift */,
+			);
+			name = OneVPNTunnel;
+			path = ../ios/OneVPNTunnel;
+			sourceTree = "<group>";
+		};
 		C2AB3DDDFBCCACB1915D87F1 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
@@ -235,6 +250,7 @@
 				CBD72C743D04A4A234F939F3 /* OneVPNMac */,
 				91FBBEB917686790F770D44C /* OneVPNMacTests */,
 				3A0CED3A7998A9909713EC3E /* OneVPNMacTunnel */,
+				ABA4FFA05401474FA066A955 /* OneVPNTunnel */,
 				C2AB3DDDFBCCACB1915D87F1 /* Resources */,
 				069903E781BE7DE01F9F9C80 /* Settings */,
 				336183B4B3014A27B667A4B0 /* Shared */,
@@ -368,6 +384,7 @@
 			files = (
 				C29870F35E597D9991A6436C /* AppRulePacks.swift in Sources */,
 				03FFBF277D70BD4A85735BE3 /* AppSettings.swift in Sources */,
+				9373D5D9BAB92119239A2821 /* BiometricLockManager.swift in Sources */,
 				92B095986AD8B7150628A853 /* FirebaseAnonymousAuth.swift in Sources */,
 				EA1A9E71351FDA5F4E1AC430 /* MacContentView.swift in Sources */,
 				FDE63506DE536EC3EA8F4D18 /* MacHomeView.swift in Sources */,
@@ -393,6 +410,7 @@
 			files = (
 				FDB55904E7D0853B4566287B /* PacketTunnelProvider.swift in Sources */,
 				FC5DCB243DC349301AC5CF27 /* TunnelCoreAdapter.swift in Sources */,
+				C16A5A38372C919EBE84A8C2 /* UsqueMasqueTunnelAdapter.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -402,6 +420,7 @@
 			files = (
 				4C14EFF42FE71A9755F52387 /* AppRulePacks.swift in Sources */,
 				73F4C887CEB2EA444FF3891A /* AppSettings.swift in Sources */,
+				40582EE5974F77D70E3C1EAD /* BiometricLockManager.swift in Sources */,
 				9D792D8210F49655CF70850C /* FirebaseAnonymousAuth.swift in Sources */,
 				B43C9BBCAC23D3671B98A070 /* OneVPNMacTests.swift in Sources */,
 				39689691AB69B6B30D6C3FF4 /* ProtocolModels.swift in Sources */,
@@ -432,12 +451,12 @@
 				CODE_SIGN_ENTITLEMENTS = OneVPNMacTunnel/OneVPNMacTunnel.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 4;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = OneVPNMacTunnel/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks";
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 1.0.2;
 				PRODUCT_BUNDLE_IDENTIFIER = app.onevpn.mac.tunnel;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.0;
@@ -531,7 +550,7 @@
 				CODE_SIGN_ENTITLEMENTS = OneVPNMac/OneVPNMac.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 4;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "One VPN";
@@ -540,7 +559,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 1.0.2;
 				PRODUCT_BUNDLE_IDENTIFIER = app.onevpn.mac;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.0;
@@ -555,7 +574,7 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CODE_SIGN_IDENTITY = "";
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 4;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -565,7 +584,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 1.0.2;
 				PRODUCT_BUNDLE_IDENTIFIER = app.onevpn.mac;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.0;
@@ -579,13 +598,13 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CODE_SIGN_IDENTITY = "";
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 4;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = OneVPNMacTunnel/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks";
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 1.0.2;
 				PRODUCT_BUNDLE_IDENTIFIER = app.onevpn.mac.tunnel;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.0;

@@ -17,18 +17,29 @@ MARKER = "Frameworks/OneVPNCore.xcframework"
 
 
 def main() -> int:
-    if not XCFRAMEWORK.exists():
-        print(f"Skipping OneVPNCore attachment: {XCFRAMEWORK} not found.")
+    is_macos = "--macos" in sys.argv[1:]
+    if is_macos:
+        project_yml = ROOT / "macos" / "project.yml"
+        xcframework = ROOT / "macos" / "Frameworks" / "OneVPNCore.xcframework"
+        anchor = "      - path: ../ios/OneVPNTunnel/UsqueMasqueTunnelAdapter.swift\n"
+        label = "OneVPNMacTunnel"
+    else:
+        project_yml = PROJECT_YML
+        xcframework = XCFRAMEWORK
+        anchor = "      - OneVPN/Shared/TunnelCoreAdapter.swift\n"
+        label = "OneVPNTunnel"
+
+    if not xcframework.exists():
+        print(f"Skipping OneVPNCore attachment: {xcframework} not found.")
         return 0
 
-    text = PROJECT_YML.read_text(encoding="utf-8")
+    text = project_yml.read_text(encoding="utf-8")
     if MARKER in text:
-        print("OneVPNCore.xcframework already attached in ios/project.yml.")
+        print(f"OneVPNCore.xcframework already attached in {project_yml.relative_to(ROOT)}.")
         return 0
 
-    anchor = "      - OneVPN/Shared/TunnelCoreAdapter.swift\n"
     if anchor not in text:
-        print("error: could not find OneVPNTunnel sources anchor in ios/project.yml", file=sys.stderr)
+        print(f"error: could not find {label} sources anchor in {project_yml.relative_to(ROOT)}", file=sys.stderr)
         return 1
 
     replacement = (
@@ -37,8 +48,8 @@ def main() -> int:
         + "      - framework: Frameworks/OneVPNCore.xcframework\n"
         + "        embed: false\n"
     )
-    PROJECT_YML.write_text(text.replace(anchor, replacement, 1), encoding="utf-8")
-    print("Attached Frameworks/OneVPNCore.xcframework to OneVPNTunnel in ios/project.yml.")
+    project_yml.write_text(text.replace(anchor, replacement, 1), encoding="utf-8")
+    print(f"Attached Frameworks/OneVPNCore.xcframework to {label} in {project_yml.relative_to(ROOT)}.")
     return 0
 
 

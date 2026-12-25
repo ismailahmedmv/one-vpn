@@ -101,11 +101,14 @@ final class UsqueMasqueTunnelAdapter: TunnelCoreAdapter {
         stop()
         let useHTTP2 = (config.routingProfile == "full-mask")
         var err: NSError?
-        guard let created = OnevpncoreStartMasqueBridge(
+        guard let created = OnevpncoreStartMasqueBridgeEx(
             configPath,
             bridge,
             useHTTP2,
             config.postQuantum,
+            config.trafficPadding,
+            config.blockAds,
+            config.blockTrackers,
             1280,
             &err
         ) else {
@@ -182,7 +185,14 @@ final class WireGuardTunnelAdapter: TunnelCoreAdapter {
     func start(with config: TunnelCoreConfig) throws {
         stop()
         var err: NSError?
-        guard let created = OnevpncoreStartWireGuardBridge(rawConfig, bridge, &err) else {
+        guard let created = OnevpncoreStartWireGuardBridgeEx(
+            rawConfig,
+            bridge,
+            config.trafficPadding,
+            config.blockAds,
+            config.blockTrackers,
+            &err
+        ) else {
             throw err ?? NSError(
                 domain: "app.onevpn.tunnel",
                 code: 4,

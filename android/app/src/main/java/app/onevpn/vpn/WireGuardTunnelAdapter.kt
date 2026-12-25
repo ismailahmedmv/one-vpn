@@ -37,13 +37,31 @@ class WireGuardTunnelAdapter(
             if (fd < 0) {
                 throw IllegalStateException("Invalid detached TUN file descriptor.")
             }
-            val startMethod: Method = bridgeClass.getMethod(
-                "startWireGuardFd",
-                String::class.java,
-                Long::class.javaPrimitiveType,
-            )
-            val handle = startMethod.invoke(null, rawConfig, fd.toLong())
-                ?: throw IllegalStateException("wireguard-go StartWireGuardFd returned null.")
+            val handle = runCatching {
+                val startEx: Method = bridgeClass.getMethod(
+                    "startWireGuardFdEx",
+                    String::class.java,
+                    Long::class.javaPrimitiveType,
+                    Boolean::class.javaPrimitiveType,
+                    Boolean::class.javaPrimitiveType,
+                    Boolean::class.javaPrimitiveType,
+                )
+                startEx.invoke(
+                    null,
+                    rawConfig,
+                    fd.toLong(),
+                    config.effectiveTrafficPadding,
+                    config.blockAds,
+                    config.blockTrackers,
+                )
+            }.getOrElse {
+                val startMethod: Method = bridgeClass.getMethod(
+                    "startWireGuardFd",
+                    String::class.java,
+                    Long::class.javaPrimitiveType,
+                )
+                startMethod.invoke(null, rawConfig, fd.toLong())
+            } ?: throw IllegalStateException("wireguard-go StartWireGuardFd returned null.")
             tunnelInstance = handle
             running.set(true)
         }.onFailure {

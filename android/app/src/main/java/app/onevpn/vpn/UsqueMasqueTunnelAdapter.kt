@@ -40,22 +40,47 @@ class UsqueMasqueTunnelAdapter(
                 throw IllegalStateException("Invalid detached TUN file descriptor.")
             }
             val useHttp2 = config.routingProfile.isFullMask
-            val startMethod: Method = bridgeClass.getMethod(
-                "startMasqueFd",
-                String::class.java,
-                Long::class.javaPrimitiveType,
-                Boolean::class.javaPrimitiveType,
-                Boolean::class.javaPrimitiveType,
-                Long::class.javaPrimitiveType,
-            )
-            val handle = startMethod.invoke(
-                null,
-                configPath,
-                fd.toLong(),
-                useHttp2,
-                config.postQuantum,
-                1280L,
-            ) ?: throw IllegalStateException("usque StartMasqueFd returned null.")
+            val handle = runCatching {
+                val startEx: Method = bridgeClass.getMethod(
+                    "startMasqueFdEx",
+                    String::class.java,
+                    Long::class.javaPrimitiveType,
+                    Boolean::class.javaPrimitiveType,
+                    Boolean::class.javaPrimitiveType,
+                    Boolean::class.javaPrimitiveType,
+                    Boolean::class.javaPrimitiveType,
+                    Boolean::class.javaPrimitiveType,
+                    Long::class.javaPrimitiveType,
+                )
+                startEx.invoke(
+                    null,
+                    configPath,
+                    fd.toLong(),
+                    useHttp2,
+                    config.postQuantum,
+                    config.effectiveTrafficPadding,
+                    config.blockAds,
+                    config.blockTrackers,
+                    1280L,
+                )
+            }.getOrElse {
+                val startMethod: Method = bridgeClass.getMethod(
+                    "startMasqueFd",
+                    String::class.java,
+                    Long::class.javaPrimitiveType,
+                    Boolean::class.javaPrimitiveType,
+                    Boolean::class.javaPrimitiveType,
+                    Long::class.javaPrimitiveType,
+                )
+                startMethod.invoke(
+                    null,
+                    configPath,
+                    fd.toLong(),
+                    useHttp2,
+                    config.postQuantum,
+                    1280L,
+                )
+            } ?: throw IllegalStateException("usque StartMasqueFd returned null.")
             tunnelInstance = handle
             running.set(true)
         }.onFailure {
