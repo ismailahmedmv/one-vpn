@@ -49,9 +49,13 @@ jobs:
           workspaces: core/tor
           key: live-tor-e2e
 
+      - name: Compile Arti Tor release test binary
+        working-directory: core/tor
+        run: cargo test --release --lib --no-run
+
       - name: Run live Arti Tor exit-country E2E test (DE)
         working-directory: core/tor
-        run: timeout 180 cargo test --release -- --ignored test_live_tor_exit_country --nocapture
+        run: timeout 180 cargo test --release --lib -- --ignored test_live_tor_exit_country --nocapture
 
   android-emulator-e2e:
     runs-on: ubuntu-latest
