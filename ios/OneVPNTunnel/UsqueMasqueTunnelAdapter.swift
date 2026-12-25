@@ -139,8 +139,8 @@ final class UsqueMasqueTunnelAdapter: TunnelCoreAdapter {
             )
         }
         return UsqueTunnelInfo(
-            ipv4: info.ipv4.isEmpty ? "172.16.0.2" : info.ipv4,
-            ipv6: info.ipv6,
+            ipv4: info.iPv4.isEmpty ? "172.16.0.2" : info.iPv4,
+            ipv6: info.iPv6,
             endpointV4: info.endpointV4,
             endpointH2V4: info.endpointH2V4
         )
@@ -213,8 +213,8 @@ final class WireGuardTunnelAdapter: TunnelCoreAdapter {
             )
         }
         return WireGuardTunnelInfo(
-            ipv4: info.ipv4.isEmpty ? "10.8.0.2" : info.ipv4,
-            ipv6: info.ipv6,
+            ipv4: info.iPv4.isEmpty ? "10.8.0.2" : info.iPv4,
+            ipv6: info.iPv6,
             dns: info.dns,
             endpointHost: info.endpointHost,
             mtu: max(1280, min(1500, Int(info.mtu)))
