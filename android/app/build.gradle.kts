@@ -82,6 +82,7 @@ dependencies {
     implementation("com.google.code.gson:gson:2.11.0")
     // Apache-2.0 biometric app lock & CameraX/ZXing WireGuard QR scanning.
     implementation("androidx.biometric:biometric:1.1.0")
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
     implementation("androidx.camera:camera-core:1.4.1")
     implementation("androidx.camera:camera-camera2:1.4.1")
     implementation("androidx.camera:camera-lifecycle:1.4.1")
