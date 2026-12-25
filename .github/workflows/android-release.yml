@@ -92,7 +92,14 @@ jobs:
           workspaces: core/tor
           key: android
 
-      - uses: taiki-e/install-action@cargo-ndk
+      - name: Cache cargo-ndk binary
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/cargo-ndk
+          key: cargo-ndk-v1-${{ runner.os }}
+
+      - name: Install cargo-ndk
+        run: command -v cargo-ndk >/dev/null 2>&1 || cargo install cargo-ndk --locked
 
       - name: Build Android Arti Tor engine (libonevpn_tor.so)
         working-directory: core/tor

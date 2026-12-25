@@ -1,0 +1,12 @@
+[package]
+name = "sysinfo"
+version = "0.38.4"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Minimal iOS- and App-Store-safe memory-info shim for tor-memquota (zero private Apple APIs)."
+
+[features]
+default = ["system"]
+system = []
+apple-app-store = []
+apple-sandbox = []
