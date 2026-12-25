@@ -14,6 +14,9 @@ final class VPNStore {
 
     private(set) var state: ConnectionState = .disconnected
     private var connectTask: Task<Void, Never>?
+    private var switchGeneration: Int = 0
+    private var isSwitchingTunnel = false
+    private var lastConnectAttemptAt: Date?
     #if !targetEnvironment(simulator)
     private nonisolated(unsafe) var statusObserver: (any NSObjectProtocol)?
     private var lastRequestedRouteName: String = "Automatic"
@@ -144,6 +147,11 @@ final class VPNStore {
         }
     }
 
+    func reconnectIfActive() {
+        guard isActive else { return }
+        connect()
+    }
+
     func toggleConnection() {
         switch state {
         case .disconnected, .error:
@@ -217,6 +225,9 @@ final class VPNStore {
     }
 
     func disconnect() {
+        switchGeneration += 1
+        isSwitchingTunnel = false
+        lastConnectAttemptAt = nil
         connectTask?.cancel()
         connectTask = nil
         #if !targetEnvironment(simulator)
@@ -297,6 +308,16 @@ final class VPNStore {
                     return
                 }
                 self.activeManager = manager
+                let rawConfig = (manager.protocolConfiguration as? NETunnelProviderProtocol)?.providerConfiguration ?? [:]
+                let mode = (rawConfig["tunnelMode"] as? String) ?? self.settings.tunnelMode.rawValue
+                if mode == TunnelMode.dnsOnly.rawValue {
+                    self.lastRequestedRouteName = self.settings.dnsProvider.displayName
+                    self.lastRequestedProtocol = .automatic
+                } else {
+                    self.lastRequestedRouteName = self.activeRouteTitle
+                    let protoRaw = (rawConfig["protocol"] as? String) ?? ""
+                    self.lastRequestedProtocol = VPNProtocol(rawValue: protoRaw) ?? self.settings.preferredProtocol
+                }
                 self.applySystemVPNStatus(manager.connection.status, connectedDate: manager.connection.connectedDate)
             }
         }
@@ -305,6 +326,7 @@ final class VPNStore {
     private func applySystemVPNStatus(_ status: NEVPNStatus, connectedDate: Date?) {
         switch status {
         case .connected:
+            isSwitchingTunnel = false
             let since = connectedDate ?? Date()
             state = .connected(
                 since: since,
@@ -330,6 +352,21 @@ final class VPNStore {
                 startedAt: nil
             )
         case .disconnected, .disconnecting, .invalid:
+            if isSwitchingTunnel {
+                return
+            }
+            if status == .disconnected,
+               let attemptAt = lastConnectAttemptAt,
+               Date().timeIntervalSince(attemptAt) <= 20,
+               let snapshot = TunnelStatusStore.read(),
+               snapshot.state == "error",
+               let lastError = snapshot.lastError,
+               !lastError.isEmpty,
+               snapshot.updatedAt >= attemptAt.addingTimeInterval(-1) {
+                state = .error(lastError)
+                endLiveActivity()
+                return
+            }
             if case .error = state {
                 return
             }
@@ -346,12 +383,15 @@ final class VPNStore {
         host: String,
         rawCustomConfig: String? = nil
     ) {
+        switchGeneration += 1
+        let generation = switchGeneration
+        lastConnectAttemptAt = Date()
         lastRequestedRouteName = routeName
         lastRequestedProtocol = chosenProtocol
         state = .connecting(attempt: 1, protocolUsed: chosenProtocol, message: "Configuring tunnel…")
         NETunnelProviderManager.loadAllFromPreferences { [weak self] managers, error in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, generation == self.switchGeneration else { return }
                 if let error {
                     self.state = .error(error.localizedDescription)
                     return
@@ -384,6 +424,10 @@ final class VPNStore {
                 proto.disconnectOnSleep = false
                 proto.includeAllNetworks = (self.settings.tunnelMode == .fullTunnel && self.settings.killSwitch)
                 proto.excludeLocalNetworks = self.settings.lanBypass
+                #if os(iOS)
+                proto.excludeAPNs = true
+                proto.excludeCellularServices = true
+                #endif
 
                 manager.protocolConfiguration = proto
                 manager.localizedDescription = "One VPN"
@@ -391,6 +435,7 @@ final class VPNStore {
 
                 manager.saveToPreferences { saveError in
                     Task { @MainActor in
+                        guard generation == self.switchGeneration else { return }
                         if let saveError {
                             self.state = .error(saveError.localizedDescription)
                             return
@@ -398,18 +443,44 @@ final class VPNStore {
                         // Apple requires loadFromPreferences after the first save before starting the tunnel.
                         manager.loadFromPreferences { reloadError in
                             Task { @MainActor in
+                                guard generation == self.switchGeneration else { return }
                                 if let reloadError {
                                     self.state = .error(reloadError.localizedDescription)
                                     return
                                 }
-                                do {
-                                    try manager.connection.startVPNTunnel()
-                                    self.applySystemVPNStatus(
-                                        manager.connection.status,
-                                        connectedDate: manager.connection.connectedDate
-                                    )
-                                } catch {
-                                    self.state = .error(error.localizedDescription)
+                                let startNow: () -> Void = {
+                                    guard generation == self.switchGeneration else { return }
+                                    do {
+                                        try manager.connection.startVPNTunnel()
+                                        self.applySystemVPNStatus(
+                                            manager.connection.status,
+                                            connectedDate: manager.connection.connectedDate
+                                        )
+                                    } catch {
+                                        self.state = .error(error.localizedDescription)
+                                    }
+                                }
+                                if manager.connection.status != .disconnected && manager.connection.status != .invalid {
+                                    self.isSwitchingTunnel = true
+                                    manager.connection.stopVPNTunnel()
+                                    Task { @MainActor in
+                                        for _ in 0..<40 {
+                                            if generation != self.switchGeneration {
+                                                return
+                                            }
+                                            let current = manager.connection.status
+                                            if current == .disconnected || current == .invalid {
+                                                break
+                                            }
+                                            try? await Task.sleep(for: .milliseconds(100))
+                                        }
+                                        guard generation == self.switchGeneration else { return }
+                                        self.isSwitchingTunnel = false
+                                        startNow()
+                                    }
+                                } else {
+                                    self.isSwitchingTunnel = false
+                                    startNow()
                                 }
                             }
                         }

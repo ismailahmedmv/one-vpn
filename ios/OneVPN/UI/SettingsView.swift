@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppSettings.self) private var settings
+    @Environment(VPNStore.self) private var vpnStore
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var showAdvanced = false
@@ -9,6 +10,10 @@ struct SettingsView: View {
     @State private var firebaseUID: String? = nil
     @State private var firebaseBusy = false
     @State private var firebaseError: String? = nil
+    @State private var traceBusy = false
+    @State private var traceResult: String? = nil
+    @State private var traceError: String? = nil
+    @State private var tunnelSnapshot: TunnelStatusSnapshot? = nil
 
     private var isFullMaskActive: Bool {
         settings.routingProfile == .fullMask && settings.tunnelMode == .fullTunnel
@@ -115,7 +120,11 @@ struct SettingsView: View {
                 Section("DNS Protection") {
                     ForEach(DNSProvider.allCases) { provider in
                         Button {
+                            let changed = settings.dnsProvider != provider
                             settings.dnsProvider = provider
+                            if changed && vpnStore.isActive {
+                                vpnStore.reconnectIfActive()
+                            }
                         } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
@@ -146,6 +155,38 @@ struct SettingsView: View {
                         .tint(OnePalette.accentGreen(for: colorScheme))
                     Toggle("Reconnect on Network Change", isOn: $settings.autoHotSwap)
                         .tint(OnePalette.accentGreen(for: colorScheme))
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Verify Connection")
+                                if let snapshot = tunnelSnapshot {
+                                    Text(tunnelSummary(for: snapshot))
+                                        .font(.caption)
+                                        .foregroundStyle(snapshot.state == "error" ? Color.red : Color.secondary)
+                                } else {
+                                    Text("Checks Cloudflare trace (warp, colo, http, kex)")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer()
+                            Button(traceBusy ? "Checking…" : "Run Check") {
+                                runTraceCheck()
+                            }
+                            .font(.caption.weight(.semibold))
+                            .disabled(traceBusy)
+                        }
+                        if let traceResult {
+                            Text(traceResult)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(.secondary)
+                        }
+                        if let traceError {
+                            Text(traceError)
+                                .font(.caption)
+                                .foregroundStyle(.red)
+                        }
+                    }
                 }
 
                 Section {
@@ -247,6 +288,79 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .onAppear {
                 firebaseUID = firebaseService.currentSession?.uid
+                tunnelSnapshot = TunnelStatusStore.read()
+            }
+            .onChange(of: settings.blockAds) { _, _ in
+                vpnStore.reconnectIfActive()
+            }
+            .onChange(of: settings.blockTrackers) { _, _ in
+                vpnStore.reconnectIfActive()
+            }
+            .onChange(of: settings.killSwitch) { _, _ in
+                vpnStore.reconnectIfActive()
+            }
+            .onChange(of: settings.postQuantum) { _, _ in
+                vpnStore.reconnectIfActive()
+            }
+            .onChange(of: settings.trafficPadding) { _, _ in
+                vpnStore.reconnectIfActive()
+            }
+        }
+    }
+
+    private func tunnelSummary(for snapshot: TunnelStatusSnapshot) -> String {
+        if snapshot.state == "error", let lastError = snapshot.lastError, !lastError.isEmpty {
+            return "Error (\(snapshot.engine)): \(lastError)"
+        }
+        var parts: [String] = [snapshot.state]
+        if !snapshot.engine.isEmpty {
+            parts.append(snapshot.engine)
+        }
+        if !snapshot.mode.isEmpty {
+            parts.append(snapshot.mode)
+        }
+        if !snapshot.endpoint.isEmpty {
+            parts.append(snapshot.endpoint)
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private func runTraceCheck() {
+        traceBusy = true
+        traceResult = nil
+        traceError = nil
+        tunnelSnapshot = TunnelStatusStore.read()
+        Task {
+            do {
+                let config = URLSessionConfiguration.ephemeral
+                config.timeoutIntervalForRequest = 10
+                config.timeoutIntervalForResource = 10
+                config.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+                let session = URLSession(configuration: config)
+                let url = URL(string: "https://1.1.1.1/cdn-cgi/trace")!
+                let (data, _) = try await session.data(from: url)
+                let body = String(data: data, encoding: .utf8) ?? ""
+                var fields: [String: String] = [:]
+                for line in body.split(separator: "\n") {
+                    let parts = line.split(separator: "=", maxSplits: 1)
+                    if parts.count == 2 {
+                        fields[String(parts[0])] = String(parts[1])
+                    }
+                }
+                let summary = ["warp", "colo", "http", "kex"]
+                    .compactMap { key in fields[key].map { "\(key)=\($0)" } }
+                    .joined(separator: "  ")
+                await MainActor.run {
+                    traceResult = summary.isEmpty ? "No trace fields returned" : summary
+                    tunnelSnapshot = TunnelStatusStore.read()
+                    traceBusy = false
+                }
+            } catch {
+                await MainActor.run {
+                    traceError = error.localizedDescription
+                    tunnelSnapshot = TunnelStatusStore.read()
+                    traceBusy = false
+                }
             }
         }
     }

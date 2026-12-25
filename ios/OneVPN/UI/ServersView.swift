@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct ServersView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(ServerCatalog.self) private var catalog
+    @Environment(VPNStore.self) private var vpnStore
     @Environment(\.colorScheme) private var colorScheme
     @Binding var selectedTab: OneTab
 
@@ -18,6 +19,9 @@ struct ServersView: View {
                     ForEach(filteredFreeServers) { node in
                         Button {
                             settings.selectedRouteId = node.id
+                            if vpnStore.isActive && settings.tunnelMode == .fullTunnel {
+                                vpnStore.reconnectIfActive()
+                            }
                             selectedTab = .home
                         } label: {
                             HStack(spacing: 12) {
@@ -54,6 +58,9 @@ struct ServersView: View {
                         ForEach(filteredCustomProfiles) { profile in
                             Button {
                                 settings.selectedRouteId = profile.id
+                                if vpnStore.isActive && settings.tunnelMode == .fullTunnel {
+                                    vpnStore.reconnectIfActive()
+                                }
                                 selectedTab = .home
                             } label: {
                                 HStack(spacing: 12) {

@@ -20,13 +20,19 @@ const (
 
 var paddingDstIPv4 = [4]byte{1, 1, 1, 1}
 
+type pooledPacket struct {
+	data    []byte
+	poolPtr *[]byte
+}
+
 // paddedTunnelDevice wraps an api.TunnelDevice and injects jittered,
 // randomized-size UDP Discard decoy packets from srcIPv4 to 1.1.1.1:9 so packet
 // sizes and timing patterns are obscured while Full Mask Traffic Padding is on.
 type paddedTunnelDevice struct {
 	inner     api.TunnelDevice
 	srcIPv4   [4]byte
-	realCh    chan []byte
+	bufPool   sync.Pool
+	realCh    chan pooledPacket
 	decoyCh   chan []byte
 	errCh     chan error
 	stopCh    chan struct{}
@@ -39,7 +45,13 @@ func newPaddedTunnelDevice(inner api.TunnelDevice, srcIPv4 [4]byte) *paddedTunne
 	d := &paddedTunnelDevice{
 		inner:   inner,
 		srcIPv4: srcIPv4,
-		realCh:  make(chan []byte, 32),
+		bufPool: sync.Pool{
+			New: func() any {
+				b := make([]byte, 2048)
+				return &b
+			},
+		},
+		realCh:  make(chan pooledPacket, 32),
 		decoyCh: make(chan []byte, 8),
 		errCh:   make(chan error, 1),
 		stopCh:  make(chan struct{}),
@@ -54,9 +66,11 @@ func newPaddedTunnelDevice(inner api.TunnelDevice, srcIPv4 [4]byte) *paddedTunne
 func (d *paddedTunnelDevice) readLoop() {
 	defer d.wg.Done()
 	for {
-		buf := make([]byte, 2048)
+		ptr := d.bufPool.Get().(*[]byte)
+		buf := *ptr
 		n, err := d.inner.ReadPacket(buf)
 		if err != nil {
+			d.bufPool.Put(ptr)
 			select {
 			case d.errCh <- err:
 			default:
@@ -64,13 +78,15 @@ func (d *paddedTunnelDevice) readLoop() {
 			return
 		}
 		if n <= 0 {
+			d.bufPool.Put(ptr)
 			continue
 		}
 		d.lastReal.Store(time.Now().UnixNano())
-		pkt := buf[:n]
+		pkt := pooledPacket{data: buf[:n], poolPtr: ptr}
 		select {
 		case d.realCh <- pkt:
 		case <-d.stopCh:
+			d.bufPool.Put(ptr)
 			return
 		}
 	}
@@ -103,13 +119,21 @@ func (d *paddedTunnelDevice) ReadPacket(buf []byte) (int, error) {
 	// Always prioritize real traffic over decoy packets.
 	select {
 	case pkt := <-d.realCh:
-		return copy(buf, pkt), nil
+		n := copy(buf, pkt.data)
+		if pkt.poolPtr != nil {
+			d.bufPool.Put(pkt.poolPtr)
+		}
+		return n, nil
 	default:
 	}
 
 	select {
 	case pkt := <-d.realCh:
-		return copy(buf, pkt), nil
+		n := copy(buf, pkt.data)
+		if pkt.poolPtr != nil {
+			d.bufPool.Put(pkt.poolPtr)
+		}
+		return n, nil
 	case decoy := <-d.decoyCh:
 		return copy(buf, decoy), nil
 	case err := <-d.errCh:

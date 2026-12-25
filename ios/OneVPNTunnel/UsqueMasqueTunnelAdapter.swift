@@ -7,9 +7,10 @@ import OneVPNCore
 /// Cloudflare WARP MASQUE engine (MIT-licensed `Diniboy1123/usque`).
 final class PacketFlowBridge: NSObject, OnevpncorePacketBridgeProtocol {
     private let packetFlow: NEPacketTunnelFlow
-    private let queue = DispatchQueue(label: "app.onevpn.tunnel.bridge")
+    private let condition = NSCondition()
     private var bufferedPackets: [Data] = []
-    private let semaphore = DispatchSemaphore(value: 0)
+    private var readIndex = 0
+    private var isReading = false
     private var isStopped = false
 
     init(packetFlow: NEPacketTunnelFlow) {
@@ -18,49 +19,70 @@ final class PacketFlowBridge: NSObject, OnevpncorePacketBridgeProtocol {
     }
 
     func stop() {
-        queue.sync {
-            isStopped = true
-            bufferedPackets.removeAll()
-        }
-        semaphore.signal()
+        condition.lock()
+        isStopped = true
+        bufferedPackets.removeAll()
+        readIndex = 0
+        condition.broadcast()
+        condition.unlock()
     }
 
     func readPacket() throws -> Data {
         while true {
-            var next: Data?
-            var stopped = false
-            queue.sync {
-                stopped = isStopped
-                if !bufferedPackets.isEmpty {
-                    next = bufferedPackets.removeFirst()
+            var shouldStartRead = false
+            condition.lock()
+            if readIndex < bufferedPackets.count {
+                let next = bufferedPackets[readIndex]
+                readIndex += 1
+                if readIndex >= bufferedPackets.count {
+                    bufferedPackets.removeAll(keepingCapacity: true)
+                    readIndex = 0
                 }
-            }
-            if let next {
+                condition.unlock()
                 return next
             }
-            if stopped {
+            if isStopped {
+                condition.unlock()
                 throw NSError(
                     domain: "app.onevpn.tunnel",
                     code: 1,
                     userInfo: [NSLocalizedDescriptionKey: "Tunnel stopped"]
                 )
             }
+            if !isReading {
+                isReading = true
+                shouldStartRead = true
+            }
+            condition.unlock()
 
-            packetFlow.readPackets { [weak self] packets, _ in
-                guard let self else { return }
-                self.queue.sync {
-                    if !self.isStopped {
+            if shouldStartRead {
+                packetFlow.readPackets { [weak self] packets, _ in
+                    guard let self else { return }
+                    self.condition.lock()
+                    if !self.isStopped && !packets.isEmpty {
                         self.bufferedPackets.append(contentsOf: packets)
                     }
+                    self.isReading = false
+                    self.condition.broadcast()
+                    self.condition.unlock()
                 }
-                self.semaphore.signal()
             }
-            semaphore.wait()
+
+            condition.lock()
+            while readIndex >= bufferedPackets.count && !isStopped && isReading {
+                condition.wait()
+            }
+            condition.unlock()
         }
     }
 
     func writePacket(_ pkt: Data?) throws {
-        guard let pkt, !pkt.isEmpty else { return }
+        guard let pkt, pkt.count >= 1 else { return }
+        condition.lock()
+        let stopped = isStopped
+        condition.unlock()
+        guard !stopped else { return }
+
         let version = pkt[pkt.startIndex] >> 4
         let proto = (version == 6 ? AF_INET6 : AF_INET) as NSNumber
         packetFlow.writePackets([pkt], withProtocols: [proto])
@@ -77,8 +99,9 @@ struct UsqueTunnelInfo {
 /// Real packet-forwarding `TunnelCoreAdapter` powered by Cloudflare WARP MASQUE.
 final class UsqueMasqueTunnelAdapter: TunnelCoreAdapter {
     private let configPath: String
-    private let bridge: PacketFlowBridge
+    private let packetFlow: NEPacketTunnelFlow
     private let lock = NSLock()
+    private var bridge: PacketFlowBridge?
     private var tunnel: OnevpncoreMasqueTunnel?
 
     let engineName = "usque-masque"
@@ -87,7 +110,7 @@ final class UsqueMasqueTunnelAdapter: TunnelCoreAdapter {
 
     init(configPath: String, packetFlow: NEPacketTunnelFlow) {
         self.configPath = configPath
-        self.bridge = PacketFlowBridge(packetFlow: packetFlow)
+        self.packetFlow = packetFlow
     }
 
     var isRunning: Bool {
@@ -99,11 +122,16 @@ final class UsqueMasqueTunnelAdapter: TunnelCoreAdapter {
 
     func start(with config: TunnelCoreConfig) throws {
         stop()
+        let newBridge = PacketFlowBridge(packetFlow: packetFlow)
+        lock.lock()
+        bridge = newBridge
+        lock.unlock()
+
         let useHTTP2 = (config.routingProfile == "full-mask")
         var err: NSError?
         guard let created = OnevpncoreStartMasqueBridgeEx(
             configPath,
-            bridge,
+            newBridge,
             useHTTP2,
             config.postQuantum,
             config.trafficPadding,
@@ -112,6 +140,12 @@ final class UsqueMasqueTunnelAdapter: TunnelCoreAdapter {
             1280,
             &err
         ) else {
+            newBridge.stop()
+            lock.lock()
+            if bridge === newBridge {
+                bridge = nil
+            }
+            lock.unlock()
             throw err ?? NSError(
                 domain: "app.onevpn.tunnel",
                 code: 2,
@@ -124,12 +158,14 @@ final class UsqueMasqueTunnelAdapter: TunnelCoreAdapter {
     }
 
     func stop() {
-        bridge.stop()
         lock.lock()
-        let active = tunnel
+        let activeBridge = bridge
+        bridge = nil
+        let activeTunnel = tunnel
         tunnel = nil
         lock.unlock()
-        active?.stop()
+        activeBridge?.stop()
+        activeTunnel?.stop()
     }
 
     static func ensureRegistered(configPath: String, deviceName: String = "One VPN iOS") throws -> UsqueTunnelInfo {
@@ -162,8 +198,9 @@ struct WireGuardTunnelInfo {
 /// for imported WireGuard `.conf` / QR profiles.
 final class WireGuardTunnelAdapter: TunnelCoreAdapter {
     private let rawConfig: String
-    private let bridge: PacketFlowBridge
+    private let packetFlow: NEPacketTunnelFlow
     private let lock = NSLock()
+    private var bridge: PacketFlowBridge?
     private var tunnel: OnevpncoreWireGuardTunnel?
 
     let engineName = "wireguard-go"
@@ -172,7 +209,7 @@ final class WireGuardTunnelAdapter: TunnelCoreAdapter {
 
     init(rawConfig: String, packetFlow: NEPacketTunnelFlow) {
         self.rawConfig = rawConfig
-        self.bridge = PacketFlowBridge(packetFlow: packetFlow)
+        self.packetFlow = packetFlow
     }
 
     var isRunning: Bool {
@@ -184,15 +221,26 @@ final class WireGuardTunnelAdapter: TunnelCoreAdapter {
 
     func start(with config: TunnelCoreConfig) throws {
         stop()
+        let newBridge = PacketFlowBridge(packetFlow: packetFlow)
+        lock.lock()
+        bridge = newBridge
+        lock.unlock()
+
         var err: NSError?
         guard let created = OnevpncoreStartWireGuardBridgeEx(
             rawConfig,
-            bridge,
+            newBridge,
             config.trafficPadding,
             config.blockAds,
             config.blockTrackers,
             &err
         ) else {
+            newBridge.stop()
+            lock.lock()
+            if bridge === newBridge {
+                bridge = nil
+            }
+            lock.unlock()
             throw err ?? NSError(
                 domain: "app.onevpn.tunnel",
                 code: 4,
@@ -205,12 +253,14 @@ final class WireGuardTunnelAdapter: TunnelCoreAdapter {
     }
 
     func stop() {
-        bridge.stop()
         lock.lock()
-        let active = tunnel
+        let activeBridge = bridge
+        bridge = nil
+        let activeTunnel = tunnel
         tunnel = nil
         lock.unlock()
-        active?.stop()
+        activeBridge?.stop()
+        activeTunnel?.stop()
     }
 
     static func parseConfig(_ rawConfig: String) throws -> WireGuardTunnelInfo {

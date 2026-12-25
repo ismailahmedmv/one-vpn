@@ -23,6 +23,19 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         let dnsServer = coreConfig.dnsServer
         let bypassLAN = coreConfig.bypassLAN
 
+        TunnelStatusStore.write(
+            TunnelStatusSnapshot(
+                state: "starting",
+                mode: tunnelMode,
+                profile: coreConfig.routingProfile,
+                engine: "starting",
+                endpoint: coreConfig.remoteAddress,
+                assignedIPv4: "",
+                lastError: nil,
+                updatedAt: Date()
+            )
+        )
+
         #if canImport(OneVPNCore)
         if tunnelMode == "full-tunnel" {
             if coreConfig.protocolName == "wireguard",
@@ -76,7 +89,19 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                     completionHandler: completionHandler
                 )
             } catch {
-                tunnelLog.error("MASQUE startup failed: \(error.localizedDescription, privacy: .public)")
+                tunnelLog.error("WireGuard startup failed: \(error.localizedDescription, privacy: .public)")
+                TunnelStatusStore.write(
+                    TunnelStatusSnapshot(
+                        state: "error",
+                        mode: coreConfig.tunnelMode,
+                        profile: coreConfig.routingProfile,
+                        engine: "wireguard-go",
+                        endpoint: coreConfig.remoteAddress,
+                        assignedIPv4: "",
+                        lastError: error.localizedDescription,
+                        updatedAt: Date()
+                    )
+                )
                 completionHandler(error)
             }
         }
@@ -116,6 +141,18 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 )
             } catch {
                 tunnelLog.error("MASQUE startup failed: \(error.localizedDescription, privacy: .public)")
+                TunnelStatusStore.write(
+                    TunnelStatusSnapshot(
+                        state: "error",
+                        mode: coreConfig.tunnelMode,
+                        profile: coreConfig.routingProfile,
+                        engine: "usque-masque",
+                        endpoint: coreConfig.remoteAddress,
+                        assignedIPv4: "",
+                        lastError: error.localizedDescription,
+                        updatedAt: Date()
+                    )
+                )
                 completionHandler(error)
             }
         }
@@ -134,7 +171,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         completionHandler: @escaping (Error?) -> Void
     ) {
         coreAdapter = adapter
-        let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: tunnelRemoteAddress)
+        let resolvedRemote = resolveIPv4OrIPv6Literal(tunnelRemoteAddress)
+        let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: resolvedRemote)
         settings.mtu = 1280
 
         let ipv4 = NEIPv4Settings(addresses: [assignedIPv4], subnetMasks: ["255.255.255.255"])
@@ -143,14 +181,16 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             ipv4.includedRoutes = [NEIPv4Route.default()]
         }
         if bypassLAN && shouldRouteAllTraffic {
-            ipv4.excludedRoutes = [
+            var excluded: [NEIPv4Route] = [
                 NEIPv4Route(destinationAddress: "10.0.0.0", subnetMask: "255.0.0.0"),
-                NEIPv4Route(destinationAddress: "172.16.0.0", subnetMask: "255.240.0.0"),
                 NEIPv4Route(destinationAddress: "192.168.0.0", subnetMask: "255.255.0.0"),
                 NEIPv4Route(destinationAddress: "100.64.0.0", subnetMask: "255.192.0.0"),
-                NEIPv4Route(destinationAddress: "127.0.0.0", subnetMask: "255.0.0.0"),
                 NEIPv4Route(destinationAddress: "169.254.0.0", subnetMask: "255.255.0.0")
             ]
+            if !assignedIPv4.hasPrefix("172.") {
+                excluded.append(NEIPv4Route(destinationAddress: "172.16.0.0", subnetMask: "255.240.0.0"))
+            }
+            ipv4.excludedRoutes = excluded
         }
         settings.ipv4Settings = ipv4
 
@@ -160,8 +200,6 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             ipv6.includedRoutes = [NEIPv6Route.default()]
             if bypassLAN {
                 ipv6.excludedRoutes = [
-                    NEIPv6Route(destinationAddress: "::1", networkPrefixLength: 128),
-                    NEIPv6Route(destinationAddress: "fe80::", networkPrefixLength: 10),
                     NEIPv6Route(destinationAddress: "fc00::", networkPrefixLength: 7)
                 ]
             }
@@ -199,14 +237,51 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
         setTunnelNetworkSettings(settings) { [weak self] error in
             if let error {
+                tunnelLog.error("setTunnelNetworkSettings failed: \(error.localizedDescription, privacy: .public)")
+                TunnelStatusStore.write(
+                    TunnelStatusSnapshot(
+                        state: "error",
+                        mode: coreConfig.tunnelMode,
+                        profile: coreConfig.routingProfile,
+                        engine: adapter.engineName,
+                        endpoint: resolvedRemote,
+                        assignedIPv4: assignedIPv4,
+                        lastError: error.localizedDescription,
+                        updatedAt: Date()
+                    )
+                )
                 completionHandler(error)
                 return
             }
             do {
                 try self?.coreAdapter.start(with: coreConfig)
+                TunnelStatusStore.write(
+                    TunnelStatusSnapshot(
+                        state: "connected",
+                        mode: coreConfig.tunnelMode,
+                        profile: coreConfig.routingProfile,
+                        engine: adapter.engineName,
+                        endpoint: resolvedRemote,
+                        assignedIPv4: assignedIPv4,
+                        lastError: nil,
+                        updatedAt: Date()
+                    )
+                )
                 completionHandler(nil)
             } catch {
-                tunnelLog.error("MASQUE startup failed: \(error.localizedDescription, privacy: .public)")
+                tunnelLog.error("\(adapter.engineName, privacy: .public) adapter start failed: \(error.localizedDescription, privacy: .public)")
+                TunnelStatusStore.write(
+                    TunnelStatusSnapshot(
+                        state: "error",
+                        mode: coreConfig.tunnelMode,
+                        profile: coreConfig.routingProfile,
+                        engine: adapter.engineName,
+                        endpoint: resolvedRemote,
+                        assignedIPv4: assignedIPv4,
+                        lastError: error.localizedDescription,
+                        updatedAt: Date()
+                    )
+                )
                 completionHandler(error)
             }
         }
@@ -217,6 +292,22 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         completionHandler: @escaping () -> Void
     ) {
         coreAdapter.stop()
+        let existing = TunnelStatusStore.read()
+        let preserveError = (reason != .userInitiated && reason != .none && reason != .superceded)
+            ? existing?.lastError
+            : nil
+        TunnelStatusStore.write(
+            TunnelStatusSnapshot(
+                state: "stopped",
+                mode: existing?.mode ?? "",
+                profile: existing?.profile ?? "",
+                engine: coreAdapter.engineName,
+                endpoint: existing?.endpoint ?? "",
+                assignedIPv4: existing?.assignedIPv4 ?? "",
+                lastError: preserveError,
+                updatedAt: Date()
+            )
+        )
         completionHandler()
     }
 

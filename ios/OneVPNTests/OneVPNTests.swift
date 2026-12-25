@@ -287,4 +287,57 @@ final class RoutingAndCatalogTests: XCTestCase {
         adapter.stop()
         XCTAssertFalse(adapter.isRunning)
     }
+
+    func testTunnelStatusSnapshotRoundTripAndRemoteLiteralResolution() throws {
+        let tempURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("onevpn-status-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: tempURL) }
+
+        let now = Date(timeIntervalSince1970: 1_766_600_000)
+        let snapshot = TunnelStatusSnapshot(
+            state: "connected",
+            mode: "full-tunnel",
+            profile: "full-mask",
+            engine: "usque-masque",
+            endpoint: "162.159.198.2",
+            assignedIPv4: "172.16.0.2",
+            lastError: nil,
+            updatedAt: now
+        )
+        TunnelStatusStore.write(snapshot, to: tempURL)
+        let loaded = try XCTUnwrap(TunnelStatusStore.read(from: tempURL))
+        XCTAssertEqual(loaded, snapshot)
+
+        XCTAssertEqual(resolveIPv4OrIPv6Literal("162.159.198.1"), "162.159.198.1")
+        XCTAssertEqual(resolveIPv4OrIPv6Literal("2606:4700:103::1"), "2606:4700:103::1")
+        XCTAssertEqual(resolveIPv4OrIPv6Literal("[2606:4700:103::1]"), "2606:4700:103::1")
+        XCTAssertEqual(resolveIPv4OrIPv6Literal("   ", fallback: "162.159.198.2"), "162.159.198.2")
+    }
+
+    func testReconnectIfActiveNoOpsWhenDisconnectedAndReconnectsWhenActive() async {
+        let store = VPNStore(
+            settings: AppSettings(defaults: freshDefaults()),
+            catalog: ServerCatalog(),
+            routingRules: RoutingRules()
+        )
+        XCTAssertEqual(store.currentStop, .off)
+        store.reconnectIfActive()
+        XCTAssertEqual(store.currentStop, .off)
+
+        store.selectMasterStop(.dnsOnly)
+        try? await Task.sleep(for: .milliseconds(50))
+        XCTAssertTrue(store.isActive)
+        store.settings.dnsProvider = .mullvad
+        store.reconnectIfActive()
+        try? await Task.sleep(for: .milliseconds(50))
+        if case .connecting(_, _, let message) = store.state {
+            XCTAssertTrue(message.contains("Mullvad"))
+        } else if case .connected(_, let routeName, _, _) = store.state {
+            XCTAssertTrue(routeName.contains("Mullvad"))
+        } else {
+            XCTFail("Expected connecting or connected state after reconnectIfActive(), got \(store.state)")
+        }
+        store.disconnect()
+        XCTAssertEqual(store.currentStop, .off)
+    }
 }

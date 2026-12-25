@@ -1,4 +1,94 @@
+import Darwin
 import Foundation
+
+/// Non-PII runtime status snapshot shared between the packet tunnel extension
+/// and the host app via the `group.app.onevpn` App Group container.
+struct TunnelStatusSnapshot: Codable, Sendable, Equatable {
+    let state: String
+    let mode: String
+    let profile: String
+    let engine: String
+    let endpoint: String
+    let assignedIPv4: String
+    let lastError: String?
+    let updatedAt: Date
+}
+
+enum TunnelStatusStore {
+    static let appGroupIdentifier = "group.app.onevpn"
+    static let filename = "tunnel-status.json"
+
+    static func fileURL(appGroupIdentifier: String = appGroupIdentifier) -> URL? {
+        FileManager.default
+            .containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier)?
+            .appendingPathComponent(filename)
+    }
+
+    static func write(_ snapshot: TunnelStatusSnapshot, to url: URL? = nil) {
+        guard let target = url ?? fileURL() else { return }
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(snapshot) else { return }
+        try? data.write(to: target, options: .atomic)
+    }
+
+    static func read(from url: URL? = nil) -> TunnelStatusSnapshot? {
+        guard let target = url ?? fileURL(),
+              let data = try? Data(contentsOf: target) else {
+            return nil
+        }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try? decoder.decode(TunnelStatusSnapshot.self, from: data)
+    }
+}
+
+/// Ensures `NEPacketTunnelNetworkSettings(tunnelRemoteAddress:)` receives a
+/// valid IPv4 or IPv6 literal even when given a hostname or empty string.
+func resolveIPv4OrIPv6Literal(_ host: String, fallback: String = "162.159.198.2") -> String {
+    var cleaned = host.trimmingCharacters(in: .whitespacesAndNewlines)
+    if cleaned.hasPrefix("[") && cleaned.hasSuffix("]") {
+        cleaned = String(cleaned.dropFirst().dropLast())
+    }
+    guard !cleaned.isEmpty else { return fallback }
+
+    var addr4 = in_addr()
+    if inet_pton(AF_INET, cleaned, &addr4) == 1 {
+        return cleaned
+    }
+    var addr6 = in6_addr()
+    if inet_pton(AF_INET6, cleaned, &addr6) == 1 {
+        return cleaned
+    }
+
+    var hints = addrinfo()
+    hints.ai_family = AF_UNSPEC
+    hints.ai_socktype = SOCK_STREAM
+    var res: UnsafeMutablePointer<addrinfo>?
+    let status = getaddrinfo(cleaned, nil, &hints, &res)
+    guard status == 0, let first = res else { return fallback }
+    defer { freeaddrinfo(res) }
+
+    var ipv6Candidate: String?
+    var cursor: UnsafeMutablePointer<addrinfo>? = first
+    while let info = cursor {
+        if info.pointee.ai_family == AF_INET, let sa = info.pointee.ai_addr {
+            var v4 = sa.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr }
+            var buf = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
+            if inet_ntop(AF_INET, &v4, &buf, socklen_t(INET_ADDRSTRLEN)) != nil {
+                return String(cString: buf)
+            }
+        } else if info.pointee.ai_family == AF_INET6, ipv6Candidate == nil, let sa = info.pointee.ai_addr {
+            var v6 = sa.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { $0.pointee.sin6_addr }
+            var buf = [CChar](repeating: 0, count: Int(INET6_ADDRSTRLEN))
+            if inet_ntop(AF_INET6, &v6, &buf, socklen_t(INET6_ADDRSTRLEN)) != nil {
+                ipv6Candidate = String(cString: buf)
+            }
+        }
+        cursor = info.pointee.ai_next
+    }
+    return ipv6Candidate ?? fallback
+}
 
 /// Normalized tunnel configuration passed into an Apple `TunnelCoreAdapter`
 /// implementation inside `OneVPNTunnel` / `OneVPNMacTunnel`.
