@@ -89,6 +89,7 @@ BUILD_MANIFEST_NAMES = {
 ALLOWED_RUNNERS = {
     "ubuntu-latest",
     "macos-15",
+    "macos-26",
     "windows-latest",
 }
 
