@@ -13,7 +13,8 @@ private func freshDefaults(_ name: String = #function) -> UserDefaults {
 final class AppSettingsTests: XCTestCase {
     func testDefaultsMatchZeroServerLightThemePlan() {
         let settings = AppSettings(defaults: freshDefaults())
-        XCTAssertEqual(settings.theme, .light)
+        XCTAssertEqual(settings.theme, .system)
+        XCTAssertNil(AppTheme.system.colorScheme)
         XCTAssertEqual(settings.tunnelMode, .fullTunnel)
         XCTAssertEqual(settings.routingProfile, .fullSpeed)
         XCTAssertTrue(settings.regionalDirectBypass)

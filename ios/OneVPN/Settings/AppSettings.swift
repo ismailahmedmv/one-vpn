@@ -128,7 +128,7 @@ final class AppSettings {
             Key.trustedWifiPause: false
         ])
 
-        theme = AppTheme(rawValue: defaults.string(forKey: Key.theme) ?? "") ?? .light
+        theme = AppTheme(rawValue: defaults.string(forKey: Key.theme) ?? "") ?? .system
         tunnelMode = TunnelMode(rawValue: defaults.string(forKey: Key.tunnelMode) ?? "") ?? .fullTunnel
         routingProfile = RoutingProfile(rawValue: defaults.string(forKey: Key.routingProfile) ?? "") ?? .fullSpeed
         preferredProtocol = VPNProtocol(rawValue: defaults.string(forKey: Key.preferredProtocol) ?? "") ?? .automatic

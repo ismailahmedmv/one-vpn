@@ -35,9 +35,11 @@ struct MenuBarPopoverView: View {
                 Spacer()
 
                 Button {
-                    settings.theme = settings.theme == .light ? .dark : .light
+                    settings.theme = colorScheme == .dark ? .light : .dark
                 } label: {
-                    Image(systemName: settings.theme == .dark ? "moon.stars.fill" : "sun.max.fill")
+                    Image(systemName: settings.theme == .system
+                        ? "circle.lefthalf.filled"
+                        : (colorScheme == .dark ? "moon.stars.fill" : "sun.max.fill"))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }

@@ -54,9 +54,11 @@ struct MacContentView: View {
                             .font(.caption.weight(.semibold))
                         Spacer()
                         Button {
-                            settings.theme = settings.theme == .light ? .dark : .light
+                            settings.theme = colorScheme == .dark ? .light : .dark
                         } label: {
-                            Image(systemName: settings.theme == .dark ? "moon.stars.fill" : "sun.max.fill")
+                            Image(systemName: settings.theme == .system
+                                ? "circle.lefthalf.filled"
+                                : (colorScheme == .dark ? "moon.stars.fill" : "sun.max.fill"))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -83,7 +85,7 @@ struct MacContentView: View {
                 MacSettingsView()
             }
         }
-        .tint(OnePalette.teal(for: settings.theme.colorScheme))
+        .tint(OnePalette.teal(for: settings.theme.colorScheme ?? colorScheme))
     }
 }
 

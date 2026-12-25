@@ -12,7 +12,8 @@ private func freshMacDefaults(_ name: String = #function) -> UserDefaults {
 final class OneVPNMacSettingsTests: XCTestCase {
     func testDefaultsMatchZeroServerLightThemePlan() {
         let settings = AppSettings(defaults: freshMacDefaults())
-        XCTAssertEqual(settings.theme, .light)
+        XCTAssertEqual(settings.theme, .system)
+        XCTAssertNil(AppTheme.system.colorScheme)
         XCTAssertEqual(settings.tunnelMode, .fullTunnel)
         XCTAssertEqual(settings.routingProfile, .fullSpeed)
         XCTAssertTrue(settings.regionalDirectBypass)

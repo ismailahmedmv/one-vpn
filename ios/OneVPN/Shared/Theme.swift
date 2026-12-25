@@ -5,9 +5,10 @@ import UIKit
 import AppKit
 #endif
 
-/// Explicit Light and Dark themes for One VPN, matching the Apple Liquid Glass
+/// System, Light, and Dark themes for One VPN, matching the Apple Liquid Glass
 /// palette (pearl/aqua for Light, true OLED obsidian/emerald-teal for Dark).
 enum AppTheme: String, CaseIterable, Identifiable {
+    case system
     case light
     case dark
 
@@ -15,13 +16,15 @@ enum AppTheme: String, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
+        case .system: return "System"
         case .light: return "Light"
         case .dark: return "Dark"
         }
     }
 
-    var colorScheme: ColorScheme {
+    var colorScheme: ColorScheme? {
         switch self {
+        case .system: return nil
         case .light: return .light
         case .dark: return .dark
         }

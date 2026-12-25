@@ -6,6 +6,7 @@ enum OneTab: Hashable {
 
 struct ContentView: View {
     @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var colorScheme
     @State private var selectedTab: OneTab = .home
 
     var body: some View {
@@ -34,6 +35,6 @@ struct ContentView: View {
                 }
                 .tag(OneTab.settings)
         }
-        .tint(OnePalette.teal(for: settings.theme.colorScheme))
+        .tint(OnePalette.teal(for: settings.theme.colorScheme ?? colorScheme))
     }
 }

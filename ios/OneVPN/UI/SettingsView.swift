@@ -100,13 +100,19 @@ struct SettingsView: View {
                 Section("Appearance") {
                     HStack(spacing: 12) {
                         settingsIcon(
-                            systemName: settings.theme == .dark ? "moon.stars.fill" : "sun.max.fill",
-                            top: settings.theme == .dark
-                                ? Color(red: 0.49, green: 0.48, blue: 1.0)
-                                : Color(red: 1.0, green: 0.70, blue: 0.25),
-                            bottom: settings.theme == .dark
-                                ? Color(red: 0.29, green: 0.28, blue: 0.76)
-                                : Color(red: 1.0, green: 0.58, blue: 0.0)
+                            systemName: settings.theme == .system
+                                ? "circle.lefthalf.filled"
+                                : (settings.theme == .dark ? "moon.stars.fill" : "sun.max.fill"),
+                            top: settings.theme == .system
+                                ? Color(red: 0.15, green: 0.70, blue: 0.77)
+                                : (settings.theme == .dark
+                                    ? Color(red: 0.49, green: 0.48, blue: 1.0)
+                                    : Color(red: 1.0, green: 0.70, blue: 0.25)),
+                            bottom: settings.theme == .system
+                                ? Color(red: 0.04, green: 0.48, blue: 0.52)
+                                : (settings.theme == .dark
+                                    ? Color(red: 0.29, green: 0.28, blue: 0.76)
+                                    : Color(red: 1.0, green: 0.58, blue: 0.0))
                         )
                         Picker("Theme", selection: $settings.theme) {
                             ForEach(AppTheme.allCases) { theme in
