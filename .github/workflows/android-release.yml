@@ -107,10 +107,16 @@ jobs:
         id: pkg
         shell: bash
         run: |
+          APP_VERSION=$(grep -E 'versionName\s*=' android/app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          if [ -z "$APP_VERSION" ]; then
+            echo "::error::Could not extract versionName from android/app/build.gradle.kts"
+            exit 1
+          fi
+          echo "app_version=$APP_VERSION" >> "$GITHUB_OUTPUT"
           mkdir -p "$RUNNER_TEMP/release-assets"
-          cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/release-assets/OneVPN-v1.0.0-release.apk"
-          cp android/app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/release-assets/OneVPN-v1.0.0-release.aab"
-          (cd "$RUNNER_TEMP/release-assets" && sha256sum OneVPN-v1.0.0-release.apk OneVPN-v1.0.0-release.aab > SHA256SUMS.txt)
+          cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/release-assets/OneVPN-v${APP_VERSION}-release.apk"
+          cp android/app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/release-assets/OneVPN-v${APP_VERSION}-release.aab"
+          (cd "$RUNNER_TEMP/release-assets" && sha256sum "OneVPN-v${APP_VERSION}-release.apk" "OneVPN-v${APP_VERSION}-release.aab" > SHA256SUMS.txt)
           ls -lh "$RUNNER_TEMP/release-assets"
 
       - uses: actions/upload-artifact@v4
@@ -124,21 +130,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag || 'v1.0.0-beta.1' }}
+          APP_VERSION: ${{ steps.pkg.outputs.app_version }}
         run: |
+          APK="$RUNNER_TEMP/release-assets/OneVPN-v${APP_VERSION}-release.apk"
+          AAB="$RUNNER_TEMP/release-assets/OneVPN-v${APP_VERSION}-release.aab"
+          SUMS="$RUNNER_TEMP/release-assets/SHA256SUMS.txt"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" \
-              "$RUNNER_TEMP/release-assets/OneVPN-v1.0.0-release.apk" \
-              "$RUNNER_TEMP/release-assets/OneVPN-v1.0.0-release.aab" \
-              "$RUNNER_TEMP/release-assets/SHA256SUMS.txt" \
-              --clobber
+            gh release upload "$TAG" "$APK" "$AAB" "$SUMS" --clobber
           else
-            gh release create "$TAG" \
-              "$RUNNER_TEMP/release-assets/OneVPN-v1.0.0-release.apk" \
-              "$RUNNER_TEMP/release-assets/OneVPN-v1.0.0-release.aab" \
-              "$RUNNER_TEMP/release-assets/SHA256SUMS.txt" \
+            gh release create "$TAG" "$APK" "$AAB" "$SUMS" \
               --prerelease \
               --title "One VPN $TAG (Android)" \
-              --notes "Signed Android beta release built on GitHub Actions. Includes direct-install signed APK (\`OneVPN-v1.0.0-release.apk\`), Google Play-ready signed App Bundle (\`OneVPN-v1.0.0-release.aab\`), and \`SHA256SUMS.txt\`."
+              --notes "Signed Android beta release (v${APP_VERSION}) built on GitHub Actions with real Cloudflare WARP MASQUE + WireGuard BYO engines. Includes direct-install signed APK (\`OneVPN-v${APP_VERSION}-release.apk\`), Google Play-ready signed App Bundle (\`OneVPN-v${APP_VERSION}-release.aab\`), and \`SHA256SUMS.txt\`."
           fi
 
       - name: Clean up temporary keystore
