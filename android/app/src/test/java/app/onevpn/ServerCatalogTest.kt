@@ -41,8 +41,8 @@ class ServerCatalogTest {
         assertNotNull(catalog.route("cf-warp-masque"))
         assertNotNull(catalog.route("tor-webtunnel-cn"))
         assertNotNull(catalog.route("tor-snowflake-cn"))
-        assertEquals("DE", catalog.route("tor-exit-de")?.exitCountry)
-        assertEquals("US", catalog.route("tor-exit-us")?.exitCountry)
+        assertEquals("DE", catalog.route("tor-exit-de")?.countryCode)
+        assertEquals("US", catalog.route("tor-exit-us")?.countryCode)
 
         val fullMaskOrder = VPNProtocol.failoverOrder(RoutingProfile.FULL_MASK)
         assertEquals(
