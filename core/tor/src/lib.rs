@@ -246,7 +246,7 @@ impl Drop for TorSocksServer {
 
 async fn handle_socks5_conn(
     mut stream: TcpStream,
-    tor_client: Arc<TorClient<arti_client::rt::PreferredRuntime>>,
+    tor_client: Arc<TorClient<tor_rtcompat::PreferredRuntime>>,
     prefs: Arc<StreamPrefs>,
 ) -> Result<(), String> {
     let mut greet = [0u8; 2];

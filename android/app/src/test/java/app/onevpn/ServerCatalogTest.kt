@@ -29,7 +29,7 @@ class ServerCatalogTest {
         val parsed = ServerCatalog.parseCatalog(rawJson)
         assertEquals(1, parsed.schemaVersion)
         assertTrue(parsed.zeroServerCost)
-        assertEquals(5, parsed.servers.size)
+        assertEquals(17, parsed.servers.size)
 
         val catalog = ServerCatalog.fromJson(rawJson)
         val hybrid = catalog.route("hybrid-warp-tor")
@@ -41,6 +41,8 @@ class ServerCatalogTest {
         assertNotNull(catalog.route("cf-warp-masque"))
         assertNotNull(catalog.route("tor-webtunnel-cn"))
         assertNotNull(catalog.route("tor-snowflake-cn"))
+        assertEquals("DE", catalog.route("tor-exit-de")?.exitCountry)
+        assertEquals("US", catalog.route("tor-exit-us")?.exitCountry)
 
         val fullMaskOrder = VPNProtocol.failoverOrder(RoutingProfile.FULL_MASK)
         assertEquals(
