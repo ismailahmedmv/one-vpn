@@ -13,8 +13,22 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    val releaseKeystorePath = System.getenv("ONEVPN_KEYSTORE_PATH").orEmpty()
+    val hasReleaseSigning = releaseKeystorePath.isNotBlank() && file(releaseKeystorePath).exists()
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseKeystorePath)
+                storePassword = System.getenv("ONEVPN_KEYSTORE_PASSWORD").orEmpty()
+                keyAlias = System.getenv("ONEVPN_KEY_ALIAS").orEmpty()
+                keyPassword = System.getenv("ONEVPN_KEY_PASSWORD").orEmpty()
+            }
+        }
     }
 
     buildFeatures {
@@ -30,6 +44,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
