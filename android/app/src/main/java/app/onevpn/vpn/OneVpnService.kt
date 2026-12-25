@@ -132,7 +132,7 @@ class OneVpnService : VpnService() {
 
             try {
                 val useWireGuardByo = (stop != MasterStop.DNS_ONLY) &&
-                    target.protocol == VPNProtocol.WIRE_GUARD &&
+                    target.protocol == VPNProtocol.WIREGUARD &&
                     !target.rawCustomConfig.isNullOrBlank() &&
                     WireGuardTunnelAdapter.isAvailable()
                 val useUsqueMasque = !useWireGuardByo &&
