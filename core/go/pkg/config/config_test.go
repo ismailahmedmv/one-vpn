@@ -32,7 +32,7 @@ func TestDefaultConfigAndSchemaDefaults(t *testing.T) {
 	if cfg.EffectiveMultiHop() {
 		t.Fatal("expected EffectiveMultiHop false by default")
 	}
-	if !cfg.KillSwitch || !cfg.PostQuantum || !cfg.Routing.BypassRegionalDirect || !cfg.Routing.BypassLAN {
+	if !cfg.KillSwitch || !cfg.PostQuantum || cfg.Routing.BypassRegionalDirect || !cfg.Routing.BypassLAN {
 		t.Fatal("expected core privacy and bypass defaults enabled")
 	}
 }

@@ -41,7 +41,7 @@ class AppSettingsAndControllerTest {
         assertEquals(TunnelMode.FULL_TUNNEL, snap.tunnelMode)
         assertEquals(RoutingProfile.FULL_SPEED, snap.routingProfile)
         assertEquals(DNSProvider.CLOUDFLARE_MALWARE, snap.dnsProvider)
-        assertTrue(snap.regionalDirectBypass)
+        assertFalse(snap.regionalDirectBypass)
         assertTrue(snap.lanBypass)
         assertTrue(snap.killSwitch)
         assertTrue(snap.postQuantum)

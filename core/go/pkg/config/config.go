@@ -294,7 +294,7 @@ func Default() TunnelConfig {
 		},
 		Routing: RoutingConfig{
 			SplitMode:            SplitModeExclude,
-			BypassRegionalDirect: true,
+			BypassRegionalDirect: false,
 			BypassLAN:            true,
 			BypassPrivateCIDRs:   DefaultPrivateCIDRs(),
 			BypassDomainsFile:    "regional-direct-domains.txt",

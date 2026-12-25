@@ -343,7 +343,7 @@ class AppSettings(
             selectedRouteId = store.getString(KEY_SELECTED_ROUTE_ID, DEFAULT_ROUTE_ID) ?: DEFAULT_ROUTE_ID,
             multiHop = store.getBoolean(KEY_MULTI_HOP, false),
             splitMode = SplitTunnelMode.fromRawValue(store.getString(KEY_SPLIT_MODE, null)),
-            regionalDirectBypass = store.getBoolean(KEY_REGIONAL_DIRECT_BYPASS, true),
+            regionalDirectBypass = store.getBoolean(KEY_REGIONAL_DIRECT_BYPASS, false),
             lanBypass = store.getBoolean(KEY_LAN_BYPASS, true),
             trustedWifiPause = store.getBoolean(KEY_TRUSTED_WIFI_PAUSE, false),
             selectedAppPackages = store.getStringSet(KEY_SELECTED_APP_PACKAGES) ?: emptySet(),

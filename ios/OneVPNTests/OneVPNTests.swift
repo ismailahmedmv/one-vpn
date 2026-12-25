@@ -17,7 +17,7 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertNil(AppTheme.system.colorScheme)
         XCTAssertEqual(settings.tunnelMode, .fullTunnel)
         XCTAssertEqual(settings.routingProfile, .fullSpeed)
-        XCTAssertTrue(settings.regionalDirectBypass)
+        XCTAssertFalse(settings.regionalDirectBypass)
         XCTAssertTrue(settings.lanBypass)
         XCTAssertTrue(settings.killSwitch)
         XCTAssertTrue(settings.postQuantum)

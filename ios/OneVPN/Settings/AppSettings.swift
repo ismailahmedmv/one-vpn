@@ -114,7 +114,7 @@ final class AppSettings {
         self.defaults = defaults
         self.secretStore = secretStore
         defaults.register(defaults: [
-            Key.regionalDirectBypass: true,
+            Key.regionalDirectBypass: false,
             Key.lanBypass: true,
             Key.tlsFragmentation: true,
             Key.autoHotSwap: true,

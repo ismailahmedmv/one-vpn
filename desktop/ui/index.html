@@ -749,7 +749,7 @@
               <div class="row-title">Regional Direct</div>
               <div class="row-sub" id="regionalCountSub">64 regional domain suffixes routed directly in Full Mask</div>
             </div>
-            <button type="button" class="toggle on" id="regionalDirectToggle" aria-label="Toggle Regional Direct"></button>
+            <button type="button" class="toggle" id="regionalDirectToggle" aria-label="Toggle Regional Direct"></button>
           </div>
           <div class="row">
             <div class="row-main">
@@ -982,7 +982,7 @@
           multiHop: { enabled: false },
           routing: {
             splitMode: "exclude",
-            bypassRegionalDirect: true,
+            bypassRegionalDirect: false,
             bypassLan: true,
             selectedAppIds: ["wechat", "alipay", "taobao"],
             customRules: ["home-nas.local", "192.168.10.0/24"]
