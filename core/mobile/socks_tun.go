@@ -31,11 +31,16 @@ import (
 
 const (
 	socksTunNICID        tcpip.NICID = 1
-	socksTunDoHEndpoint              = "https://1.1.1.1/dns-query"
-	socksTunDialTimeout              = 10 * time.Second
+	socksTunDialTimeout              = 30 * time.Second
 	socksTunDNSMaxBytes              = 4096
 	socksTunMaxInflight              = 128
 )
+
+var socksTunDoHEndpoints = []string{
+	"https://1.1.1.1/dns-query",
+	"https://9.9.9.9/dns-query",
+	"https://8.8.8.8/dns-query",
+}
 
 // SocksTunnel bridges an OS TUN device or PacketBridge to a loopback SOCKS5 proxy
 // (such as embedded Arti Tor) using the Apache-2.0 gVisor TCP/IP user-space stack.
@@ -159,15 +164,15 @@ func startSocksTun(
 	ctx, cancel := context.WithCancel(context.Background())
 
 	dohClient := &http.Client{
-		Timeout: 12 * time.Second,
+		Timeout: socksTunDialTimeout,
 		Transport: &http.Transport{
 			DialContext: func(dialCtx context.Context, _ string, addr string) (net.Conn, error) {
 				return dialSOCKS5(dialCtx, socksAddr, addr)
 			},
 			ForceAttemptHTTP2:   false,
 			MaxIdleConns:        8,
-			IdleConnTimeout:     30 * time.Second,
-			TLSHandshakeTimeout: 10 * time.Second,
+			IdleConnTimeout:     45 * time.Second,
+			TLSHandshakeTimeout: 25 * time.Second,
 		},
 	}
 
@@ -305,25 +310,40 @@ func resolveDoHOverClient(ctx context.Context, client *http.Client, queryWire []
 	if len(queryWire) < 12 {
 		return nil, errors.New("DNS query too short")
 	}
-	reqCtx, cancel := context.WithTimeout(ctx, socksTunDialTimeout)
-	defer cancel()
+	var lastErr error
+	for _, endpoint := range socksTunDoHEndpoints {
+		reqCtx, cancel := context.WithTimeout(ctx, socksTunDialTimeout)
+		req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, endpoint, bytes.NewReader(queryWire))
+		if err != nil {
+			cancel()
+			lastErr = err
+			continue
+		}
+		req.Header.Set("Content-Type", "application/dns-message")
+		req.Header.Set("Accept", "application/dns-message")
 
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, socksTunDoHEndpoint, bytes.NewReader(queryWire))
-	if err != nil {
-		return nil, err
+		resp, err := client.Do(req)
+		if err != nil {
+			cancel()
+			lastErr = err
+			continue
+		}
+		body, readErr := io.ReadAll(io.LimitReader(resp.Body, socksTunDNSMaxBytes))
+		_ = resp.Body.Close()
+		cancel()
+		if readErr == nil && resp.StatusCode >= 200 && resp.StatusCode < 300 && len(body) >= 12 {
+			return body, nil
+		}
+		if readErr != nil {
+			lastErr = readErr
+		} else {
+			lastErr = fmt.Errorf("DoH %s HTTP %d", endpoint, resp.StatusCode)
+		}
 	}
-	req.Header.Set("Content-Type", "application/dns-message")
-	req.Header.Set("Accept", "application/dns-message")
-
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, err
+	if lastErr == nil {
+		lastErr = errors.New("all DoH endpoints failed")
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("DoH HTTP %d", resp.StatusCode)
-	}
-	return io.ReadAll(io.LimitReader(resp.Body, socksTunDNSMaxBytes))
+	return nil, lastErr
 }
 
 func relayBidirectional(a, b net.Conn) {

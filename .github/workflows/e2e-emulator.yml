@@ -36,6 +36,23 @@ jobs:
           go mod tidy
           go test -tags=livevpn -v -run TestLive .
 
+  live-tor-exit-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core/tor
+          key: live-tor-e2e
+
+      - name: Run live Arti Tor exit-country E2E test (DE)
+        working-directory: core/tor
+        run: timeout 180 cargo test --release -- --ignored test_live_tor_exit_country --nocapture
+
   android-emulator-e2e:
     runs-on: ubuntu-latest
     steps:

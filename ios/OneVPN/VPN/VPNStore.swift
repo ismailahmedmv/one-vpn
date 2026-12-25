@@ -366,7 +366,7 @@ final class VPNStore {
             }
             if status == .disconnected,
                let attemptAt = lastConnectAttemptAt,
-               Date().timeIntervalSince(attemptAt) <= 20,
+               Date().timeIntervalSince(attemptAt) <= 60,
                let snapshot = TunnelStatusStore.read(),
                snapshot.state == "error",
                let lastError = snapshot.lastError,
@@ -433,7 +433,10 @@ final class VPNStore {
                     "exitCountry": exitCountry
                 ]
                 proto.disconnectOnSleep = false
-                proto.includeAllNetworks = (self.settings.tunnelMode == .fullTunnel && self.settings.killSwitch)
+                // Disable includeAllNetworks on Tor exit routes so Arti's tokio sockets
+                // can refresh guard/directory circuits over the physical interface while
+                // 0.0.0.0/0 + ::/0 still routes all user traffic through Tor.
+                proto.includeAllNetworks = (self.settings.tunnelMode == .fullTunnel && self.settings.killSwitch && exitCountry.isEmpty)
                 proto.excludeLocalNetworks = self.settings.lanBypass
                 #if os(iOS)
                 proto.excludeAPNs = true

@@ -292,6 +292,7 @@ final class TorSocksTunnelAdapter: TunnelCoreAdapter {
     private let packetFlow: NEPacketTunnelFlow
     private let lock = NSLock()
     private var torHandle: UnsafeMutableRawPointer?
+    private var socksPort: UInt16 = 0
     private var bridge: PacketFlowBridge?
     private var tunnel: OnevpncoreSocksTunnel?
 
@@ -312,7 +313,10 @@ final class TorSocksTunnelAdapter: TunnelCoreAdapter {
         return onevpn_tor_is_running(activeHandle) && (activeTunnel?.isRunning() ?? false)
     }
 
-    func start(with config: TunnelCoreConfig) throws {
+    /// Bootstraps the embedded Arti Tor SOCKS5 proxy BEFORE `setTunnelNetworkSettings`
+    /// captures `0.0.0.0/0`, avoiding routing-loop deadlocks during Tor directory sync.
+    @discardableResult
+    func bootstrap(exitCountry: String) throws -> UInt16 {
         stop()
 
         let fm = FileManager.default
@@ -323,16 +327,19 @@ final class TorSocksTunnelAdapter: TunnelCoreAdapter {
         try fm.createDirectory(at: stateDir, withIntermediateDirectories: true)
         try fm.createDirectory(at: cacheDir, withIntermediateDirectories: true)
 
-        var socksPort: UInt16 = 0
+        var boundPort: UInt16 = 0
         var errBuf = [CChar](repeating: 0, count: 512)
         let handle = stateDir.path.withCString { statePtr in
             cacheDir.path.withCString { cachePtr in
-                config.exitCountry.withCString { countryPtr in
-                    onevpn_tor_start(statePtr, cachePtr, countryPtr, &socksPort, &errBuf, errBuf.count)
+                exitCountry.withCString { countryPtr in
+                    onevpn_tor_start(statePtr, cachePtr, countryPtr, &boundPort, &errBuf, errBuf.count)
                 }
             }
         }
-        guard let handle else {
+        guard let handle, boundPort > 0 else {
+            if let handle {
+                onevpn_tor_stop(handle)
+            }
             let msg = String(cString: errBuf)
             throw NSError(
                 domain: "app.onevpn.tunnel",
@@ -341,8 +348,36 @@ final class TorSocksTunnelAdapter: TunnelCoreAdapter {
             )
         }
 
+        lock.lock()
+        torHandle = handle
+        socksPort = boundPort
+        lock.unlock()
+        return boundPort
+    }
+
+    func start(with config: TunnelCoreConfig) throws {
+        lock.lock()
+        var activeHandle = torHandle
+        var boundPort = socksPort
+        lock.unlock()
+
+        if activeHandle == nil || boundPort == 0 {
+            boundPort = try bootstrap(exitCountry: config.exitCountry)
+            lock.lock()
+            activeHandle = torHandle
+            lock.unlock()
+        }
+
+        guard let activeHandle, boundPort > 0 else {
+            throw NSError(
+                domain: "app.onevpn.tunnel",
+                code: 6,
+                userInfo: [NSLocalizedDescriptionKey: "Embedded Tor proxy is not running."]
+            )
+        }
+
         let newBridge = PacketFlowBridge(packetFlow: packetFlow)
-        let socksAddr = "127.0.0.1:\(socksPort)"
+        let socksAddr = "127.0.0.1:\(boundPort)"
         var err: NSError?
         guard let created = OnevpncoreStartSocksTunBridgeEx(
             socksAddr,
@@ -353,7 +388,7 @@ final class TorSocksTunnelAdapter: TunnelCoreAdapter {
             &err
         ) else {
             newBridge.stop()
-            onevpn_tor_stop(handle)
+            stop()
             throw err ?? NSError(
                 domain: "app.onevpn.tunnel",
                 code: 7,
@@ -362,7 +397,7 @@ final class TorSocksTunnelAdapter: TunnelCoreAdapter {
         }
 
         lock.lock()
-        torHandle = handle
+        _ = activeHandle
         bridge = newBridge
         tunnel = created
         lock.unlock()
@@ -376,6 +411,7 @@ final class TorSocksTunnelAdapter: TunnelCoreAdapter {
         tunnel = nil
         let activeHandle = torHandle
         torHandle = nil
+        socksPort = 0
         lock.unlock()
 
         activeBridge?.stop()

@@ -376,7 +376,7 @@ final class VPNStore {
             }
             if status == .disconnected,
                let attemptAt = lastConnectAttemptAt,
-               Date().timeIntervalSince(attemptAt) <= 20,
+               Date().timeIntervalSince(attemptAt) <= 60,
                let snapshot = TunnelStatusStore.read(),
                snapshot.state == "error",
                let lastError = snapshot.lastError,
@@ -442,7 +442,7 @@ final class VPNStore {
                     "exitCountry": exitCountry
                 ]
                 proto.disconnectOnSleep = false
-                proto.includeAllNetworks = (self.settings.tunnelMode == .fullTunnel) && self.settings.killSwitch
+                proto.includeAllNetworks = (self.settings.tunnelMode == .fullTunnel) && self.settings.killSwitch && exitCountry.isEmpty
                 proto.excludeLocalNetworks = self.settings.lanBypass
 
                 manager.protocolConfiguration = proto

@@ -158,7 +158,9 @@ impl TorSocksServer {
                 .map_err(|e| format!("read SOCKS5 local_addr: {e}"))?
                 .port();
 
-            let cfg = TorClientConfigBuilder::from_directories(state_buf, cache_buf)
+            let mut cfg_builder = TorClientConfigBuilder::from_directories(state_buf, cache_buf);
+            cfg_builder.storage().permissions().dangerously_trust_everyone();
+            let cfg = cfg_builder
                 .build()
                 .map_err(|e| format!("build TorClientConfig: {e}"))?;
 
@@ -538,14 +540,50 @@ mod tests {
     #[test]
     #[ignore = "requires live Tor network bootstrap"]
     fn test_live_tor_exit_country() {
+        use std::io::{Read, Write};
+
         let base = std::env::temp_dir().join("onevpn-tor-live-test");
         let state = base.join("state");
         let cache = base.join("cache");
         let cc = parse_exit_country("DE").unwrap();
         let mut srv = TorSocksServer::start(&state, &cache, cc, 0).expect("start TorSocksServer");
         assert!(srv.is_running());
-        assert!(srv.port() > 0);
+        let port = srv.port();
+        assert!(port > 0);
+
+        let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+        let mut stream = std::net::TcpStream::connect_timeout(&addr, Duration::from_secs(10))
+            .expect("connect to local Tor SOCKS5");
+        stream
+            .set_read_timeout(Some(Duration::from_secs(45)))
+            .expect("set read timeout");
+        stream
+            .set_write_timeout(Some(Duration::from_secs(45)))
+            .expect("set write timeout");
+
+        // RFC 1928 no-auth greeting
+        stream.write_all(&[0x05, 0x01, 0x00]).expect("write greeting");
+        let mut greet_resp = [0u8; 2];
+        stream.read_exact(&mut greet_resp).expect("read greeting reply");
+        assert_eq!(greet_resp, [0x05, 0x00], "unexpected SOCKS5 greeting reply");
+
+        // CONNECT 1.1.1.1:80
+        let connect_req = [0x05u8, 0x01, 0x00, 0x01, 1, 1, 1, 1, 0x00, 0x50];
+        stream.write_all(&connect_req).expect("write CONNECT");
+        let mut reply = [0u8; 10];
+        stream.read_exact(&mut reply).expect("read CONNECT reply");
+        assert_eq!(reply[0], 0x05, "unexpected SOCKS version in reply");
+        assert_eq!(reply[1], 0x00, "SOCKS5 CONNECT failed with code {}", reply[1]);
+
+        stream
+            .write_all(b"GET /cdn-cgi/trace HTTP/1.1\r\nHost: 1.1.1.1\r\nConnection: close\r\n\r\n")
+            .expect("write HTTP request");
+        let mut body = String::new();
+        stream.read_to_string(&mut body).expect("read HTTP response");
+        println!("=== LIVE TOR DE TRACE ===\n{body}");
+
         srv.stop();
         assert!(!srv.is_running());
+        assert!(body.contains("loc=DE"), "expected loc=DE in trace response, got:\n{body}");
     }
 }

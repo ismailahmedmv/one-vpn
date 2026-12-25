@@ -77,17 +77,39 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
             let adapter = TorSocksTunnelAdapter(packetFlow: self.packetFlow)
-            self.applyNetworkSettingsAndStart(
-                coreConfig: coreConfig,
-                adapter: adapter,
-                tunnelRemoteAddress: "127.0.0.1",
-                assignedIPv4: "10.8.0.2",
-                assignedIPv6: "fd00:1::2",
-                dnsServer: "1.1.1.1",
-                bypassLAN: bypassLAN,
-                routeAllTraffic: true,
-                completionHandler: completionHandler
-            )
+            do {
+                let port = try adapter.bootstrap(exitCountry: coreConfig.exitCountry)
+                tunnelLog.info("Arti Tor bootstrapped on 127.0.0.1:\(port) (exit=\(coreConfig.exitCountry, privacy: .public))")
+                // Use non-loopback documentation IPv4 as tunnelRemoteAddress so iOS
+                // never overwrites loopback 127.0.0.1 routing needed by Go->Rust SOCKS5.
+                self.applyNetworkSettingsAndStart(
+                    coreConfig: coreConfig,
+                    adapter: adapter,
+                    tunnelRemoteAddress: "198.51.100.1",
+                    assignedIPv4: "10.8.0.2",
+                    assignedIPv6: "fd00:1::2",
+                    dnsServer: "1.1.1.1",
+                    bypassLAN: bypassLAN,
+                    routeAllTraffic: true,
+                    completionHandler: completionHandler
+                )
+            } catch {
+                adapter.stop()
+                tunnelLog.error("Tor bootstrap failed: \(error.localizedDescription, privacy: .public)")
+                TunnelStatusStore.write(
+                    TunnelStatusSnapshot(
+                        state: "error",
+                        mode: coreConfig.tunnelMode,
+                        profile: coreConfig.routingProfile,
+                        engine: "arti-tor",
+                        endpoint: coreConfig.exitCountry,
+                        assignedIPv4: "",
+                        lastError: error.localizedDescription,
+                        updatedAt: Date()
+                    )
+                )
+                completionHandler(error)
+            }
         }
         #else
         let err = NSError(

@@ -47,17 +47,24 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                     if isTorExit {
                         #if canImport(OneVPNTor)
                         let adapter = TorSocksTunnelAdapter(packetFlow: self.packetFlow)
-                        self.applyNetworkSettingsAndStart(
-                            coreConfig: coreConfig,
-                            adapter: adapter,
-                            tunnelRemoteAddress: "127.0.0.1",
-                            assignedIPv4: "10.8.0.2",
-                            assignedIPv6: "fd00:1::2",
-                            dnsServer: "1.1.1.1",
-                            bypassLAN: bypassLAN,
-                            routeAllTraffic: true,
-                            completionHandler: completionHandler
-                        )
+                        do {
+                            let port = try adapter.bootstrap(exitCountry: coreConfig.exitCountry)
+                            tunnelLog.info("Arti Tor bootstrapped on 127.0.0.1:\(port) (exit=\(coreConfig.exitCountry, privacy: .public))")
+                            self.applyNetworkSettingsAndStart(
+                                coreConfig: coreConfig,
+                                adapter: adapter,
+                                tunnelRemoteAddress: "198.51.100.1",
+                                assignedIPv4: "10.8.0.2",
+                                assignedIPv6: "fd00:1::2",
+                                dnsServer: "1.1.1.1",
+                                bypassLAN: bypassLAN,
+                                routeAllTraffic: true,
+                                completionHandler: completionHandler
+                            )
+                        } catch {
+                            adapter.stop()
+                            throw error
+                        }
                         return
                         #else
                         throw NSError(
