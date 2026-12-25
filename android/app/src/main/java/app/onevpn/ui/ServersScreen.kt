@@ -402,9 +402,12 @@ private fun ImportProfileModalSheet(
                     onScanned = { scanned ->
                         showingQrScanner = false
                         rawInput = scanned
-                        ProtocolParser.parse(scanned)
-                            .onSuccess { onImported(it) }
-                            .onFailure { errorMessage = it.message ?: "Invalid QR profile." }
+                        try {
+                            val parsed = ProtocolParser.parse(scanned)
+                            onImported(parsed)
+                        } catch (e: Exception) {
+                            errorMessage = e.message ?: "Invalid QR profile."
+                        }
                     },
                 )
             }
