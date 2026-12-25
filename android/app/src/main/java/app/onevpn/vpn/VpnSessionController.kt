@@ -19,6 +19,7 @@ data class ResolvedRouteTarget(
     val protocol: VPNProtocol,
     val rawCustomConfig: String?,
     val exitCountry: String = "",
+    val useTor: Boolean = false,
 )
 
 /**
@@ -144,6 +145,13 @@ class VpnSessionController(
         } else {
             ""
         }
+        val useTor = when {
+            exitCountry.isNotBlank() -> true
+            node?.id?.startsWith("tor-") == true -> true
+            node?.id == "hybrid-warp-tor" -> true
+            snap.routingProfile == RoutingProfile.FULL_MASK && node?.id != "cf-warp-masque" -> true
+            else -> false
+        }
         return ResolvedRouteTarget(
             routeName = node?.name ?: "Automatic",
             endpointHost = node?.endpointHint ?: "198.51.100.1",
@@ -151,6 +159,7 @@ class VpnSessionController(
             protocol = ladder.firstOrNull() ?: VPNProtocol.TOR_WEBTUNNEL,
             rawCustomConfig = null,
             exitCountry = exitCountry,
+            useTor = useTor,
         )
     }
 

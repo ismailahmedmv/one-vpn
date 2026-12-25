@@ -137,7 +137,7 @@ class OneVpnService : VpnService() {
             closeTunnelResources()
 
             try {
-                val useTorExit = (stop != MasterStop.DNS_ONLY) && target.exitCountry.isNotBlank()
+                val useTorExit = (stop != MasterStop.DNS_ONLY) && (target.useTor || target.exitCountry.isNotBlank())
                 val useWireGuardByo = !useTorExit &&
                     (stop != MasterStop.DNS_ONLY) &&
                     target.protocol == VPNProtocol.WIREGUARD &&
@@ -222,7 +222,8 @@ class OneVpnService : VpnService() {
 
                 val transportLabel = when {
                     stop == MasterStop.DNS_ONLY -> "Encrypted DoH"
-                    useTorExit -> "Tor Exit · ${target.exitCountry}"
+                    useTorExit && target.exitCountry.isNotBlank() -> "Tor Exit · ${target.exitCountry}"
+                    useTorExit -> "Tor Multi-Hop · Full Mask"
                     useWireGuardByo -> "WireGuard"
                     useUsqueMasque && stop == MasterStop.FULL_MASK -> "MASQUE HTTP/2 · PQ"
                     useUsqueMasque -> "MASQUE HTTP/3"

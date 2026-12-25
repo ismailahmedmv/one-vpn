@@ -41,7 +41,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         if tunnelMode == "full-tunnel" {
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
                 guard let self else { return }
-                let isTorExit = !coreConfig.exitCountry.isEmpty
+                let isTorExit = coreConfig.useTor || !coreConfig.exitCountry.isEmpty
                 let isWireGuard = !isTorExit && coreConfig.protocolName == "wireguard" && (coreConfig.rawCustomConfig?.isEmpty == false)
                 do {
                     if isTorExit {
@@ -49,7 +49,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                         let adapter = TorSocksTunnelAdapter(packetFlow: self.packetFlow)
                         do {
                             let port = try adapter.bootstrap(exitCountry: coreConfig.exitCountry)
-                            tunnelLog.info("Arti Tor bootstrapped on 127.0.0.1:\(port) (exit=\(coreConfig.exitCountry, privacy: .public))")
+                            let exitLabel = coreConfig.exitCountry.isEmpty ? "global" : coreConfig.exitCountry
+                            tunnelLog.info("Arti Tor bootstrapped on 127.0.0.1:\(port) (exit=\(exitLabel, privacy: .public))")
                             self.applyNetworkSettingsAndStart(
                                 coreConfig: coreConfig,
                                 adapter: adapter,

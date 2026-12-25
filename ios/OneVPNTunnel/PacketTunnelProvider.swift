@@ -38,7 +38,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
         #if canImport(OneVPNCore)
         if tunnelMode == "full-tunnel" {
-            if !coreConfig.exitCountry.isEmpty {
+            if coreConfig.useTor || !coreConfig.exitCountry.isEmpty {
                 startTorExitTunnel(coreConfig: coreConfig, dnsServer: dnsServer, bypassLAN: bypassLAN, completionHandler: completionHandler)
                 return
             }
@@ -79,7 +79,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             let adapter = TorSocksTunnelAdapter(packetFlow: self.packetFlow)
             do {
                 let port = try adapter.bootstrap(exitCountry: coreConfig.exitCountry)
-                tunnelLog.info("Arti Tor bootstrapped on 127.0.0.1:\(port) (exit=\(coreConfig.exitCountry, privacy: .public))")
+                let exitLabel = coreConfig.exitCountry.isEmpty ? "global" : coreConfig.exitCountry
+                tunnelLog.info("Arti Tor bootstrapped on 127.0.0.1:\(port) (exit=\(exitLabel, privacy: .public))")
                 // Use non-loopback documentation IPv4 as tunnelRemoteAddress so iOS
                 // never overwrites loopback 127.0.0.1 routing needed by Go->Rust SOCKS5.
                 self.applyNetworkSettingsAndStart(
@@ -102,7 +103,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                         mode: coreConfig.tunnelMode,
                         profile: coreConfig.routingProfile,
                         engine: "arti-tor",
-                        endpoint: coreConfig.exitCountry,
+                        endpoint: coreConfig.exitCountry.isEmpty ? "global" : coreConfig.exitCountry,
                         assignedIPv4: "",
                         lastError: error.localizedDescription,
                         updatedAt: Date()

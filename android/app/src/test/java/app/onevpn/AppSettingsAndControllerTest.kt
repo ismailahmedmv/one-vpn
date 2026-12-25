@@ -204,4 +204,45 @@ class AppSettingsAndControllerTest {
             startedStops,
         )
     }
+
+    @Test
+    fun fullMaskAndTorRoutesSelectArtiTorEngine() {
+        val settings = AppSettings(InMemoryKeyValueStore())
+        val catalog = loadBundledCatalog()
+        val controller = VpnSessionController(
+            settings = settings,
+            catalog = catalog,
+            routingRules = RoutingRules(),
+        )
+
+        // Automatic + Full Speed uses WARP MASQUE (not Tor).
+        settings.setSelectedRouteId("auto-stealth-cn")
+        settings.setRoutingProfile(RoutingProfile.FULL_SPEED)
+        val speedTarget = controller.resolveTarget()
+        assertFalse(speedTarget.useTor)
+        assertEquals("", speedTarget.exitCountry)
+
+        // Automatic + Full Mask uses Arti Tor multi-hop to mask country/region IP.
+        settings.setRoutingProfile(RoutingProfile.FULL_MASK)
+        val maskTarget = controller.resolveTarget()
+        assertTrue(maskTarget.useTor)
+        assertEquals("", maskTarget.exitCountry)
+
+        // Explicit Cloudflare WARP stays on WARP even in Full Mask.
+        settings.setSelectedRouteId("cf-warp-masque")
+        assertFalse(controller.resolveTarget().useTor)
+
+        // Tor Bridge / Hybrid routes always use Arti Tor.
+        settings.setRoutingProfile(RoutingProfile.FULL_SPEED)
+        settings.setSelectedRouteId("tor-webtunnel-cn")
+        assertTrue(controller.resolveTarget().useTor)
+        settings.setSelectedRouteId("hybrid-warp-tor")
+        assertTrue(controller.resolveTarget().useTor)
+
+        // Free Exit Country pins exitCountry and uses Arti Tor.
+        settings.setSelectedRouteId("tor-exit-de")
+        val deTarget = controller.resolveTarget()
+        assertTrue(deTarget.useTor)
+        assertEquals("DE", deTarget.exitCountry)
+    }
 }

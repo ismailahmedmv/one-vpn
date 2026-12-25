@@ -3,8 +3,6 @@ package app.onevpn.vpn
 import android.content.Context
 import android.os.ParcelFileDescriptor
 import app.onevpn.data.RoutingRules
-import onevpncore.Onevpncore
-import onevpncore.SocksTunnel
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -46,7 +44,7 @@ class TorSocksTunnelAdapter(
 ) : TunnelCoreAdapter {
 
     private var nativeHandle: Long = 0L
-    private var socksTunnel: SocksTunnel? = null
+    private var socksTunnel: Any? = null
     private val running = AtomicBoolean(false)
 
     override val engineName: String = "arti-tor"
@@ -55,9 +53,10 @@ class TorSocksTunnelAdapter(
     override fun start(config: TunnelCoreConfig, rules: RoutingRules): Result<Unit> {
         stop()
         if (!OneVpnTorNative.isAvailable()) {
+            val label = exitCountry.ifBlank { "Global" }
             return Result.failure(
                 IllegalStateException(
-                    "Tor exit-country ($exitCountry) requires the embedded libonevpn_tor.so engine slice in this build.",
+                    "Tor ($label) requires the embedded libonevpn_tor.so engine slice in this build.",
                 ),
             )
         }
@@ -75,13 +74,23 @@ class TorSocksTunnelAdapter(
             }
             val fd = detachedFdProvider()
             val tunnel = try {
-                Onevpncore.startSocksTunFdEx(
+                val bridgeClass = Class.forName("onevpncore.Onevpncore")
+                val startMethod = bridgeClass.getMethod(
+                    "startSocksTunFdEx",
+                    String::class.java,
+                    Long::class.javaPrimitiveType,
+                    Boolean::class.javaPrimitiveType,
+                    Boolean::class.javaPrimitiveType,
+                    Long::class.javaPrimitiveType,
+                )
+                startMethod.invoke(
+                    null,
                     "127.0.0.1:$port",
                     fd.toLong(),
                     config.blockAds,
                     config.blockTrackers,
                     1280L,
-                )
+                ) ?: throw IllegalStateException("startSocksTunFdEx returned null.")
             } catch (t: Throwable) {
                 runCatching { ParcelFileDescriptor.adoptFd(fd).close() }
                 OneVpnTorNative.nativeStop(handle)
@@ -97,7 +106,9 @@ class TorSocksTunnelAdapter(
         running.set(false)
         val tunnel = socksTunnel
         socksTunnel = null
-        runCatching { tunnel?.stop() }
+        if (tunnel != null) {
+            runCatching { tunnel.javaClass.getMethod("stop").invoke(tunnel) }
+        }
 
         val handle = nativeHandle
         nativeHandle = 0L
@@ -108,6 +119,10 @@ class TorSocksTunnelAdapter(
 
     override fun isRunning(): Boolean {
         val handle = nativeHandle
-        return running.get() && handle != 0L && OneVpnTorNative.nativeIsRunning(handle) && (socksTunnel?.isRunning == true)
+        val tunnel = socksTunnel ?: return false
+        val tunnelRunning = runCatching {
+            tunnel.javaClass.getMethod("isRunning").invoke(tunnel) as? Boolean ?: false
+        }.getOrDefault(false)
+        return running.get() && handle != 0L && OneVpnTorNative.nativeIsRunning(handle) && tunnelRunning
     }
 }

@@ -282,6 +282,23 @@ final class RoutingAndCatalogTests: XCTestCase {
         XCTAssertEqual(config.dnsServer, "1.1.1.2")
         XCTAssertFalse(config.multiHop)
         XCTAssertFalse(config.trafficPadding)
+        XCTAssertFalse(config.useTor)
+
+        let torMaskConfig = TunnelCoreConfig.fromProviderConfiguration([
+            "tunnelMode": "full-tunnel",
+            "routingProfile": "full-mask",
+            "useTor": true,
+            "exitCountry": ""
+        ])
+        XCTAssertTrue(torMaskConfig.useTor)
+        XCTAssertEqual(torMaskConfig.exitCountry, "")
+
+        let catalog = ServerCatalog()
+        XCTAssertFalse(VPNStore.shouldUseTorEngine(selectedNode: catalog.route(withID: "auto-stealth-cn"), customProfile: nil, routingProfile: .fullSpeed))
+        XCTAssertTrue(VPNStore.shouldUseTorEngine(selectedNode: catalog.route(withID: "auto-stealth-cn"), customProfile: nil, routingProfile: .fullMask))
+        XCTAssertFalse(VPNStore.shouldUseTorEngine(selectedNode: catalog.route(withID: "cf-warp-masque"), customProfile: nil, routingProfile: .fullMask))
+        XCTAssertTrue(VPNStore.shouldUseTorEngine(selectedNode: catalog.route(withID: "tor-webtunnel-cn"), customProfile: nil, routingProfile: .fullSpeed))
+        XCTAssertTrue(VPNStore.shouldUseTorEngine(selectedNode: catalog.route(withID: "tor-exit-de"), customProfile: nil, routingProfile: .fullSpeed))
 
         try adapter.start(with: config)
         XCTAssertTrue(adapter.isRunning)

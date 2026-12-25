@@ -112,6 +112,7 @@ struct TunnelCoreConfig: Sendable, Equatable {
     let blockTrackers: Bool
     let rawCustomConfig: String?
     let exitCountry: String
+    let useTor: Bool
 
     static func fromProviderConfiguration(_ config: [String: Any]) -> TunnelCoreConfig {
         let tunnelMode = (config["tunnelMode"] as? String) ?? "full-tunnel"
@@ -122,6 +123,8 @@ struct TunnelCoreConfig: Sendable, Equatable {
         let rawConfig = (config["rawCustomConfig"] as? String)
         let normalizedRaw = (rawConfig?.isEmpty == false) ? rawConfig : nil
         let rawCountry = ((config["exitCountry"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let explicitUseTor = (config["useTor"] as? Bool) ?? false
+        let effectiveUseTor = !rawCountry.isEmpty || explicitUseTor
 
         return TunnelCoreConfig(
             tunnelMode: tunnelMode,
@@ -138,7 +141,8 @@ struct TunnelCoreConfig: Sendable, Equatable {
             blockAds: (config["blockAds"] as? Bool) ?? false,
             blockTrackers: (config["blockTrackers"] as? Bool) ?? false,
             rawCustomConfig: normalizedRaw,
-            exitCountry: rawCountry
+            exitCountry: rawCountry,
+            useTor: effectiveUseTor
         )
     }
 }

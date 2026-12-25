@@ -223,14 +223,42 @@ final class VPNStore {
         let exitCountry = (selectedNode?.id.hasPrefix("tor-exit-") == true)
             ? (selectedNode?.countryCode.uppercased() ?? "")
             : ""
+        let useTor = Self.shouldUseTorEngine(
+            selectedNode: selectedNode,
+            customProfile: customProfile,
+            routingProfile: settings.routingProfile
+        )
         startDeviceTunnel(
             routeName: routeName,
             chosenProtocol: chosen,
             host: host,
             rawCustomConfig: customRaw,
-            exitCountry: exitCountry
+            exitCountry: exitCountry,
+            useTor: useTor
         )
         #endif
+    }
+
+    static func shouldUseTorEngine(
+        selectedNode: ServerNode?,
+        customProfile: ImportedProfile?,
+        routingProfile: RoutingProfile
+    ) -> Bool {
+        if customProfile != nil {
+            return false
+        }
+        guard let id = selectedNode?.id else {
+            return routingProfile == .fullMask
+        }
+        if id.hasPrefix("tor-exit-") || id.hasPrefix("tor-") || id == "hybrid-warp-tor" {
+            return true
+        }
+        // Full Mask on Automatic uses embedded Arti Tor multi-hop instead of local
+        // Cloudflare WARP Anycast so the user's real country/region IP is masked.
+        if routingProfile == .fullMask && id != "cf-warp-masque" {
+            return true
+        }
+        return false
     }
 
     func disconnect() {
@@ -391,7 +419,8 @@ final class VPNStore {
         chosenProtocol: VPNProtocol,
         host: String,
         rawCustomConfig: String? = nil,
-        exitCountry: String = ""
+        exitCountry: String = "",
+        useTor: Bool = false
     ) {
         switchGeneration += 1
         let generation = switchGeneration
@@ -430,13 +459,14 @@ final class VPNStore {
                     "dnsServer": self.settings.dnsProvider.endpoint,
                     "remoteAddress": host,
                     "rawCustomConfig": rawCustomConfig ?? "",
-                    "exitCountry": exitCountry
+                    "exitCountry": exitCountry,
+                    "useTor": useTor
                 ]
                 proto.disconnectOnSleep = false
-                // Disable includeAllNetworks on Tor exit routes so Arti's tokio sockets
+                // Disable includeAllNetworks on Tor routes so Arti's tokio sockets
                 // can refresh guard/directory circuits over the physical interface while
                 // 0.0.0.0/0 + ::/0 still routes all user traffic through Tor.
-                proto.includeAllNetworks = (self.settings.tunnelMode == .fullTunnel && self.settings.killSwitch && exitCountry.isEmpty)
+                proto.includeAllNetworks = (self.settings.tunnelMode == .fullTunnel && self.settings.killSwitch && !useTor && exitCountry.isEmpty)
                 proto.excludeLocalNetworks = self.settings.lanBypass
                 #if os(iOS)
                 proto.excludeAPNs = true
