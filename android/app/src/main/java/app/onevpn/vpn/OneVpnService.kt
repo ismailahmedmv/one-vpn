@@ -24,6 +24,7 @@ import app.onevpn.model.ConnectionState
 import app.onevpn.model.MasterStop
 import app.onevpn.model.SplitTunnelMode
 import app.onevpn.model.TunnelMode
+import app.onevpn.model.VPNProtocol
 import java.io.File
 import java.net.InetAddress
 import java.util.concurrent.Executors
@@ -130,8 +131,20 @@ class OneVpnService : VpnService() {
             closeTunnelResources()
 
             try {
-                val useUsqueMasque = (stop != MasterStop.DNS_ONLY) && UsqueMasqueTunnelAdapter.isAvailable()
+                val useWireGuardByo = (stop != MasterStop.DNS_ONLY) &&
+                    target.protocol == VPNProtocol.WIRE_GUARD &&
+                    !target.rawCustomConfig.isNullOrBlank() &&
+                    WireGuardTunnelAdapter.isAvailable()
+                val useUsqueMasque = !useWireGuardByo &&
+                    (stop != MasterStop.DNS_ONLY) &&
+                    UsqueMasqueTunnelAdapter.isAvailable()
                 val usqueConfigPath = File(filesDir, "usque-config.json").absolutePath
+
+                val wgInfo = if (useWireGuardByo) {
+                    WireGuardTunnelAdapter.parseConfig(target.rawCustomConfig!!).getOrThrow()
+                } else {
+                    null
+                }
                 val tunnelInfo = if (useUsqueMasque) {
                     UsqueMasqueTunnelAdapter.ensureRegistered(usqueConfigPath, "One VPN Android").getOrThrow()
                 } else {
@@ -139,20 +152,26 @@ class OneVpnService : VpnService() {
                 }
                 if (startGeneration.get() != gen) return@execute
 
-                val builder = buildVpnInterface(snap, stop, useUsqueMasque, tunnelInfo)
+                val routeAllTraffic = useWireGuardByo || useUsqueMasque
+                val builder = buildVpnInterface(snap, stop, routeAllTraffic, tunnelInfo, wgInfo)
                 val tun = builder.establish()
                     ?: throw IllegalStateException("VPN permission not granted or tunnel interface unavailable.")
                 tunnelInterface = tun
 
-                val adapter: TunnelCoreAdapter = if (useUsqueMasque) {
-                    UsqueMasqueTunnelAdapter(
+                val adapter: TunnelCoreAdapter = when {
+                    useWireGuardByo -> WireGuardTunnelAdapter(
+                        rawConfig = target.rawCustomConfig!!,
+                        detachedFdProvider = {
+                            ParcelFileDescriptor.dup(tun.fileDescriptor).detachFd()
+                        },
+                    )
+                    useUsqueMasque -> UsqueMasqueTunnelAdapter(
                         configPath = usqueConfigPath,
                         detachedFdProvider = {
                             ParcelFileDescriptor.dup(tun.fileDescriptor).detachFd()
                         },
                     )
-                } else {
-                    DohDnsTunnelAdapter(
+                    else -> DohDnsTunnelAdapter(
                         socketProtector = { socket -> protect(socket) },
                         tunProvider = { tunnelInterface },
                     )
@@ -163,7 +182,8 @@ class OneVpnService : VpnService() {
                     tunnelMode = snap.tunnelMode,
                     routingProfile = snap.routingProfile,
                     protocol = target.protocol,
-                    endpointHost = tunnelInfo?.let { if (stop == MasterStop.FULL_MASK) it.endpointH2V4 else it.endpointV4 }
+                    endpointHost = wgInfo?.endpointHost?.ifBlank { null }
+                        ?: tunnelInfo?.let { if (stop == MasterStop.FULL_MASK) it.endpointH2V4 else it.endpointV4 }
                         ?: target.endpointHost,
                     endpointPort = target.endpointPort,
                     dnsProvider = snap.dnsProvider,
@@ -183,6 +203,7 @@ class OneVpnService : VpnService() {
 
                 val transportLabel = when {
                     stop == MasterStop.DNS_ONLY -> "Encrypted DoH"
+                    useWireGuardByo -> "WireGuard"
                     useUsqueMasque && stop == MasterStop.FULL_MASK -> "MASQUE HTTP/2 · PQ"
                     useUsqueMasque -> "MASQUE HTTP/3"
                     else -> target.protocol.displayName
@@ -219,12 +240,16 @@ class OneVpnService : VpnService() {
         stop: MasterStop,
         routeAllTraffic: Boolean,
         tunnelInfo: UsqueTunnelInfo?,
+        wgInfo: WireGuardTunnelInfo?,
     ): Builder {
         val enforceKillSwitch = routeAllTraffic && snap.killSwitch
-        val ipv4Address = tunnelInfo?.ipv4?.substringBefore("/")?.ifBlank { "172.16.0.2" } ?: "10.8.0.2"
+        val ipv4Address = wgInfo?.ipv4?.substringBefore("/")?.ifBlank { null }
+            ?: tunnelInfo?.ipv4?.substringBefore("/")?.ifBlank { "172.16.0.2" }
+            ?: "10.8.0.2"
+        val mtu = wgInfo?.mtu?.coerceIn(1280, 1500) ?: 1280
         val builder = Builder()
             .setSession("One VPN · ${stop.displayName}")
-            .setMtu(1280)
+            .setMtu(mtu)
             .addAddress(ipv4Address, 32)
             .setBlocking(enforceKillSwitch)
 
@@ -236,7 +261,10 @@ class OneVpnService : VpnService() {
         }
 
         // Configure DNS servers for both Full Tunnel and DNS-Only protection.
-        val dnsServers = snap.dnsProvider.dnsIpv4Servers
+        val dnsServers = when {
+            !wgInfo?.dns.isNullOrBlank() -> listOf(wgInfo!!.dns)
+            else -> snap.dnsProvider.dnsIpv4Servers
+        }
         val effectiveDnsServers = dnsServers.ifEmpty { listOf("1.1.1.2", "1.0.0.2") }
         effectiveDnsServers.forEach { server -> builder.addDnsServer(server) }
 
@@ -246,7 +274,9 @@ class OneVpnService : VpnService() {
             effectiveDnsServers.forEach { ip -> builder.addRoute(ip, 32) }
         } else {
             // Dual-stack IPv4 + IPv6 tunnel prevents IPv6 traffic from bypassing the VPN.
-            val ipv6Address = tunnelInfo?.ipv6?.substringBefore("/")?.ifBlank { "fd00:1::2" } ?: "fd00:1::2"
+            val ipv6Address = wgInfo?.ipv6?.substringBefore("/")?.ifBlank { null }
+                ?: tunnelInfo?.ipv6?.substringBefore("/")?.ifBlank { "fd00:1::2" }
+                ?: "fd00:1::2"
             builder.addAddress(ipv6Address, 128)
             if (snap.lanBypass) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

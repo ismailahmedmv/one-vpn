@@ -211,7 +211,8 @@ final class VPNStore {
         #else
         let chosen = ladder.first ?? .torWebTunnel
         let host = customProfile?.host ?? selectedNode?.endpointHint ?? "198.51.100.1"
-        startDeviceTunnel(routeName: routeName, chosenProtocol: chosen, host: host)
+        let customRaw = customProfile.flatMap { settings.rawConfig(for: $0.id) }
+        startDeviceTunnel(routeName: routeName, chosenProtocol: chosen, host: host, rawCustomConfig: customRaw)
         #endif
     }
 
@@ -339,7 +340,12 @@ final class VPNStore {
         }
     }
 
-    private func startDeviceTunnel(routeName: String, chosenProtocol: VPNProtocol, host: String) {
+    private func startDeviceTunnel(
+        routeName: String,
+        chosenProtocol: VPNProtocol,
+        host: String,
+        rawCustomConfig: String? = nil
+    ) {
         lastRequestedRouteName = routeName
         lastRequestedProtocol = chosenProtocol
         state = .connecting(attempt: 1, protocolUsed: chosenProtocol, message: "Configuring tunnel…")
@@ -372,7 +378,8 @@ final class VPNStore {
                     "splitMode": self.settings.splitMode.rawValue,
                     "bypassLAN": self.settings.lanBypass,
                     "dnsServer": self.settings.dnsProvider.endpoint,
-                    "remoteAddress": host
+                    "remoteAddress": host,
+                    "rawCustomConfig": rawCustomConfig ?? ""
                 ]
                 proto.disconnectOnSleep = false
                 // Keep includeAllNetworks disabled until a packet-forwarding .xcframework engine

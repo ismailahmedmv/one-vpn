@@ -16,6 +16,7 @@ struct TunnelCoreConfig: Sendable, Equatable {
     let tlsFragmentation: Bool
     let blockAds: Bool
     let blockTrackers: Bool
+    let rawCustomConfig: String?
 
     static func fromProviderConfiguration(_ config: [String: Any]) -> TunnelCoreConfig {
         let tunnelMode = (config["tunnelMode"] as? String) ?? "full-tunnel"
@@ -23,6 +24,8 @@ struct TunnelCoreConfig: Sendable, Equatable {
         let isFullMaskActive = (tunnelMode == "full-tunnel" && routingProfile == "full-mask")
         let manualPadding = (config["trafficPadding"] as? Bool) ?? false
         let manualMultiHop = (config["multiHop"] as? Bool) ?? false
+        let rawConfig = (config["rawCustomConfig"] as? String)
+        let normalizedRaw = (rawConfig?.isEmpty == false) ? rawConfig : nil
 
         return TunnelCoreConfig(
             tunnelMode: tunnelMode,
@@ -37,7 +40,8 @@ struct TunnelCoreConfig: Sendable, Equatable {
             multiHop: manualMultiHop && isFullMaskActive,
             tlsFragmentation: (config["tlsFragmentation"] as? Bool) ?? true,
             blockAds: (config["blockAds"] as? Bool) ?? false,
-            blockTrackers: (config["blockTrackers"] as? Bool) ?? false
+            blockTrackers: (config["blockTrackers"] as? Bool) ?? false,
+            rawCustomConfig: normalizedRaw
         )
     }
 }

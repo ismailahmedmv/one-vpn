@@ -146,4 +146,79 @@ final class UsqueMasqueTunnelAdapter: TunnelCoreAdapter {
         )
     }
 }
+
+struct WireGuardTunnelInfo {
+    let ipv4: String
+    let ipv6: String
+    let dns: String
+    let endpointHost: String
+    let mtu: Int
+}
+
+/// Real packet-forwarding `TunnelCoreAdapter` powered by MIT-licensed `wireguard-go`
+/// for imported WireGuard `.conf` / QR profiles.
+final class WireGuardTunnelAdapter: TunnelCoreAdapter {
+    private let rawConfig: String
+    private let bridge: PacketFlowBridge
+    private let lock = NSLock()
+    private var tunnel: OnevpncoreWireGuardTunnel?
+
+    let engineName = "wireguard-go"
+    let licenseName = "MIT"
+    let forwardsPackets = true
+
+    init(rawConfig: String, packetFlow: NEPacketTunnelFlow) {
+        self.rawConfig = rawConfig
+        self.bridge = PacketFlowBridge(packetFlow: packetFlow)
+    }
+
+    var isRunning: Bool {
+        lock.lock()
+        let active = tunnel
+        lock.unlock()
+        return active?.isRunning() ?? false
+    }
+
+    func start(with config: TunnelCoreConfig) throws {
+        stop()
+        var err: NSError?
+        guard let created = OnevpncoreStartWireGuardBridge(rawConfig, bridge, &err) else {
+            throw err ?? NSError(
+                domain: "app.onevpn.tunnel",
+                code: 4,
+                userInfo: [NSLocalizedDescriptionKey: "Unable to start WireGuard tunnel."]
+            )
+        }
+        lock.lock()
+        tunnel = created
+        lock.unlock()
+    }
+
+    func stop() {
+        bridge.stop()
+        lock.lock()
+        let active = tunnel
+        tunnel = nil
+        lock.unlock()
+        active?.stop()
+    }
+
+    static func parseConfig(_ rawConfig: String) throws -> WireGuardTunnelInfo {
+        var err: NSError?
+        guard let info = OnevpncoreParseWireGuardConfig(rawConfig, &err) else {
+            throw err ?? NSError(
+                domain: "app.onevpn.tunnel",
+                code: 5,
+                userInfo: [NSLocalizedDescriptionKey: "Invalid WireGuard configuration."]
+            )
+        }
+        return WireGuardTunnelInfo(
+            ipv4: info.ipv4.isEmpty ? "10.8.0.2" : info.ipv4,
+            ipv6: info.ipv6,
+            dns: info.dns,
+            endpointHost: info.endpointHost,
+            mtu: max(1280, min(1500, Int(info.mtu)))
+        )
+    }
+}
 #endif

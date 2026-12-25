@@ -22,6 +22,12 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
         #if canImport(OneVPNCore)
         if tunnelMode == "full-tunnel" {
+            if coreConfig.protocolName == "wireguard",
+               let rawConf = coreConfig.rawCustomConfig,
+               !rawConf.isEmpty {
+                startWireGuardTunnel(coreConfig: coreConfig, rawConf: rawConf, dnsServer: dnsServer, bypassLAN: bypassLAN, completionHandler: completionHandler)
+                return
+            }
             startMasqueTunnel(coreConfig: coreConfig, dnsServer: dnsServer, bypassLAN: bypassLAN, completionHandler: completionHandler)
             return
         }
@@ -41,6 +47,37 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     }
 
     #if canImport(OneVPNCore)
+    private func startWireGuardTunnel(
+        coreConfig: TunnelCoreConfig,
+        rawConf: String,
+        dnsServer: String,
+        bypassLAN: Bool,
+        completionHandler: @escaping (Error?) -> Void
+    ) {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self else { return }
+            do {
+                let info = try WireGuardTunnelAdapter.parseConfig(rawConf)
+                let adapter = WireGuardTunnelAdapter(rawConfig: rawConf, packetFlow: self.packetFlow)
+                let remote = info.endpointHost.isEmpty ? coreConfig.remoteAddress : info.endpointHost
+                let effectiveDns = info.dns.isEmpty ? dnsServer : info.dns
+                self.applyNetworkSettingsAndStart(
+                    coreConfig: coreConfig,
+                    adapter: adapter,
+                    tunnelRemoteAddress: remote,
+                    assignedIPv4: info.ipv4,
+                    assignedIPv6: info.ipv6.isEmpty ? nil : info.ipv6,
+                    dnsServer: effectiveDns,
+                    bypassLAN: bypassLAN,
+                    routeAllTraffic: true,
+                    completionHandler: completionHandler
+                )
+            } catch {
+                completionHandler(error)
+            }
+        }
+    }
+
     private func startMasqueTunnel(
         coreConfig: TunnelCoreConfig,
         dnsServer: String,
