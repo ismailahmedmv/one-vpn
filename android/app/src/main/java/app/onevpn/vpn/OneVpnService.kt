@@ -295,12 +295,24 @@ class OneVpnService : VpnService() {
                     builder.addRoute("0.0.0.0", 0)
                     for (cidr in RoutingRules.LAN_EXCLUDED_CIDRS) {
                         val addr = InetAddress.getByName(cidr.address)
-                        builder.excludeRoute(IpPrefix(addr, cidr.prefixLength))
+                        if (isValidVpnExcludeAddress(addr, cidr.prefixLength)) {
+                            runCatching {
+                                builder.excludeRoute(IpPrefix(addr, cidr.prefixLength))
+                            }.onFailure {
+                                Log.w(TAG, "Skipped excludeRoute ${cidr.address}/${cidr.prefixLength}: ${it.message}")
+                            }
+                        }
                     }
                     builder.addRoute("::", 0)
                     for ((addrText, prefixLen) in IPV6_LAN_EXCLUDED_PREFIXES) {
                         val addr = InetAddress.getByName(addrText)
-                        builder.excludeRoute(IpPrefix(addr, prefixLen))
+                        if (isValidVpnExcludeAddress(addr, prefixLen)) {
+                            runCatching {
+                                builder.excludeRoute(IpPrefix(addr, prefixLen))
+                            }.onFailure {
+                                Log.w(TAG, "Skipped excludeRoute $addrText/$prefixLen: ${it.message}")
+                            }
+                        }
                     }
                 } else {
                     for (cidr in RoutingRules.computePublicIpv4RoutesExcludingLan()) {
@@ -363,6 +375,12 @@ class OneVpnService : VpnService() {
             // Ignore uninstalled packages saved in preferences.
             false
         }
+
+    private fun isValidVpnExcludeAddress(addr: InetAddress, prefixLength: Int): Boolean {
+        if (addr.isAnyLocalAddress && prefixLength != 0) return false
+        if (addr.isLoopbackAddress || addr.isLinkLocalAddress || addr.isMulticastAddress) return false
+        return true
+    }
 
     private fun readActiveNetworkDnsCsv(): String =
         runCatching {
@@ -454,8 +472,6 @@ class OneVpnService : VpnService() {
         private const val EXTRA_MASTER_STOP = "app.onevpn.extra.MASTER_STOP"
 
         private val IPV6_LAN_EXCLUDED_PREFIXES = listOf(
-            "::1" to 128,
-            "fe80::" to 10,
             "fc00::" to 7,
         )
 
