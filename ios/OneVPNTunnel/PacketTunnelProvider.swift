@@ -307,16 +307,37 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             }
             ipv4.excludedRoutes = excluded
         }
+        if shouldRouteAllTraffic {
+            if coreConfig.splitMode == "exclude" {
+                var excludedV4 = ipv4.excludedRoutes ?? []
+                for rule in coreConfig.customRules {
+                    if let cidr = Self.parseIPv4CIDR(rule) {
+                        excludedV4.append(NEIPv4Route(destinationAddress: cidr.address, subnetMask: cidr.subnetMask))
+                    }
+                }
+                if !excludedV4.isEmpty {
+                    ipv4.excludedRoutes = excludedV4
+                }
+            }
+        }
         settings.ipv4Settings = ipv4
 
         if shouldRouteAllTraffic {
             let v6Addr = (assignedIPv6?.isEmpty == false) ? assignedIPv6! : "fd00:1::2"
             let ipv6 = NEIPv6Settings(addresses: [v6Addr], networkPrefixLengths: [128])
             ipv6.includedRoutes = [NEIPv6Route.default()]
-            if bypassLAN {
-                ipv6.excludedRoutes = [
-                    NEIPv6Route(destinationAddress: "fc00::", networkPrefixLength: 7)
-                ]
+            var excludedV6: [NEIPv6Route] = bypassLAN
+                ? [NEIPv6Route(destinationAddress: "fc00::", networkPrefixLength: 7)]
+                : []
+            if coreConfig.splitMode == "exclude" {
+                for rule in coreConfig.customRules {
+                    if let cidr = Self.parseIPv6CIDR(rule) {
+                        excludedV6.append(NEIPv6Route(destinationAddress: cidr.address, networkPrefixLength: NSNumber(value: cidr.prefixLength)))
+                    }
+                }
+            }
+            if !excludedV6.isEmpty {
+                ipv6.excludedRoutes = excludedV6
             }
             settings.ipv6Settings = ipv6
         }
@@ -344,7 +365,11 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                     dnsSettings = doh
                 }
             } else {
-                dnsSettings = NEDNSSettings(servers: [effectiveDns])
+                let dnsServers = effectiveDns
+                    .split(separator: ",")
+                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "/").first.map(String.init) ?? "" }
+                    .filter { !$0.isEmpty }
+                dnsSettings = NEDNSSettings(servers: dnsServers.isEmpty ? [effectiveDns] : dnsServers)
             }
             dnsSettings.matchDomains = [""]
             settings.dnsSettings = dnsSettings
@@ -352,6 +377,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
         setTunnelNetworkSettings(settings) { [weak self] error in
             if let error {
+                self?.coreAdapter.stop()
                 tunnelLog.error("setTunnelNetworkSettings failed: \(error.localizedDescription, privacy: .public)")
                 TunnelStatusStore.write(
                     TunnelStatusSnapshot(
@@ -384,6 +410,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 )
                 completionHandler(nil)
             } catch {
+                self?.coreAdapter.stop()
                 tunnelLog.error("\(adapter.engineName, privacy: .public) adapter start failed: \(error.localizedDescription, privacy: .public)")
                 TunnelStatusStore.write(
                     TunnelStatusSnapshot(
@@ -453,5 +480,27 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         default:
             return []
         }
+    }
+
+    private static func parseIPv4CIDR(_ raw: String) -> (address: String, subnetMask: String)? {
+        let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let parts = cleaned.split(separator: "/")
+        guard parts.count == 2, let prefix = Int(parts[1]), (0...32).contains(prefix) else { return nil }
+        let ip = String(parts[0])
+        var addr = in_addr()
+        guard inet_pton(AF_INET, ip, &addr) == 1 else { return nil }
+        let maskInt: UInt32 = prefix == 0 ? 0 : (UInt32.max << (32 - prefix))
+        let mask = "\((maskInt >> 24) & 0xFF).\((maskInt >> 16) & 0xFF).\((maskInt >> 8) & 0xFF).\(maskInt & 0xFF)"
+        return (ip, mask)
+    }
+
+    private static func parseIPv6CIDR(_ raw: String) -> (address: String, prefixLength: Int)? {
+        let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let parts = cleaned.split(separator: "/")
+        guard parts.count == 2, let prefix = Int(parts[1]), (0...128).contains(prefix) else { return nil }
+        let ip = String(parts[0])
+        var addr = in6_addr()
+        guard inet_pton(AF_INET6, ip, &addr) == 1 else { return nil }
+        return (ip, prefix)
     }
 }

@@ -250,8 +250,12 @@ func startMasque(
 	}
 
 	configMu.Lock()
+	if cfgCopy.EndpointH2V4 == "" {
+		cfgCopy.EndpointH2V4 = config.DefaultEndpointH2V4
+	}
 	config.AppConfig = cfgCopy
 	endpoint, epErr := config.SelectEndpointFromConfig(useHTTP2, false, defaultConnectPort)
+	h2Endpoint, h2Err := config.SelectEndpointFromConfig(true, false, defaultConnectPort)
 	api.RequirePQ = postQuantum
 	configMu.Unlock()
 	if epErr != nil {
@@ -261,6 +265,10 @@ func startMasque(
 	tlsConfig, err := api.PrepareTlsConfig(privKey, peerPubKey, cert, masqueSNI, false)
 	if err != nil {
 		return nil, fmt.Errorf("prepare TLS config: %w", err)
+	}
+	h2TLSConfig, err := api.PrepareTlsConfig(privKey, peerPubKey, cert, masqueSNI, false)
+	if err != nil {
+		return nil, fmt.Errorf("prepare HTTP/2 TLS config: %w", err)
 	}
 
 	wrappedDev := dev
@@ -286,16 +294,53 @@ func startMasque(
 
 	go func() {
 		defer tunnel.running.Store(false)
-		api.MaintainTunnel(ctx, api.MaintainTunnelConfig{
-			TLSConfig:       tlsConfig,
-			KeepalivePeriod: 30 * time.Second,
-			Endpoint:        endpoint,
-			Device:          wrappedDev,
-			MTU:             mtu,
-			ReconnectDelay:  1 * time.Second,
-			AlwaysReconnect: true,
-			UseHTTP2:        useHTTP2,
-		})
+		maintain := func(runCtx context.Context, device api.TunnelDevice, viaH2 bool) {
+			cfg := api.MaintainTunnelConfig{
+				TLSConfig:       tlsConfig,
+				KeepalivePeriod: 30 * time.Second,
+				Endpoint:        endpoint,
+				Device:          device,
+				MTU:             mtu,
+				ReconnectDelay:  1 * time.Second,
+				AlwaysReconnect: true,
+				UseHTTP2:        viaH2,
+			}
+			if viaH2 {
+				cfg.TLSConfig = h2TLSConfig
+				cfg.Endpoint = h2Endpoint
+			}
+			api.MaintainTunnel(runCtx, cfg)
+		}
+		if useHTTP2 || h2Err != nil {
+			maintain(ctx, wrappedDev, useHTTP2)
+			return
+		}
+
+		h3Ctx, h3Cancel := context.WithCancel(ctx)
+		defer h3Cancel()
+		gate := &h3GateDevice{inner: wrappedDev}
+		h3Done := make(chan struct{})
+		go func() {
+			defer close(h3Done)
+			maintain(h3Ctx, gate, false)
+		}()
+
+		timer := time.NewTimer(10 * time.Second)
+		defer timer.Stop()
+		select {
+		case <-ctx.Done():
+			return
+		case <-h3Done:
+		case <-timer.C:
+		}
+		if !gate.abandon() {
+			<-h3Done
+			return
+		}
+		h3Cancel()
+		if ctx.Err() == nil {
+			maintain(ctx, wrappedDev, true)
+		}
 	}()
 
 	return tunnel, nil
@@ -382,4 +427,40 @@ func (d *bridgeTunnelDevice) WritePacket(pkt []byte) error {
 	out := make([]byte, len(pkt))
 	copy(out, pkt)
 	return d.bridge.WritePacket(out)
+}
+
+const (
+	h3GatePending int32 = iota
+	h3GateConnected
+	h3GateAbandoned
+)
+
+var errH3Abandoned = errors.New("HTTP/3 attempt abandoned for HTTP/2")
+
+type h3GateDevice struct {
+	inner api.TunnelDevice
+	state atomic.Int32
+}
+
+func (d *h3GateDevice) claim() bool {
+	return d.state.CompareAndSwap(h3GatePending, h3GateConnected) ||
+		d.state.Load() == h3GateConnected
+}
+
+func (d *h3GateDevice) abandon() bool {
+	return d.state.CompareAndSwap(h3GatePending, h3GateAbandoned)
+}
+
+func (d *h3GateDevice) ReadPacket(buf []byte) (int, error) {
+	if !d.claim() {
+		return 0, errH3Abandoned
+	}
+	return d.inner.ReadPacket(buf)
+}
+
+func (d *h3GateDevice) WritePacket(pkt []byte) error {
+	if !d.claim() {
+		return errH3Abandoned
+	}
+	return d.inner.WritePacket(pkt)
 }

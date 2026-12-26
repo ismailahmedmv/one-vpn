@@ -49,6 +49,7 @@ class OneVpnService : VpnService() {
     @Volatile
     private var coreAdapter: TunnelCoreAdapter? = null
     private val startExecutor = Executors.newSingleThreadExecutor()
+    private val teardownExecutor = Executors.newSingleThreadExecutor()
     private val startGeneration = AtomicInteger(0)
     private val reconfigureHandler = Handler(Looper.getMainLooper())
     private val reconfigureRunnable = Runnable {
@@ -105,6 +106,7 @@ class OneVpnService : VpnService() {
     override fun onDestroy() {
         stopTunnel(preserveError = lastErrorMessage != null)
         startExecutor.shutdownNow()
+        teardownExecutor.shutdown()
         super.onDestroy()
     }
 
@@ -150,7 +152,36 @@ class OneVpnService : VpnService() {
         // Run registration (HTTPS) and TUN startup off the main thread.
         startExecutor.execute {
             if (startGeneration.get() != gen) return@execute
-            closeTunnelResources()
+
+            // #3 Validate Allow Only BEFORE tearing down an active VPN tunnel so
+            // switching modes with zero apps never drops an active connection.
+            if (stop != MasterStop.DNS_ONLY && snap.splitMode == SplitTunnelMode.INCLUDE) {
+                val hasInstalledAllowed = snap.selectedAppPackages.any { pkg ->
+                    pkg != packageName && runCatching {
+                        packageManager.getPackageInfo(pkg, 0)
+                    }.isSuccess
+                }
+                if (!hasInstalledAllowed) {
+                    val msg = "Select at least one installed app for Allow Only mode, or switch to Exceptions."
+                    Log.w(TAG, msg)
+                    if (tunnelInterface == null) {
+                        activeStop = null
+                        lastErrorMessage = msg
+                        OneVpnRuntime.publish(ConnectionState.Error(msg), MasterStop.OFF)
+                        stopForegroundCompat()
+                        stopSelf()
+                        OneVpnTileService.requestRefresh(this@OneVpnService)
+                    } else {
+                        OneVpnRuntime.publish(ConnectionState.Error(msg), stop)
+                    }
+                    return@execute
+                }
+            }
+
+            // #5 Keep the old tunnel alive until the replacement TUN is established.
+            val previousAdapter = coreAdapter
+            val previousTun = tunnelInterface
+            var installedNew = false
 
             try {
                 val useTorExit = (stop != MasterStop.DNS_ONLY) && (target.useTor || target.exitCountry.isNotBlank())
@@ -187,11 +218,13 @@ class OneVpnService : VpnService() {
                 val builder = buildVpnInterface(snap, stop, routeAllTraffic, tunnelInfo, wgInfo)
                 val tun = builder.establish()
                     ?: throw IllegalStateException("VPN permission not granted or tunnel interface unavailable.")
-                tunnelInterface = tun
                 if (startGeneration.get() != gen) {
-                    closeTunnelResources()
+                    runCatching { tun.close() }
                     return@execute
                 }
+                tunnelInterface = tun
+                installedNew = true
+                closeResources(previousAdapter, previousTun)
 
                 val adapter: TunnelCoreAdapter = when {
                     useTorExit -> TorSocksTunnelAdapter(
@@ -270,11 +303,18 @@ class OneVpnService : VpnService() {
                 OneVpnTileService.requestRefresh(this)
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to start VPN ($stop)", t)
-                closeTunnelResources()
+                if (installedNew) {
+                    closeTunnelResources()
+                }
                 if (startGeneration.get() == gen) {
                     activeStop = null
                     val msg = t.message?.ifBlank { null } ?: t.javaClass.simpleName
                     lastErrorMessage = msg
+                    if (!installedNew) {
+                        closeResources(previousAdapter, previousTun)
+                        coreAdapter = null
+                        tunnelInterface = null
+                    }
                     OneVpnRuntime.publish(
                         state = ConnectionState.Error(msg),
                         stop = MasterStop.OFF,
@@ -303,7 +343,6 @@ class OneVpnService : VpnService() {
             .setSession("One VPN · ${stop.displayName}")
             .setMtu(mtu)
             .addAddress(ipv4Address, 32)
-            .setBlocking(enforceKillSwitch)
 
         if (!routeAllTraffic) {
             builder.allowBypass()
@@ -314,7 +353,10 @@ class OneVpnService : VpnService() {
 
         // Configure DNS servers for both Full Tunnel and DNS-Only protection.
         val dnsServers = when {
-            !wgInfo?.dns.isNullOrBlank() -> listOf(wgInfo!!.dns)
+            !wgInfo?.dns.isNullOrBlank() -> wgInfo!!.dns
+                .split(",")
+                .map { it.trim().substringBefore("/") }
+                .filter { it.isNotEmpty() }
             else -> snap.dnsProvider.dnsIpv4Servers
         }
         val effectiveDnsServers = dnsServers.ifEmpty { listOf("1.1.1.2", "1.0.0.2") }
@@ -351,6 +393,23 @@ class OneVpnService : VpnService() {
                                 builder.excludeRoute(IpPrefix(addr, prefixLen))
                             }.onFailure {
                                 Log.w(TAG, "Skipped excludeRoute $addrText/$prefixLen: ${it.message}")
+                            }
+                        }
+                    }
+                    // #2 Apply user custom CIDR exceptions on API 33+.
+                    if (snap.splitMode == SplitTunnelMode.EXCLUDE) {
+                        for (rule in snap.customRules) {
+                            RoutingRules.parseIpv4Cidr(rule)?.let { cidr ->
+                                val addr = InetAddress.getByName(cidr.address)
+                                if (isValidVpnExcludeAddress(addr, cidr.prefixLength)) {
+                                    runCatching { builder.excludeRoute(IpPrefix(addr, cidr.prefixLength)) }
+                                }
+                            }
+                            RoutingRules.parseIpv6Cidr(rule)?.let { (addrText, prefixLen) ->
+                                val addr = InetAddress.getByName(addrText)
+                                if (isValidVpnExcludeAddress(addr, prefixLen)) {
+                                    runCatching { builder.excludeRoute(IpPrefix(addr, prefixLen)) }
+                                }
                             }
                         }
                     }
@@ -434,7 +493,14 @@ class OneVpnService : VpnService() {
         reconfigureHandler.removeCallbacks(reconfigureRunnable)
         activeStop = null
         startGeneration.incrementAndGet()
-        closeTunnelResources()
+        val adapterToClose = coreAdapter
+        val tunToClose = tunnelInterface
+        coreAdapter = null
+        tunnelInterface = null
+        // #8 Serialize teardown off the main thread to avoid ANRs during Tor shutdown.
+        teardownExecutor.execute {
+            closeResources(adapterToClose, tunToClose)
+        }
         if (!preserveError) {
             lastErrorMessage = null
             OneVpnRuntime.publish(ConnectionState.Disconnected, MasterStop.OFF)
@@ -445,19 +511,16 @@ class OneVpnService : VpnService() {
     }
 
     private fun closeTunnelResources() {
-        val hadActiveResources = coreAdapter != null || tunnelInterface != null
-        coreAdapter?.stop()
+        val adapterToClose = coreAdapter
+        val tunToClose = tunnelInterface
         coreAdapter = null
-        try {
-            tunnelInterface?.close()
-        } catch (_: Exception) {
-            // Ignore close errors during teardown.
-        } finally {
-            tunnelInterface = null
-        }
-        if (hadActiveResources) {
-            runCatching { Thread.sleep(60) }
-        }
+        tunnelInterface = null
+        closeResources(adapterToClose, tunToClose)
+    }
+
+    private fun closeResources(adapter: TunnelCoreAdapter?, tun: ParcelFileDescriptor?) {
+        runCatching { adapter?.stop() }
+        runCatching { tun?.close() }
     }
 
     private fun stopForegroundCompat() {

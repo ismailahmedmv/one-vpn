@@ -6,12 +6,33 @@ struct HomeView: View {
     @Environment(VPNStore.self) private var vpnStore
     @Environment(\.colorScheme) private var colorScheme
     @Binding var selectedTab: OneTab
+    @State private var pendingTrustStop: VPNStore.MasterStop?
 
     var body: some View {
         ZStack {
             OnePalette.ambientGradient(for: colorScheme, state: vpnStore.state.visualState)
                 .ignoresSafeArea()
                 .animation(.easeInOut(duration: 0.55), value: vpnStore.state.visualState)
+            .alert(
+                "How One VPN Routes Your Traffic",
+                isPresented: Binding(
+                    get: { pendingTrustStop != nil },
+                    set: { if !$0 { pendingTrustStop = nil } }
+                )
+            ) {
+                Button("Got It & Connect") {
+                    settings.hasSeenTrustCard = true
+                    if let stop = pendingTrustStop {
+                        pendingTrustStop = nil
+                        vpnStore.selectMasterStop(stop)
+                    }
+                }
+                Button("Cancel", role: .cancel) {
+                    pendingTrustStop = nil
+                }
+            } message: {
+                Text("• Fast (Cloudflare WARP): Nearest Cloudflare edge; hides traffic from ISP/Wi-Fi (location not selectable).\n• Private / Countries (Arti Tor): Multi-hop volunteer relays; masks country IP, slower, some sites show CAPTCHAs.\n• My Servers (BYO): Strictly uses your imported WireGuard server.\n\nOne VPN never uses public scraped proxies.")
+            }
 
             ScrollView {
                 VStack(spacing: 22) {
@@ -70,7 +91,11 @@ struct HomeView: View {
                             currentStop: vpnStore.currentStop,
                             colorScheme: colorScheme,
                             onSelect: { stop in
-                                vpnStore.selectMasterStop(stop)
+                                if stop != .off && !settings.hasSeenTrustCard {
+                                    pendingTrustStop = stop
+                                } else {
+                                    vpnStore.selectMasterStop(stop)
+                                }
                             }
                         )
                         Text(stopHintText)

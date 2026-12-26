@@ -153,7 +153,7 @@ fun ServersScreen(
         // Zero-Server Free routes section
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = "ZERO-SERVER FREE (FASTEST)",
+                text = "FAST · CLOUDFLARE EDGE",
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = OnePalette.secondaryText(isDark),
@@ -208,7 +208,7 @@ fun ServersScreen(
                 }
             }
             Text(
-                text = "No paid server required. Automatic uses Cloudflare WARP MASQUE (anycast nearest edge) or Tor bridges when restricted.",
+                text = "Fast · Cloudflare WARP nearest edge (location not selectable). Automatic Full Mask switches to Arti Tor multi-hop.",
                 style = MaterialTheme.typography.bodySmall,
                 color = OnePalette.secondaryText(isDark),
                 modifier = Modifier.padding(horizontal = 6.dp),
@@ -218,7 +218,7 @@ fun ServersScreen(
         if (filteredTorExitCountries.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "FREE EXIT COUNTRIES (TOR)",
+                    text = "PRIVATE · FREE EXIT COUNTRIES (TOR)",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = OnePalette.secondaryText(isDark),
@@ -276,7 +276,7 @@ fun ServersScreen(
                     }
                 }
                 Text(
-                    text = "Free country routing via embedded Arti Tor exit relays (slower speeds and more CAPTCHAs than Cloudflare WARP).",
+                    text = "Slower · volunteer Tor relays · some sites may show CAPTCHAs or block access. No paid servers or public scraped proxies.",
                     style = MaterialTheme.typography.bodySmall,
                     color = OnePalette.secondaryText(isDark),
                     modifier = Modifier.padding(horizontal = 6.dp),
@@ -287,7 +287,7 @@ fun ServersScreen(
         // My Profiles section
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = "MY PROFILES",
+                text = "MY SERVERS (BYO WIREGUARD)",
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = OnePalette.secondaryText(isDark),

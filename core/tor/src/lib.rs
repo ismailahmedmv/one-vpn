@@ -195,6 +195,20 @@ impl TorSocksServer {
                     }
                     let prefs = Arc::new(prefs);
 
+                    // Best-effort: build an exit circuit before the first user connection.
+                    let warm_client = Arc::clone(&tor_client);
+                    let warm_prefs = Arc::clone(&prefs);
+                    tokio::spawn(async move {
+                        if let Ok(Ok(stream)) = tokio::time::timeout(
+                            Duration::from_secs(30),
+                            warm_client.connect_with_prefs(("1.1.1.1", 443), &warm_prefs),
+                        )
+                        .await
+                        {
+                            drop(stream);
+                        }
+                    });
+
                     loop {
                         tokio::select! {
                             _ = &mut shutdown_rx => {

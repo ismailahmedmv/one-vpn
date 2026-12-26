@@ -18,7 +18,9 @@ final class AppSettings {
         static let regionalDirectBypass = "regionalDirectBypass"
         static let lanBypass = "lanBypass"
         static let trustedWifiPause = "trustedWifiPause"
-        static let splitApps = "splitApps"
+        static let excludedSplitApps = "excludedSplitApps"
+        static let includedSplitApps = "includedSplitApps"
+        static let hasSeenTrustCard = "hasSeenTrustCard"
         static let customRules = "customRules"
         static let tlsFragmentation = "tlsFragmentation"
         static let autoHotSwap = "autoHotSwap"
@@ -68,15 +70,36 @@ final class AppSettings {
     var trustedWifiPause: Bool {
         didSet { defaults.set(trustedWifiPause, forKey: Key.trustedWifiPause) }
     }
-    var splitApps: [SplitAppEntry] {
+    var excludedSplitApps: [SplitAppEntry] {
         didSet {
-            if let data = try? JSONEncoder().encode(splitApps) {
-                defaults.set(data, forKey: Key.splitApps)
+            if let data = try? JSONEncoder().encode(excludedSplitApps) {
+                defaults.set(data, forKey: Key.excludedSplitApps)
+            }
+        }
+    }
+    var includedSplitApps: [SplitAppEntry] {
+        didSet {
+            if let data = try? JSONEncoder().encode(includedSplitApps) {
+                defaults.set(data, forKey: Key.includedSplitApps)
+            }
+        }
+    }
+    /// Active mode's app list; switching between Exceptions and Allow Only preserves both lists separately.
+    var splitApps: [SplitAppEntry] {
+        get { splitMode == .exclude ? excludedSplitApps : includedSplitApps }
+        set {
+            if splitMode == .exclude {
+                excludedSplitApps = newValue
+            } else {
+                includedSplitApps = newValue
             }
         }
     }
     var selectedAppIDs: [String] {
         splitApps.map(\.id)
+    }
+    var hasSeenTrustCard: Bool {
+        didSet { defaults.set(hasSeenTrustCard, forKey: Key.hasSeenTrustCard) }
     }
     var customRules: [String] {
         didSet { defaults.set(customRules, forKey: Key.customRules) }
@@ -146,12 +169,19 @@ final class AppSettings {
         regionalDirectBypass = defaults.bool(forKey: Key.regionalDirectBypass)
         lanBypass = defaults.bool(forKey: Key.lanBypass)
         trustedWifiPause = defaults.bool(forKey: Key.trustedWifiPause)
-        if let data = defaults.data(forKey: Key.splitApps),
+        if let data = defaults.data(forKey: Key.excludedSplitApps),
            let decoded = try? JSONDecoder().decode([SplitAppEntry].self, from: data) {
-            splitApps = decoded
+            excludedSplitApps = decoded
         } else {
-            splitApps = []
+            excludedSplitApps = []
         }
+        if let data = defaults.data(forKey: Key.includedSplitApps),
+           let decoded = try? JSONDecoder().decode([SplitAppEntry].self, from: data) {
+            includedSplitApps = decoded
+        } else {
+            includedSplitApps = []
+        }
+        hasSeenTrustCard = defaults.bool(forKey: Key.hasSeenTrustCard)
         customRules = defaults.stringArray(forKey: Key.customRules) ?? []
         tlsFragmentation = defaults.bool(forKey: Key.tlsFragmentation)
         autoHotSwap = defaults.bool(forKey: Key.autoHotSwap)
@@ -204,7 +234,18 @@ final class AppSettings {
     }
 
     func removeSplitApp(id: String) {
+        let removed = splitApps.first { $0.id == id }
         splitApps.removeAll { $0.id == id }
+        if let removed, removed.kind == .custom, !removed.domains.isEmpty {
+            let stillOwned = Set(
+                (excludedSplitApps + includedSplitApps)
+                    .filter { $0.kind == .custom }
+                    .flatMap(\.domains)
+            )
+            for domain in removed.domains where !stillOwned.contains(domain) {
+                removeCustomRule(domain)
+            }
+        }
     }
 
     func toggleApp(_ id: String) {

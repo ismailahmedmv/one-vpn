@@ -8,6 +8,7 @@ struct MacSplitTunnelView: View {
 
     @State private var showAppPicker = false
     @State private var newRule = ""
+    @State private var ruleError: String?
 
     var body: some View {
         @Bindable var settings = settings
@@ -44,16 +45,6 @@ struct MacSplitTunnelView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Local Network")
                         Text("LAN, AirPlay, Bonjour, and local printers")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .tint(OnePalette.accentGreen(for: colorScheme))
-
-                Toggle(isOn: $settings.trustedWifiPause) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Pause on Trusted Wi-Fi")
-                        Text("Auto-pause on your home network")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -115,7 +106,7 @@ struct MacSplitTunnelView: View {
                         .foregroundStyle(.secondary)
                 }
             } footer: {
-                Text("Installed apps are saved by bundle ID and path. Note: full kernel-level per-app socket bypass on macOS requires a companion Transparent Proxy system extension.")
+                Text("Saved — not yet enforced per-app. Full kernel-level per-app socket bypass on macOS requires a companion Transparent Proxy system extension.")
             }
 
             Section("Domains & IP Addresses") {
@@ -144,9 +135,15 @@ struct MacSplitTunnelView: View {
                 HStack {
                     TextField("Add domain or CIDR…", text: $newRule)
                         .textFieldStyle(.roundedBorder)
+                        .onChange(of: newRule) { _, _ in ruleError = nil }
                         .onSubmit(addRule)
                     Button("Add", action: addRule)
                         .disabled(newRule.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                if let ruleError {
+                    Text(ruleError)
+                        .font(.caption)
+                        .foregroundStyle(.red)
                 }
             }
         }
@@ -191,8 +188,13 @@ struct MacSplitTunnelView: View {
     }
 
     private func addRule() {
+        guard RoutingRules.isValidRule(newRule) else {
+            ruleError = "Enter a valid domain, IP, or CIDR (e.g. example.com or 10.0.0.0/8)."
+            return
+        }
         settings.addCustomRule(newRule)
         newRule = ""
+        ruleError = nil
     }
 }
 

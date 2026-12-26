@@ -6,6 +6,7 @@ struct SplitTunnelView: View {
 
     @State private var showAddSheet = false
     @State private var newRule = ""
+    @State private var ruleError: String?
 
     var body: some View {
         @Bindable var settings = settings
@@ -37,16 +38,6 @@ struct SplitTunnelView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Local Network")
                             Text("LAN, AirPlay, and local printers")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .tint(OnePalette.accentGreen(for: colorScheme))
-
-                    Toggle(isOn: $settings.trustedWifiPause) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Pause on Trusted Wi-Fi")
-                            Text("Auto-pause on your home network")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -86,8 +77,9 @@ struct SplitTunnelView: View {
                             }
                         }
                         .onDelete { offsets in
-                            for index in offsets {
-                                settings.removeSplitApp(id: settings.splitApps[index].id)
+                            let ids = offsets.map { settings.splitApps[$0].id }
+                            for id in ids {
+                                settings.removeSplitApp(id: id)
                             }
                         }
                     }
@@ -120,8 +112,9 @@ struct SplitTunnelView: View {
                                 .font(.system(.subheadline, design: .monospaced))
                         }
                         .onDelete { offsets in
-                            for index in offsets {
-                                settings.removeCustomRule(settings.customRules[index])
+                            let rules = offsets.map { settings.customRules[$0] }
+                            for rule in rules {
+                                settings.removeCustomRule(rule)
                             }
                         }
                     }
@@ -130,9 +123,15 @@ struct SplitTunnelView: View {
                         TextField("Add domain or CIDR…", text: $newRule)
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
+                            .onChange(of: newRule) { _, _ in ruleError = nil }
                             .onSubmit(addRule)
                         Button("Add", action: addRule)
                             .disabled(newRule.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                    if let ruleError {
+                        Text(ruleError)
+                            .font(.caption)
+                            .foregroundStyle(.red)
                     }
                 }
             }
@@ -181,8 +180,13 @@ struct SplitTunnelView: View {
     }
 
     private func addRule() {
+        guard RoutingRules.isValidRule(newRule) else {
+            ruleError = "Enter a valid domain, IP, or CIDR (e.g. example.com or 10.0.0.0/8)."
+            return
+        }
         settings.addCustomRule(newRule)
         newRule = ""
+        ruleError = nil
     }
 }
 

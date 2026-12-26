@@ -81,6 +81,7 @@ fun SplitTunnelScreen(
     var showAppPicker by remember { mutableStateOf(false) }
     var appSearch by remember { mutableStateOf("") }
     var newRule by remember { mutableStateOf("") }
+    var ruleError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         installedApps = InstalledAppsRepository.loadLaunchableApps(context)
@@ -158,17 +159,6 @@ fun SplitTunnelScreen(
                     checked = settings.lanBypass,
                     isDark = isDark,
                     onCheckedChange = onSetLanBypass,
-                )
-                HorizontalDivider(
-                    color = OnePalette.dividerColor(isDark),
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-                PresetToggleRow(
-                    title = "Pause on Trusted Wi-Fi",
-                    subtitle = "Auto-pause on your home network",
-                    checked = settings.trustedWifiPause,
-                    isDark = isDark,
-                    onCheckedChange = onSetTrustedWifiPause,
                 )
             }
             Text(
@@ -338,8 +328,12 @@ fun SplitTunnelScreen(
                 ) {
                     OutlinedTextField(
                         value = newRule,
-                        onValueChange = { newRule = it },
+                        onValueChange = {
+                            newRule = it
+                            ruleError = null
+                        },
                         placeholder = { Text("Add domain or CIDR…") },
+                        isError = ruleError != null,
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f),
@@ -347,13 +341,26 @@ fun SplitTunnelScreen(
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
                         onClick = {
-                            onAddCustomRule(newRule)
-                            newRule = ""
+                            if (RoutingRules.isValidRule(newRule)) {
+                                onAddCustomRule(newRule)
+                                newRule = ""
+                                ruleError = null
+                            } else {
+                                ruleError = "Enter a valid domain, IP, or CIDR (e.g. example.com or 10.0.0.0/8)."
+                            }
                         },
                         enabled = newRule.trim().isNotEmpty(),
                     ) {
                         Text("Add")
                     }
+                }
+                ruleError?.let { err ->
+                    Text(
+                        text = err,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = OnePalette.DangerRed,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                    )
                 }
             }
         }

@@ -44,9 +44,9 @@ struct ServersView: View {
                         }
                     }
                 } header: {
-                    Text("Zero-Server Free (Fastest)")
+                    Text("Fast · Cloudflare Edge")
                 } footer: {
-                    Text("No paid server required. Automatic uses Cloudflare WARP MASQUE (anycast nearest edge) or Tor bridges when restricted.")
+                    Text("Fast · Cloudflare WARP nearest edge (location not selectable). Automatic Full Mask switches to Arti Tor multi-hop.")
                 }
 
                 if !filteredTorExitCountries.isEmpty {
@@ -81,13 +81,13 @@ struct ServersView: View {
                             }
                         }
                     } header: {
-                        Text("Free Exit Countries (Tor)")
+                        Text("Private · Free Exit Countries (Tor)")
                     } footer: {
-                        Text("Free country routing via embedded Arti Tor exit relays (slower speeds and more CAPTCHAs than Cloudflare WARP). Requires the OneVPNTor engine slice.")
+                        Text("Slower · volunteer Tor relays · some sites may show CAPTCHAs or block access. No paid servers or public scraped proxies.")
                     }
                 }
 
-                Section("My Profiles") {
+                Section("My Servers (BYO WireGuard)") {
                     if filteredCustomProfiles.isEmpty {
                         Button("Import .ovpn, WireGuard, vless://, or hysteria2://…") {
                             showingImport = true

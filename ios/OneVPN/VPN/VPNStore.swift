@@ -264,15 +264,19 @@ final class VPNStore {
 
     func disconnect() {
         switchGeneration += 1
+        let generation = switchGeneration
         isSwitchingTunnel = false
         lastConnectAttemptAt = nil
         connectTask?.cancel()
         connectTask = nil
         #if !targetEnvironment(simulator)
-        NETunnelProviderManager.loadAllFromPreferences { managers, _ in
-            managers?.first(where: {
-                ($0.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == "app.onevpn.tunnel"
-            })?.connection.stopVPNTunnel()
+        NETunnelProviderManager.loadAllFromPreferences { [weak self] managers, _ in
+            Task { @MainActor in
+                guard let self, generation == self.switchGeneration else { return }
+                managers?.first(where: {
+                    ($0.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == "app.onevpn.tunnel"
+                })?.connection.stopVPNTunnel()
+            }
         }
         #endif
         state = .disconnected
@@ -457,6 +461,7 @@ final class VPNStore {
                     "blockTrackers": self.settings.blockTrackers,
                     "tlsFragmentation": self.settings.tlsFragmentation,
                     "splitMode": self.settings.splitMode.rawValue,
+                    "customRules": self.settings.customRules,
                     "bypassLAN": self.settings.lanBypass,
                     "dnsServer": self.settings.dnsProvider.endpoint,
                     "remoteAddress": host,

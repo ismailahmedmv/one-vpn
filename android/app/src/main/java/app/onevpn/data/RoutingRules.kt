@@ -127,6 +127,54 @@ class RoutingRules(
         }
 
         /**
+         * Validates a domain name, IPv4/IPv6 literal, or IPv4/IPv6 CIDR string.
+         */
+        fun isValidRule(raw: String): Boolean {
+            val cleaned = normalize(raw)
+            if (cleaned.isEmpty()) return false
+            if (parseIpv4Cidr(cleaned) != null || parseIpv6Cidr(cleaned) != null) return true
+            if (isIpv4Literal(cleaned) || isIpv6Literal(cleaned)) return true
+            if (!cleaned.contains('.') || cleaned.contains(' ') || cleaned.contains('/')) return false
+            val labels = cleaned.split('.')
+            return labels.all { label ->
+                label.isNotEmpty() &&
+                    label.length <= 63 &&
+                    !label.startsWith('-') &&
+                    !label.endsWith('-') &&
+                    label.all { it.isLetterOrDigit() || it == '-' }
+            }
+        }
+
+        fun parseIpv4Cidr(raw: String): Ipv4Cidr? {
+            val cleaned = normalize(raw)
+            val parts = cleaned.split('/')
+            if (parts.size != 2) return null
+            val prefix = parts[1].toIntOrNull() ?: return null
+            if (prefix !in 0..32) return null
+            return if (isIpv4Literal(parts[0])) Ipv4Cidr(parts[0], prefix) else null
+        }
+
+        fun parseIpv6Cidr(raw: String): Pair<String, Int>? {
+            val cleaned = normalize(raw)
+            val parts = cleaned.split('/')
+            if (parts.size != 2) return null
+            val prefix = parts[1].toIntOrNull() ?: return null
+            if (prefix !in 0..128) return null
+            return if (isIpv6Literal(parts[0])) parts[0] to prefix else null
+        }
+
+        private fun isIpv4Literal(ip: String): Boolean {
+            val parts = ip.split('.')
+            if (parts.size != 4) return false
+            return parts.all { p -> p.toIntOrNull()?.let { it in 0..255 } == true }
+        }
+
+        private fun isIpv6Literal(ip: String): Boolean =
+            ip.contains(':') &&
+                !ip.contains(' ') &&
+                runCatching { java.net.InetAddress.getByName(ip) is java.net.Inet6Address }.getOrDefault(false)
+
+        /**
          * Detects RFC1918, CGNAT, loopback, and link-local IPv4 addresses.
          */
         fun isPrivateIPv4(address: String): Boolean {

@@ -395,6 +395,7 @@ fun SettingsScreen(
         SettingsSection(title = "PRIVACY & SECURITY", isDark = isDark) {
             IconToggleRow(
                 title = "Kill Switch",
+                subtitle = "For a true OS-level kill switch, enable Block connections without VPN in Android settings",
                 icon = Icons.Rounded.Lock,
                 topColor = Color(0xFFFF6961),
                 bottomColor = Color(0xFFFF3B30),
@@ -402,12 +403,33 @@ fun SettingsScreen(
                 isDark = isDark,
                 onCheckedChange = onSetKillSwitch,
             )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent(android.provider.Settings.ACTION_VPN_SETTINGS),
+                            )
+                        }
+                    }
+                    .padding(start = 60.dp, end = 16.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Open Android Always-on VPN Settings",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = OnePalette.teal(isDark),
+                )
+            }
             HorizontalDivider(
                 color = OnePalette.dividerColor(isDark),
                 modifier = Modifier.padding(start = 60.dp),
             )
             IconToggleRow(
                 title = "Post-Quantum Keys",
+                subtitle = "Applies to Cloudflare WARP MASQUE routes (Tor uses onion encryption)",
                 icon = Icons.Rounded.EnhancedEncryption,
                 topColor = Color(0xFF7D7AFF),
                 bottomColor = Color(0xFF5957D6),

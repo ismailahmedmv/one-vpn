@@ -34,6 +34,18 @@ const (
 	socksTunDialTimeout              = 30 * time.Second
 	socksTunDNSMaxBytes              = 4096
 	socksTunMaxInflight              = 512
+
+	socksTunDoHTimeout      = 8 * time.Second // per endpoint, tried in order
+	socksTunDoHMaxActive    = 32
+	socksTunDoHMaxQueued    = 256
+	socksTunDoHMaxWaiters   = 16
+	socksTunDNSCacheEntries = 512
+	socksTunDNSDefaultTTL   = 60
+	socksTunDNSMaxTTL       = 300
+
+	socksTunRelayIdle    = 5 * time.Minute
+	socksTunRelayRefresh = 15 * time.Second
+	socksTunRelayBufSize = 16 * 1024
 )
 
 var socksTunDoHEndpoints = []string{
@@ -167,14 +179,17 @@ func startSocksTun(
 		Timeout: socksTunDialTimeout,
 		Transport: &http.Transport{
 			DialContext: func(dialCtx context.Context, _ string, addr string) (net.Conn, error) {
-				return dialSOCKS5(dialCtx, socksAddr, addr)
+				boundedCtx, boundedCancel := context.WithTimeout(dialCtx, socksTunDialTimeout)
+				defer boundedCancel()
+				return dialSOCKS5(boundedCtx, socksAddr, addr)
 			},
-			ForceAttemptHTTP2:   false,
+			ForceAttemptHTTP2:   true,
 			MaxIdleConns:        8,
 			IdleConnTimeout:     45 * time.Second,
 			TLSHandshakeTimeout: 25 * time.Second,
 		},
 	}
+	dnsResolver := newSocksDNSResolver(dohClient)
 
 	fwd := tcp.NewForwarder(netStack, 0, socksTunMaxInflight, func(r *tcp.ForwarderRequest) {
 		id := r.ID()
@@ -274,16 +289,19 @@ func startSocksTun(
 				}
 				queryCopy := make([]byte, n)
 				copy(queryCopy, pkt)
-				dnsWire := queryCopy[ipHdrLen+8:]
-				go func() {
-					respWire, err := resolveDoHOverClient(ctx, dohClient, dnsWire)
-					if err != nil || len(respWire) == 0 {
-						return
-					}
+				dnsResolver.handle(ctx, queryCopy[ipHdrLen+8:], func(respWire []byte) {
 					if replyPkt := buildUDPDNSResponse(queryCopy, respWire); len(replyPkt) > 0 {
 						writeSafe(replyPkt)
 					}
-				}()
+				})
+				continue
+			}
+
+			// Reject non-DNS UDP (e.g. QUIC) so clients fall back to TCP immediately.
+			if reply, isUDP := buildUDPPortUnreachable(pkt); isUDP {
+				if len(reply) > 0 {
+					writeSafe(reply)
+				}
 				continue
 			}
 
@@ -317,7 +335,7 @@ func resolveDoHOverClient(ctx context.Context, client *http.Client, queryWire []
 	}
 	var lastErr error
 	for _, endpoint := range socksTunDoHEndpoints {
-		reqCtx, cancel := context.WithTimeout(ctx, socksTunDialTimeout)
+		reqCtx, cancel := context.WithTimeout(ctx, socksTunDoHTimeout)
 		req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, endpoint, bytes.NewReader(queryWire))
 		if err != nil {
 			cancel()
@@ -351,14 +369,74 @@ func resolveDoHOverClient(ctx context.Context, client *http.Client, queryWire []
 	return nil, lastErr
 }
 
+var socksRelayBufPool = sync.Pool{
+	New: func() any {
+		b := make([]byte, socksTunRelayBufSize)
+		return &b
+	},
+}
+
+// socksRelayIdle shares one idle deadline across both conns, so a one-way
+// transfer does not time out its silent direction.
+type socksRelayIdle struct {
+	mu      sync.Mutex
+	a, b    net.Conn
+	last    time.Time
+	aborted bool
+}
+
+func (r *socksRelayIdle) touch() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	now := time.Now()
+	if r.aborted || now.Sub(r.last) < socksTunRelayRefresh {
+		return
+	}
+	r.last = now
+	_ = r.a.SetDeadline(now.Add(socksTunRelayIdle))
+	_ = r.b.SetDeadline(now.Add(socksTunRelayIdle))
+}
+
+func (r *socksRelayIdle) abort() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.aborted = true
+	past := time.Unix(1, 0)
+	_ = r.a.SetDeadline(past)
+	_ = r.b.SetDeadline(past)
+}
+
 func relayBidirectional(a, b net.Conn) {
+	idle := &socksRelayIdle{a: a, b: b}
+	idle.touch()
+
 	var wg sync.WaitGroup
 	wg.Add(2)
 	copySide := func(dst, src net.Conn) {
 		defer wg.Done()
-		_, _ = io.Copy(dst, src)
-		if cw, ok := dst.(interface{ CloseWrite() error }); ok {
-			_ = cw.CloseWrite()
+		bufPtr := socksRelayBufPool.Get().(*[]byte)
+		defer socksRelayBufPool.Put(bufPtr)
+		buf := *bufPtr
+		for {
+			n, readErr := src.Read(buf)
+			if n > 0 {
+				idle.touch()
+				if _, err := dst.Write(buf[:n]); err != nil {
+					idle.abort()
+					return
+				}
+				idle.touch()
+			}
+			if errors.Is(readErr, io.EOF) {
+				if cw, ok := dst.(interface{ CloseWrite() error }); ok {
+					_ = cw.CloseWrite()
+				}
+				return
+			}
+			if readErr != nil {
+				idle.abort()
+				return
+			}
 		}
 	}
 	go copySide(b, a)
@@ -512,4 +590,381 @@ func buildUDPDNSResponse(queryPkt, dnsResp []byte) []byte {
 		binary.BigEndian.PutUint16(respUDP[6:8], udpChecksumIPv6(resp[8:24], resp[24:40], resp[40:totalLen]))
 	}
 	return resp
+}
+
+type socksDNSCacheEntry struct {
+	wire    []byte
+	stored  time.Time
+	expires time.Time
+}
+
+type socksDNSWaiter struct {
+	query []byte
+	qEnd  int
+	reply func([]byte)
+}
+
+type socksDNSCall struct {
+	key     string
+	wire    []byte
+	waiters []socksDNSWaiter
+}
+
+// socksDNSResolver provides caching, in-flight dedup and bounded DoH concurrency.
+type socksDNSResolver struct {
+	client   *http.Client
+	mu       sync.Mutex
+	cache    map[string]socksDNSCacheEntry
+	inflight map[string]*socksDNSCall
+	queue    []*socksDNSCall
+	active   int
+}
+
+func newSocksDNSResolver(client *http.Client) *socksDNSResolver {
+	return &socksDNSResolver{
+		client:   client,
+		cache:    make(map[string]socksDNSCacheEntry),
+		inflight: make(map[string]*socksDNSCall),
+	}
+}
+
+func (r *socksDNSResolver) handle(ctx context.Context, query []byte, reply func([]byte)) {
+	key, qEnd, ok := socksDNSQuestionKey(query)
+	if !ok {
+		reply(buildDNSServfail(query))
+		return
+	}
+
+	now := time.Now()
+	r.mu.Lock()
+	if entry, hit := r.cache[key]; hit {
+		if now.Before(entry.expires) {
+			r.mu.Unlock()
+			age := uint32(now.Sub(entry.stored) / time.Second)
+			reply(adaptDNSResponse(entry.wire, query, qEnd, age))
+			return
+		}
+		delete(r.cache, key)
+	}
+
+	waiter := socksDNSWaiter{query: query, qEnd: qEnd, reply: reply}
+	if call, dup := r.inflight[key]; dup {
+		if len(call.waiters) < socksTunDoHMaxWaiters {
+			call.waiters = append(call.waiters, waiter)
+		}
+		r.mu.Unlock()
+		return
+	}
+	if r.active >= socksTunDoHMaxActive && len(r.queue) >= socksTunDoHMaxQueued {
+		r.mu.Unlock()
+		reply(buildDNSServfail(query))
+		return
+	}
+
+	wire := append([]byte(nil), query...)
+	wire[0], wire[1] = 0, 0
+	call := &socksDNSCall{key: key, wire: wire, waiters: []socksDNSWaiter{waiter}}
+	r.inflight[key] = call
+	if r.active < socksTunDoHMaxActive {
+		r.active++
+		go r.run(ctx, call)
+	} else {
+		r.queue = append(r.queue, call)
+	}
+	r.mu.Unlock()
+}
+
+func (r *socksDNSResolver) run(ctx context.Context, call *socksDNSCall) {
+	for call != nil {
+		wire, err := resolveDoHOverClient(ctx, r.client, call.wire)
+		if err == nil {
+			if key, _, ok := socksDNSQuestionKey(wire); !ok || key != call.key {
+				err = errors.New("DoH response question mismatch")
+			}
+		}
+
+		r.mu.Lock()
+		delete(r.inflight, call.key)
+		if err == nil {
+			r.storeLocked(call.key, wire)
+		}
+		var next *socksDNSCall
+		if len(r.queue) > 0 && ctx.Err() == nil {
+			next = r.queue[0]
+			r.queue[0] = nil
+			r.queue = r.queue[1:]
+		} else {
+			r.active--
+		}
+		r.mu.Unlock()
+
+		if ctx.Err() == nil {
+			for _, w := range call.waiters {
+				if err != nil {
+					w.reply(buildDNSServfail(w.query))
+				} else {
+					w.reply(adaptDNSResponse(wire, w.query, w.qEnd, 0))
+				}
+			}
+		}
+		call = next
+	}
+}
+
+func (r *socksDNSResolver) storeLocked(key string, wire []byte) {
+	_, qEnd, ok := socksDNSQuestionKey(wire)
+	if !ok || wire[2]&0x02 != 0 {
+		return
+	}
+	if rcode := wire[3] & 0x0f; rcode != 0 && rcode != 3 {
+		return
+	}
+
+	ttl := uint32(socksTunDNSMaxTTL)
+	hasAnswer := false
+	if !socksDNSWalkTTLs(wire, qEnd, func(answer bool, ttlOff int) {
+		if answer {
+			hasAnswer = true
+			ttl = min(ttl, binary.BigEndian.Uint32(wire[ttlOff:ttlOff+4]))
+		}
+	}) {
+		return
+	}
+	if !hasAnswer {
+		ttl = socksTunDNSDefaultTTL
+	}
+	if ttl == 0 {
+		return
+	}
+
+	now := time.Now()
+	if _, exists := r.cache[key]; !exists && len(r.cache) >= socksTunDNSCacheEntries {
+		var victim string
+		var earliest time.Time
+		for k, e := range r.cache {
+			if earliest.IsZero() || e.expires.Before(earliest) {
+				victim, earliest = k, e.expires
+			}
+		}
+		delete(r.cache, victim)
+	}
+	r.cache[key] = socksDNSCacheEntry{
+		wire:    wire,
+		stored:  now,
+		expires: now.Add(time.Duration(ttl) * time.Second),
+	}
+}
+
+func socksDNSQuestionKey(msg []byte) (string, int, bool) {
+	if len(msg) < 12 || binary.BigEndian.Uint16(msg[4:6]) != 1 {
+		return "", 0, false
+	}
+	off := 12
+	for {
+		if off >= len(msg) {
+			return "", 0, false
+		}
+		l := int(msg[off])
+		off++
+		if l == 0 {
+			break
+		}
+		if l > 63 || off+l > len(msg) || off+l-12 > 254 {
+			return "", 0, false
+		}
+		off += l
+	}
+	nameEnd, qEnd := off, off+4
+	if qEnd > len(msg) {
+		return "", 0, false
+	}
+	key := append([]byte(nil), msg[12:qEnd]...)
+	for i := 0; i < nameEnd-12; i++ {
+		if key[i] >= 'A' && key[i] <= 'Z' {
+			key[i] += 'a' - 'A'
+		}
+	}
+	return string(key), qEnd, true
+}
+
+func socksDNSSkipName(msg []byte, off int) (int, bool) {
+	for off < len(msg) {
+		l := int(msg[off])
+		switch {
+		case l == 0:
+			return off + 1, true
+		case l&0xc0 == 0xc0:
+			return off + 2, off+2 <= len(msg)
+		case l > 63:
+			return 0, false
+		}
+		off += 1 + l
+	}
+	return 0, false
+}
+
+func socksDNSWalkTTLs(msg []byte, off int, visit func(answer bool, ttlOff int)) bool {
+	answers := int(binary.BigEndian.Uint16(msg[6:8]))
+	total := answers + int(binary.BigEndian.Uint16(msg[8:10])) + int(binary.BigEndian.Uint16(msg[10:12]))
+	for i := 0; i < total; i++ {
+		fixed, ok := socksDNSSkipName(msg, off)
+		if !ok || fixed+10 > len(msg) {
+			return false
+		}
+		next := fixed + 10 + int(binary.BigEndian.Uint16(msg[fixed+8:fixed+10]))
+		if next > len(msg) {
+			return false
+		}
+		if binary.BigEndian.Uint16(msg[fixed:fixed+2]) != 41 {
+			visit(i < answers, fixed+4)
+		}
+		off = next
+	}
+	return true
+}
+
+func adaptDNSResponse(wire, query []byte, qEnd int, age uint32) []byte {
+	if qEnd < 12 || len(wire) < qEnd || len(query) < qEnd {
+		return buildDNSServfail(query)
+	}
+	resp := append([]byte(nil), wire...)
+	copy(resp[0:2], query[0:2])
+	resp[2] = (resp[2] &^ 0x01) | (query[2] & 0x01)
+	copy(resp[12:qEnd], query[12:qEnd])
+	if age > 0 {
+		socksDNSWalkTTLs(resp, qEnd, func(_ bool, ttlOff int) {
+			field := resp[ttlOff : ttlOff+4]
+			ttl := binary.BigEndian.Uint32(field)
+			binary.BigEndian.PutUint32(field, ttl-min(ttl, age))
+		})
+	}
+	return resp
+}
+
+func buildDNSServfail(query []byte) []byte {
+	if len(query) < 12 {
+		return nil
+	}
+	end := 12
+	_, qEnd, ok := socksDNSQuestionKey(query)
+	if ok {
+		end = qEnd
+	}
+	resp := make([]byte, end)
+	copy(resp[0:2], query[0:2])
+	resp[2] = 0x80 | (query[2] & 0x79)
+	resp[3] = 0x82 | (query[3] & 0x10)
+	if ok {
+		resp[5] = 1
+		copy(resp[12:], query[12:qEnd])
+	}
+	return resp
+}
+
+func socksICMPChecksum(sum uint32, data []byte) uint16 {
+	for len(data) >= 2 {
+		sum += uint32(data[0])<<8 | uint32(data[1])
+		data = data[2:]
+	}
+	if len(data) == 1 {
+		sum += uint32(data[0]) << 8
+	}
+	for sum>>16 != 0 {
+		sum = (sum & 0xffff) + (sum >> 16)
+	}
+	return ^uint16(sum)
+}
+
+func buildUDPPortUnreachable(pkt []byte) ([]byte, bool) {
+	if len(pkt) < 1 {
+		return nil, false
+	}
+	switch pkt[0] >> 4 {
+	case 4:
+		return buildUDPUnreachableV4(pkt)
+	case 6:
+		return buildUDPUnreachableV6(pkt)
+	}
+	return nil, false
+}
+
+func buildUDPUnreachableV4(pkt []byte) ([]byte, bool) {
+	if len(pkt) < 20 || pkt[9] != 17 {
+		return nil, false
+	}
+	ihl := int(pkt[0]&0x0f) * 4
+	if ihl < 20 || len(pkt) < ihl+8 {
+		return nil, true
+	}
+	if binary.BigEndian.Uint16(pkt[6:8])&0x1fff != 0 {
+		return nil, true
+	}
+	if pkt[12] == 0 || pkt[12] >= 224 || pkt[16] == 0 || pkt[16] >= 224 {
+		return nil, true
+	}
+
+	quote := pkt[:min(len(pkt), 576-28)]
+	resp := make([]byte, 28+len(quote))
+	resp[0] = 0x45
+	binary.BigEndian.PutUint16(resp[2:4], uint16(len(resp)))
+	resp[8] = 64
+	resp[9] = 1
+	copy(resp[12:16], pkt[16:20])
+	copy(resp[16:20], pkt[12:16])
+	binary.BigEndian.PutUint16(resp[10:12], socksICMPChecksum(0, resp[:20]))
+	resp[20] = 3
+	resp[21] = 3
+	copy(resp[28:], quote)
+	binary.BigEndian.PutUint16(resp[22:24], socksICMPChecksum(0, resp[20:]))
+	return resp, true
+}
+
+func buildUDPUnreachableV6(pkt []byte) ([]byte, bool) {
+	if len(pkt) < 40 {
+		return nil, false
+	}
+	next, off := pkt[6], 40
+	for next != 17 {
+		if len(pkt) < off+8 {
+			return nil, false
+		}
+		switch next {
+		case 0, 43, 60:
+			next, off = pkt[off], off+(int(pkt[off+1])+1)*8
+		case 44:
+			if binary.BigEndian.Uint16(pkt[off+2:off+4])&0xfff8 != 0 {
+				return nil, pkt[off] == 17
+			}
+			next, off = pkt[off], off+8
+		default:
+			return nil, false
+		}
+	}
+	if len(pkt) < off+8 {
+		return nil, true
+	}
+	src, dst := pkt[8:24], pkt[24:40]
+	if src[0] == 0xff || dst[0] == 0xff || net.IP(src).IsUnspecified() {
+		return nil, true
+	}
+
+	quote := pkt[:min(len(pkt), 1280-48)]
+	icmpLen := 8 + len(quote)
+	resp := make([]byte, 40+icmpLen)
+	resp[0] = 0x60
+	binary.BigEndian.PutUint16(resp[4:6], uint16(icmpLen))
+	resp[6] = 58
+	resp[7] = 64
+	copy(resp[8:24], dst)
+	copy(resp[24:40], src)
+	resp[40] = 1
+	resp[41] = 4
+	copy(resp[48:], quote)
+
+	pseudo := uint32(icmpLen) + 58
+	for i := 8; i < 40; i += 2 {
+		pseudo += uint32(binary.BigEndian.Uint16(resp[i : i+2]))
+	}
+	binary.BigEndian.PutUint16(resp[42:44], socksICMPChecksum(pseudo, resp[40:]))
+	return resp, true
 }

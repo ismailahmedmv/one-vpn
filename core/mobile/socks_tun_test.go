@@ -164,3 +164,88 @@ func TestSocksTunnelLifecycle(t *testing.T) {
 		t.Fatal("expected SocksTunnel stopped")
 	}
 }
+
+func TestBuildDNSServfailAndCache(t *testing.T) {
+	query := []byte{
+		0xab, 0xcd, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+		0x07, 'e', 'x', 'a', 'm', 'p', 'l', 'e', 0x03, 'c', 'o', 'm', 0x00, 0x00, 0x01, 0x00, 0x01,
+	}
+	sf := buildDNSServfail(query)
+	if len(sf) < 12 {
+		t.Fatalf("SERVFAIL too short: %d", len(sf))
+	}
+	if sf[0] != 0xab || sf[1] != 0xcd {
+		t.Fatalf("SERVFAIL ID mismatch")
+	}
+	if sf[3]&0x0f != 2 {
+		t.Fatalf("expected RCODE=2 (SERVFAIL), got %d", sf[3]&0x0f)
+	}
+
+	resolver := newSocksDNSResolver(nil)
+	key, qEnd, ok := socksDNSQuestionKey(query)
+	if !ok {
+		t.Fatal("expected valid question key")
+	}
+	resp := append([]byte(nil), query...)
+	resp[2] = 0x81
+	resp[3] = 0x80
+	resp[7] = 1
+	// Answer: pointer to name (0xc00c), type A, class IN, TTL 120, rdlen 4, 93.184.216.34
+	resp = append(resp, 0xc0, 0x0c, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x78, 0x00, 0x04, 93, 184, 216, 34)
+	resolver.mu.Lock()
+	resolver.storeLocked(key, resp)
+	resolver.mu.Unlock()
+
+	var got []byte
+	resolver.handle(context.Background(), query, func(b []byte) { got = b })
+	if len(got) != len(resp) || got[0] != 0xab || got[1] != 0xcd {
+		t.Fatalf("expected cached DNS reply with matching ID")
+	}
+	if qEnd <= 12 {
+		t.Fatalf("unexpected qEnd %d", qEnd)
+	}
+}
+
+func TestBuildUDPPortUnreachableV4AndV6(t *testing.T) {
+	// IPv4 UDP packet to 1.1.1.1:443 (QUIC)
+	p4 := make([]byte, 20+8+4)
+	p4[0] = 0x45
+	binary.BigEndian.PutUint16(p4[2:4], uint16(len(p4)))
+	p4[9] = 17
+	copy(p4[12:16], []byte{10, 8, 0, 2})
+	copy(p4[16:20], []byte{1, 1, 1, 1})
+	binary.BigEndian.PutUint16(p4[20:22], 45000)
+	binary.BigEndian.PutUint16(p4[22:24], 443)
+	binary.BigEndian.PutUint16(p4[24:26], 12)
+
+	icmp4, isUDP := buildUDPPortUnreachable(p4)
+	if !isUDP || len(icmp4) < 28 {
+		t.Fatalf("expected ICMPv4 unreachable reply, isUDP=%v len=%d", isUDP, len(icmp4))
+	}
+	if icmp4[9] != 1 || icmp4[20] != 3 || icmp4[21] != 3 {
+		t.Fatalf("unexpected ICMPv4 header: proto=%d type=%d code=%d", icmp4[9], icmp4[20], icmp4[21])
+	}
+	if socksICMPChecksum(0, icmp4[:20]) != 0 || socksICMPChecksum(0, icmp4[20:]) != 0 {
+		t.Fatalf("ICMPv4 checksum invalid")
+	}
+
+	// IPv6 UDP packet to 2606:4700:4700::1111:443 (QUIC)
+	p6 := make([]byte, 40+8+4)
+	p6[0] = 0x60
+	binary.BigEndian.PutUint16(p6[4:6], 12)
+	p6[6] = 17
+	p6[7] = 64
+	copy(p6[8:24], net.ParseIP("fd00:1::2").To16())
+	copy(p6[24:40], net.ParseIP("2606:4700:4700::1111").To16())
+	binary.BigEndian.PutUint16(p6[40:42], 45000)
+	binary.BigEndian.PutUint16(p6[42:44], 443)
+	binary.BigEndian.PutUint16(p6[44:46], 12)
+
+	icmp6, isUDP6 := buildUDPPortUnreachable(p6)
+	if !isUDP6 || len(icmp6) < 48 {
+		t.Fatalf("expected ICMPv6 unreachable reply, isUDP=%v len=%d", isUDP6, len(icmp6))
+	}
+	if icmp6[6] != 58 || icmp6[40] != 1 || icmp6[41] != 4 {
+		t.Fatalf("unexpected ICMPv6 header: next=%d type=%d code=%d", icmp6[6], icmp6[40], icmp6[41])
+	}
+}

@@ -90,7 +90,8 @@ data class SettingsSnapshot(
     val regionalDirectBypass: Boolean,
     val lanBypass: Boolean,
     val trustedWifiPause: Boolean,
-    val selectedAppPackages: Set<String>,
+    val excludedAppPackages: Set<String> = emptySet(),
+    val includedAppPackages: Set<String> = emptySet(),
     val customRules: List<String>,
     val tlsFragmentation: Boolean,
     val autoHotSwap: Boolean,
@@ -100,9 +101,14 @@ data class SettingsSnapshot(
     val blockAds: Boolean,
     val blockTrackers: Boolean,
     val biometricLock: Boolean,
+    val hasSeenTrustCard: Boolean = false,
     val anonymousId: String,
     val customProfiles: List<ImportedProfile>,
 ) {
+    /** Active mode's app list; switching modes preserves both lists separately. */
+    val selectedAppPackages: Set<String>
+        get() = if (splitMode == SplitTunnelMode.EXCLUDE) excludedAppPackages else includedAppPackages
+
     val isFullMaskActive: Boolean
         get() = tunnelMode == TunnelMode.FULL_TUNNEL && routingProfile == RoutingProfile.FULL_MASK
 
@@ -202,12 +208,22 @@ class AppSettings(
         packageName in current.selectedAppPackages
 
     fun toggleAppPackage(packageName: String) {
-        val updated = current.selectedAppPackages.toMutableSet()
-        if (!updated.add(packageName)) {
-            updated.remove(packageName)
+        if (current.splitMode == SplitTunnelMode.EXCLUDE) {
+            val updated = current.excludedAppPackages.toMutableSet()
+            if (!updated.add(packageName)) updated.remove(packageName)
+            store.putStringSet(KEY_EXCLUDED_APP_PACKAGES, updated)
+            update { it.copy(excludedAppPackages = updated) }
+        } else {
+            val updated = current.includedAppPackages.toMutableSet()
+            if (!updated.add(packageName)) updated.remove(packageName)
+            store.putStringSet(KEY_INCLUDED_APP_PACKAGES, updated)
+            update { it.copy(includedAppPackages = updated) }
         }
-        store.putStringSet(KEY_SELECTED_APP_PACKAGES, updated)
-        update { it.copy(selectedAppPackages = updated) }
+    }
+
+    fun setHasSeenTrustCard(seen: Boolean) {
+        store.putBoolean(KEY_HAS_SEEN_TRUST_CARD, seen)
+        update { it.copy(hasSeenTrustCard = seen) }
     }
 
     fun addCustomRule(rule: String) {
@@ -346,7 +362,8 @@ class AppSettings(
             regionalDirectBypass = store.getBoolean(KEY_REGIONAL_DIRECT_BYPASS, false),
             lanBypass = store.getBoolean(KEY_LAN_BYPASS, true),
             trustedWifiPause = store.getBoolean(KEY_TRUSTED_WIFI_PAUSE, false),
-            selectedAppPackages = store.getStringSet(KEY_SELECTED_APP_PACKAGES) ?: emptySet(),
+            excludedAppPackages = store.getStringSet(KEY_EXCLUDED_APP_PACKAGES) ?: emptySet(),
+            includedAppPackages = store.getStringSet(KEY_INCLUDED_APP_PACKAGES) ?: emptySet(),
             customRules = customRules,
             tlsFragmentation = store.getBoolean(KEY_TLS_FRAGMENTATION, true),
             autoHotSwap = store.getBoolean(KEY_AUTO_HOT_SWAP, true),
@@ -356,6 +373,7 @@ class AppSettings(
             blockAds = store.getBoolean(KEY_BLOCK_ADS, false),
             blockTrackers = store.getBoolean(KEY_BLOCK_TRACKERS, false),
             biometricLock = store.getBoolean(KEY_BIOMETRIC_LOCK, false),
+            hasSeenTrustCard = store.getBoolean(KEY_HAS_SEEN_TRUST_CARD, false),
             anonymousId = anonymousId,
             customProfiles = customProfiles,
         )
@@ -377,7 +395,9 @@ class AppSettings(
         private const val KEY_REGIONAL_DIRECT_BYPASS = "regionalDirectBypass"
         private const val KEY_LAN_BYPASS = "lanBypass"
         private const val KEY_TRUSTED_WIFI_PAUSE = "trustedWifiPause"
-        private const val KEY_SELECTED_APP_PACKAGES = "selectedAppPackages"
+        private const val KEY_EXCLUDED_APP_PACKAGES = "excludedAppPackages"
+        private const val KEY_INCLUDED_APP_PACKAGES = "includedAppPackages"
+        private const val KEY_HAS_SEEN_TRUST_CARD = "hasSeenTrustCard"
         private const val KEY_CUSTOM_RULES = "customRules"
         private const val KEY_TLS_FRAGMENTATION = "tlsFragmentation"
         private const val KEY_AUTO_HOT_SWAP = "autoHotSwap"

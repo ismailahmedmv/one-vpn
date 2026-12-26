@@ -216,7 +216,7 @@ struct SettingsView: View {
                     Text("Optional DNS-level filters adapted from One Browser (compact lists for low memory). HTTPS upgrades, pop-up blocking, and link tracker stripping (utm_, fbclid) run at the browser layer in One Browser and the planned browser extension.")
                 }
 
-                Section("Privacy & Security") {
+                Section {
                     iconToggle(
                         "Kill Switch",
                         systemName: "shield.slash.fill",
@@ -242,7 +242,7 @@ struct SettingsView: View {
                                 Text("Traffic Padding")
                                 Text(
                                     isFullMaskActive
-                                        ? "Active automatically in Full Mask (~20–100%+ extra data)"
+                                        ? "Active automatically on WARP Full Mask (~20–100%+ extra data)"
                                         : "Adds dummy packets to hide timing (~20–100%+ extra data)"
                                 )
                                 .font(.caption)
@@ -259,6 +259,10 @@ struct SettingsView: View {
                         bottom: Color(red: 0.16, green: 0.71, blue: 0.30),
                         isOn: $settings.faceIDLock
                     )
+                } header: {
+                    Text("Privacy & Security")
+                } footer: {
+                    Text("On Tor routes, iOS relaxes includeAllNetworks (with enforceRoutes enabled) so Tor circuits can refresh. Post-Quantum Keys and Traffic Padding apply to Cloudflare WARP MASQUE routes; Tor uses multi-hop onion encryption.")
                 }
 
                 Section("Advanced") {

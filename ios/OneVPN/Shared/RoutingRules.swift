@@ -112,6 +112,56 @@ final class RoutingRules {
         return host == suffix || host.hasSuffix("." + suffix)
     }
 
+    /// Validates a domain name, IPv4/IPv6 literal, or IPv4/IPv6 CIDR string.
+    static func isValidRule(_ raw: String) -> Bool {
+        let cleaned = normalize(raw)
+        guard !cleaned.isEmpty else { return false }
+        if parseIPv4CIDR(cleaned) != nil || parseIPv6CIDR(cleaned) != nil {
+            return true
+        }
+        var addr4 = in_addr()
+        if inet_pton(AF_INET, cleaned, &addr4) == 1 { return true }
+        var addr6 = in6_addr()
+        if inet_pton(AF_INET6, cleaned, &addr6) == 1 { return true }
+        guard cleaned.contains("."), !cleaned.contains(" "), !cleaned.contains("/") else {
+            return false
+        }
+        let labels = cleaned.split(separator: ".", omittingEmptySubsequences: false)
+        return labels.allSatisfy { label in
+            !label.isEmpty &&
+            label.count <= 63 &&
+            !label.hasPrefix("-") &&
+            !label.hasSuffix("-") &&
+            label.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" }
+        }
+    }
+
+    static func parseIPv4CIDR(_ raw: String) -> (address: String, subnetMask: String)? {
+        let cleaned = normalize(raw)
+        let parts = cleaned.split(separator: "/")
+        guard parts.count == 2, let prefix = Int(parts[1]), (0...32).contains(prefix) else {
+            return nil
+        }
+        let ip = String(parts[0])
+        var addr = in_addr()
+        guard inet_pton(AF_INET, ip, &addr) == 1 else { return nil }
+        let maskInt: UInt32 = prefix == 0 ? 0 : (UInt32.max << (32 - prefix))
+        let mask = "\((maskInt >> 24) & 0xFF).\((maskInt >> 16) & 0xFF).\((maskInt >> 8) & 0xFF).\(maskInt & 0xFF)"
+        return (ip, mask)
+    }
+
+    static func parseIPv6CIDR(_ raw: String) -> (address: String, prefixLength: Int)? {
+        let cleaned = normalize(raw)
+        let parts = cleaned.split(separator: "/")
+        guard parts.count == 2, let prefix = Int(parts[1]), (0...128).contains(prefix) else {
+            return nil
+        }
+        let ip = String(parts[0])
+        var addr = in6_addr()
+        guard inet_pton(AF_INET6, ip, &addr) == 1 else { return nil }
+        return (ip, prefix)
+    }
+
     /// Detects RFC1918, CGNAT, loopback, and link-local IPv4 addresses.
     static func isPrivateIPv4(_ address: String) -> Bool {
         let octets = address.split(separator: ".").compactMap { Int($0) }

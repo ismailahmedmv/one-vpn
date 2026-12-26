@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -56,6 +57,7 @@ fun OneVpnRoot(
     val activeStop by OneVpnRuntime.activeStop.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var selectedTab by rememberSaveable { mutableStateOf(OneTab.HOME) }
+    var pendingTrustStop by remember { mutableStateOf<MasterStop?>(null) }
     val isDark = settings.theme == AppTheme.DARK
 
     OneVpnTheme(appTheme = settings.theme) {
@@ -97,7 +99,13 @@ fun OneVpnRoot(
                         connectionState = connectionState,
                         currentStop = activeStop,
                         isDark = isDark,
-                        onSelectStop = onSelectMasterStop,
+                        onSelectStop = { stop ->
+                            if (stop != MasterStop.OFF && !settings.hasSeenTrustCard) {
+                                pendingTrustStop = stop
+                            } else {
+                                onSelectMasterStop(stop)
+                            }
+                        },
                         onOpenServers = { selectedTab = OneTab.SERVERS },
                         onOpenSplit = { selectedTab = OneTab.SPLIT },
                     )
@@ -167,5 +175,36 @@ fun OneVpnRoot(
                 }
             }
         }
+    }
+
+    pendingTrustStop?.let { stop ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pendingTrustStop = null },
+            title = { Text("How One VPN Routes Your Traffic") },
+            text = {
+                Text(
+                    "• Fast (Cloudflare WARP): Nearest Cloudflare edge; hides traffic from ISP/Wi-Fi (location not selectable).\n" +
+                        "• Private / Countries (Arti Tor): Multi-hop volunteer relays; masks country IP, slower, some sites show CAPTCHAs.\n" +
+                        "• My Servers (BYO): Strictly uses your imported WireGuard server.\n\n" +
+                        "One VPN never uses public scraped proxies.",
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        appSettings.setHasSeenTrustCard(true)
+                        pendingTrustStop = null
+                        onSelectMasterStop(stop)
+                    },
+                ) {
+                    Text("Got It & Connect")
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { pendingTrustStop = null }) {
+                    Text("Cancel")
+                }
+            },
+        )
     }
 }

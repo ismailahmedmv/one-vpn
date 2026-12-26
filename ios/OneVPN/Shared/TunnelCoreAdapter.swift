@@ -114,6 +114,8 @@ struct TunnelCoreConfig: Sendable, Equatable {
     let exitCountry: String
     let useTor: Bool
     let isCustomProfile: Bool
+    let splitMode: String
+    let customRules: [String]
 
     static func fromProviderConfiguration(_ config: [String: Any]) -> TunnelCoreConfig {
         let tunnelMode = (config["tunnelMode"] as? String) ?? "full-tunnel"
@@ -127,6 +129,8 @@ struct TunnelCoreConfig: Sendable, Equatable {
         let explicitUseTor = (config["useTor"] as? Bool) ?? false
         let effectiveUseTor = !rawCountry.isEmpty || explicitUseTor
         let isCustomProfile = (config["isCustomProfile"] as? Bool) ?? false
+        let splitMode = (config["splitMode"] as? String) ?? "exclude"
+        let customRules = (config["customRules"] as? [String]) ?? []
 
         return TunnelCoreConfig(
             tunnelMode: tunnelMode,
@@ -145,7 +149,9 @@ struct TunnelCoreConfig: Sendable, Equatable {
             rawCustomConfig: normalizedRaw,
             exitCountry: rawCountry,
             useTor: effectiveUseTor,
-            isCustomProfile: isCustomProfile
+            isCustomProfile: isCustomProfile,
+            splitMode: splitMode,
+            customRules: customRules
         )
     }
 }

@@ -28,6 +28,9 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertTrue(settings.splitApps.isEmpty)
         XCTAssertTrue(settings.selectedAppIDs.isEmpty)
         XCTAssertTrue(settings.customRules.isEmpty)
+        XCTAssertTrue(RoutingRules.isValidRule("example.com"))
+        XCTAssertTrue(RoutingRules.isValidRule("192.168.1.0/24"))
+        XCTAssertFalse(RoutingRules.isValidRule("bad domain!"))
         XCTAssertEqual(settings.anonymousID.split(separator: " ").count, 4)
     }
 
