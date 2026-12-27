@@ -120,6 +120,7 @@ type Daemon struct {
 	savingDisabled    bool
 	saveFailed        bool
 	storageWarning    string
+	directEpoch       uint64 // bumped when direct traffic stops being allowed
 	controlAddrActual string
 	proxyAddrActual   string
 
@@ -129,6 +130,7 @@ type Daemon struct {
 
 	connsMu     sync.Mutex
 	activeConns map[net.Conn]struct{}
+	directConns map[net.Conn]struct{} // direct upstreams not covered by a bypass rule
 
 	stopCh   chan struct{}
 	stopOnce sync.Once
@@ -219,6 +221,7 @@ func New(opts Options) (*Daemon, error) {
 		cfg:          config.Default(),
 		anonymousID:  anonID,
 		activeConns:  make(map[net.Conn]struct{}),
+		directConns:  make(map[net.Conn]struct{}),
 		stopCh:       make(chan struct{}),
 		tunnelWanted: opts.RequireTunnel,
 	}
@@ -380,12 +383,15 @@ func (d *Daemon) SetMode(ctx context.Context, mode config.MasterMode) (StatusRes
 
 		d.mu.Lock()
 		d.tunnelWanted = true
+		d.directEpoch++
 		d.cfg.TunnelMode = config.TunnelModeFull
 		d.cfg.RoutingProfile = profile
 		d.dnsConnectedSince = nil
 		cfgClone := d.cfg.Clone()
 		supported := d.supportedProtocolsLocked(cfgClone.ServerID)
 		d.mu.Unlock()
+		// Before connecting, so they also close when the tunnel fails to start.
+		d.closeDirectConns()
 
 		if _, _, err := d.controller.Connect(ctx, cfgClone, supported); err != nil {
 			return StatusResponse{}, err
@@ -528,6 +534,9 @@ func (d *Daemon) applySettings(patch SettingsPatch) (config.MasterMode, error) {
 	}
 	if patch.KillSwitch != nil {
 		d.cfg.KillSwitch = *patch.KillSwitch
+		if d.cfg.KillSwitch {
+			d.directEpoch++
+		}
 	}
 	if patch.PostQuantum != nil {
 		d.cfg.PostQuantum = *patch.PostQuantum
@@ -586,6 +595,9 @@ func (d *Daemon) applySettings(patch SettingsPatch) (config.MasterMode, error) {
 	activeMode := d.mode
 	d.mu.Unlock()
 
+	if patch.KillSwitch != nil && *patch.KillSwitch {
+		d.closeDirectConns()
+	}
 	if needReconnect && (activeMode == config.ModeSpeed || activeMode == config.ModeMask) {
 		return activeMode, nil
 	}

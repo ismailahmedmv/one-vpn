@@ -283,3 +283,21 @@ func TestLeakSavedKillSwitchOffAndFailedStart(t *testing.T) {
 		})
 	}
 }
+
+func TestLeakFailedStartClosesOpenDirectConnections(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	writeState(t, dir, `{"version": 1, "settings": {"killSwitch": false, "lanBypass": false}}`)
+	d := newStoredDaemon(t, dir)
+	startTestDaemon(t, d)
+	conn, br := openTunnel(t, d, newEchoTarget(t))
+	if !echoes(conn, br) {
+		t.Fatal("Off with the kill switch off should connect directly")
+	}
+	if _, err := d.SetMode(ctx, config.ModeSpeed); err == nil {
+		t.Fatal("expected the start to fail without an engine")
+	}
+	if echoes(conn, br) {
+		t.Fatal("a direct connection stayed open after Full Speed was selected")
+	}
+}
