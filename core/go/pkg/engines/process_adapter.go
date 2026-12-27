@@ -34,6 +34,7 @@ type ProcessAdapter struct {
 
 	mu         sync.Mutex
 	cmd        *exec.Cmd
+	exited     chan struct{} // closed when cmd exits
 	socksAddr  string
 	tempConfig string
 	running    bool
@@ -106,9 +107,15 @@ func (a *ProcessAdapter) Start(ctx context.Context, cfg config.TunnelConfig, pro
 		return nil, fmt.Errorf("start engine %s: %w", a.spec.Name, err)
 	}
 
+	exited := make(chan struct{})
+	go func() {
+		_ = cmd.Wait()
+		close(exited)
+	}()
+
 	if err := waitForLoopbackTCP(ctx, socksAddr); err != nil {
 		_ = cmd.Process.Kill()
-		_, _ = cmd.Process.Wait()
+		<-exited
 		if tempFile != "" {
 			_ = os.Remove(tempFile)
 		}
@@ -117,6 +124,7 @@ func (a *ProcessAdapter) Start(ctx context.Context, cfg config.TunnelConfig, pro
 
 	a.mu.Lock()
 	a.cmd = cmd
+	a.exited = exited
 	a.socksAddr = socksAddr
 	a.tempConfig = tempFile
 	a.running = true
@@ -136,8 +144,10 @@ func (a *ProcessAdapter) Start(ctx context.Context, cfg config.TunnelConfig, pro
 func (a *ProcessAdapter) Stop(_ context.Context) error {
 	a.mu.Lock()
 	cmd := a.cmd
+	exited := a.exited
 	tempFile := a.tempConfig
 	a.cmd = nil
+	a.exited = nil
 	a.tempConfig = ""
 	a.socksAddr = ""
 	a.running = false
@@ -148,7 +158,7 @@ func (a *ProcessAdapter) Stop(_ context.Context) error {
 		if err := cmd.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
 			firstErr = err
 		}
-		_, _ = cmd.Process.Wait()
+		<-exited
 	}
 	if tempFile != "" {
 		_ = os.Remove(tempFile)
@@ -156,15 +166,31 @@ func (a *ProcessAdapter) Stop(_ context.Context) error {
 	return firstErr
 }
 
+// Alive reports whether the engine process is still running.
+func (a *ProcessAdapter) Alive() bool {
+	a.mu.Lock()
+	running, exited := a.running, a.exited
+	a.mu.Unlock()
+	if !running {
+		return false
+	}
+	select {
+	case <-exited:
+		return false
+	default:
+		return true
+	}
+}
+
 func (a *ProcessAdapter) DialContext(ctx context.Context, network, address string) (net.Conn, error) {
 	if !strings.HasPrefix(network, "tcp") {
 		return nil, fmt.Errorf("engine %s supports tcp tunneling via SOCKS5, got %s", a.spec.Name, network)
 	}
 	a.mu.Lock()
-	running := a.running
 	addr := a.socksAddr
 	a.mu.Unlock()
-	if !running || addr == "" {
+	// Another program can take a dead engine's port, so never dial it.
+	if !a.Alive() || addr == "" {
 		return nil, fmt.Errorf("engine %s is not running", a.spec.Name)
 	}
 	return DialSOCKS5(ctx, addr, address)
