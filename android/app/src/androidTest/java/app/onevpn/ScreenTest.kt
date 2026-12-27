@@ -7,10 +7,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
-import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import app.onevpn.data.SettingsSnapshot
 import app.onevpn.model.AppTheme
 import app.onevpn.model.ConnectionState
 import app.onevpn.model.DNSProvider
@@ -23,6 +23,7 @@ import com.google.android.apps.common.testing.accessibility.framework.Accessibil
 import com.google.android.apps.common.testing.accessibility.framework.Parameters
 import com.google.android.apps.common.testing.accessibility.framework.uielement.AccessibilityHierarchyAndroid
 import com.google.android.apps.common.testing.accessibility.framework.utils.contrast.BitmapImage
+import java.io.ByteArrayOutputStream
 import java.util.Locale
 import org.junit.After
 import org.junit.Assert.assertFalse
@@ -76,34 +77,38 @@ class ScreenTest {
                 settings.setTheme(theme)
                 openApp()
                 val look = "${theme.name.lowercase()}-font$fontScale"
-                problems += checkWhileScrolling("home-$look")
+                try {
+                    problems += checkWhileScrolling("home-$look")
 
-                openTab("Servers")
-                expand("Trouble connecting?")
-                expand("My own server")
-                scrollToTop()
-                problems += checkWhileScrolling("servers-$look")
-                scrollToTop()
-                find(By.desc("Import config")).click()
-                find(By.textStartsWith("Paste text instead")).click()
-                problems += check("import-$look")
-                device.pressBack()
-                device.wait(Until.gone(By.text("Import server config")), WAIT)
+                    openTab("Servers")
+                    expand("Trouble connecting?")
+                    expand("My own server")
+                    scrollToTop()
+                    problems += checkWhileScrolling("servers-$look")
+                    scrollToTop()
+                    find(By.desc("Import config")).click()
+                    find(By.textStartsWith("Paste text instead")).click()
+                    problems += check("import-$look")
+                    device.pressBack()
+                    device.wait(Until.gone(By.text("Import server config")), WAIT)
 
-                openTab("Apps")
-                expand("Advanced")
-                scrollToTop()
-                problems += checkWhileScrolling("apps-$look")
-                scrollToTop()
-                scrollTo(By.textStartsWith("Add App")).click()
-                find(By.text("Done"))
-                problems += check("app-picker-$look")
-                find(By.text("Done")).click()
+                    openTab("Apps")
+                    expand("Advanced")
+                    scrollToTop()
+                    problems += checkWhileScrolling("apps-$look")
+                    scrollToTop()
+                    scrollTo(By.textStartsWith("Add App")).click()
+                    find(By.text("Done"))
+                    problems += check("app-picker-$look")
+                    find(By.text("Done")).click()
 
-                openTab("Settings")
-                expand("Advanced settings")
-                scrollToTop()
-                problems += checkWhileScrolling("settings-$look")
+                    openTab("Settings")
+                    expand("Advanced settings")
+                    scrollToTop()
+                    problems += checkWhileScrolling("settings-$look")
+                } catch (e: AssertionError) {
+                    problems += "$look: ${e.message}"
+                }
                 scenario?.close()
             }
         }
@@ -158,20 +163,21 @@ class ScreenTest {
         openTab("Settings")
         expand("Advanced settings")
         val before = settings.current
-        for (title in listOf(
-            "Block ads & pop-ups", "Block trackers & analytics", "Help connect on restricted networks",
-            "Reconnect on network change", "Future-proof encryption", "Hide traffic patterns", "App-level kill switch",
-        )) {
+        val toggles = listOf<Pair<String, (SettingsSnapshot) -> Boolean>>(
+            "Block ads & pop-ups" to { it.blockAds },
+            "Block trackers & analytics" to { it.blockTrackers },
+            "Help connect on restricted networks" to { it.tlsFragmentation },
+            "Reconnect on network change" to { it.autoHotSwap },
+            "Future-proof encryption" to { it.postQuantum },
+            "Hide traffic patterns" to { it.trafficPadding },
+            "App-level kill switch" to { it.killSwitch },
+        )
+        for ((title, value) in toggles) {
             scrollTo(By.textStartsWith(title)).click()
+            waitUntil(title) { value(settings.current) != value(before) }
         }
         scrollTo(By.textStartsWith(DNSProvider.QUAD9.displayName)).click()
-        waitUntil("every setting changed") {
-            val now = settings.current
-            now.blockAds != before.blockAds && now.blockTrackers != before.blockTrackers &&
-                now.tlsFragmentation != before.tlsFragmentation && now.autoHotSwap != before.autoHotSwap &&
-                now.postQuantum != before.postQuantum && now.trafficPadding != before.trafficPadding &&
-                now.killSwitch != before.killSwitch && now.dnsProvider == DNSProvider.QUAD9
-        }
+        waitUntil("Quad9") { settings.current.dnsProvider == DNSProvider.QUAD9 }
         scrollToTop()
         scrollTo(By.text("New ID")).click()
         waitUntil("a new ID") { settings.current.anonymousId != before.anonymousId }
@@ -212,9 +218,11 @@ class ScreenTest {
         try {
             settings.setBiometricLock(true)
             scenario = ActivityScenario.launch(MainActivity::class.java)
-            // Android's own unlock prompt is in front of the app.
-            Thread.sleep(2_000)
-            device.pressBack()
+            // Android's own unlock prompt is in front of the app, and its keyboard in front of that.
+            for (attempt in 1..3) {
+                if (device.wait(Until.hasObject(By.text("One VPN Locked")), 3_000) == true) break
+                device.pressBack()
+            }
             find(By.text("One VPN Locked"))
             check("locked")
             assertNull("The locked app must not take taps", device.findObject(By.textStartsWith("Servers")))
@@ -250,36 +258,50 @@ class ScreenTest {
     }
 
     private fun find(selector: BySelector, wait: Long = WAIT): UiObject2 =
-        device.wait(Until.findObject(selector), wait) ?: throw AssertionError("Not on the screen: $selector")
+        device.wait(Until.findObject(selector), wait) ?: throw notFound(selector)
 
     private fun scrollTo(selector: BySelector): UiObject2 {
         settle()
-        for (direction in listOf(Direction.DOWN, Direction.UP)) {
-            repeat(25) {
+        for (down in listOf(true, false)) {
+            for (page in 1..40) {
                 device.findObject(selector)?.let { return it }
-                val area = scrollArea() ?: return@repeat
-                area.scroll(direction, 0.5f)
+                if (!scroll(down)) break
             }
         }
-        throw AssertionError("Not found by scrolling: $selector")
+        throw notFound(selector)
     }
 
     private fun scrollToTop() {
-        repeat(25) { if (scrollArea()?.scroll(Direction.UP, 0.9f) != true) return }
+        repeat(40) { if (!scroll(down = false)) return }
     }
 
-    private fun scrollArea(): UiObject2? =
-        device.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() * it.visibleBounds.width() }
-            ?.apply { setGestureMarginPercentage(0.15f) }
+    /** Drags without a fling, near the edge where no control catches it. False at the end of the page. */
+    private fun scroll(down: Boolean): Boolean {
+        val area = device.findObjects(By.scrollable(true))
+            .maxByOrNull { it.visibleBounds.height() * it.visibleBounds.width() }?.visibleBounds ?: return false
+        val before = screenContents()
+        val x = area.left + area.width() / 25
+        val low = area.top + area.height() * 3 / 4
+        val high = area.top + area.height() / 4
+        device.swipe(x, if (down) low else high, x, if (down) high else low, 60)
+        settle()
+        return screenContents() != before
+    }
+
+    private fun screenContents(): String =
+        ByteArrayOutputStream().also { device.dumpWindowHierarchy(it) }.toString()
+
+    private fun notFound(selector: BySelector): AssertionError {
+        val texts = device.findObjects(By.pkg(app.packageName)).mapNotNull { it.text ?: it.contentDescription }
+        shell("screencap -p $SCREENSHOTS/not-found-${System.currentTimeMillis()}.png")
+        return AssertionError("Not found: $selector. On the screen (${device.currentPackageName}): $texts")
+    }
 
     private fun checkWhileScrolling(name: String): List<String> {
         val problems = mutableListOf<String>()
         for (page in 1..12) {
             problems += check("$name-$page")
-            if (scrollArea()?.scroll(Direction.DOWN, 0.8f) != true) {
-                problems += check("$name-end")
-                break
-            }
+            if (!scroll(down = true)) break
         }
         return problems
     }
