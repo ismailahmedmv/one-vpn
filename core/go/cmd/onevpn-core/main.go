@@ -47,7 +47,6 @@ func main() {
 	d, err := daemon.New(daemon.Options{
 		ControlAddr: *controlAddr,
 		ProxyAddr:   *proxyAddr,
-		InitialMode: initialMode,
 		ServeUI:     *showUI,
 		UIDir:       *uiDir,
 		Registry:    registry,
@@ -65,12 +64,27 @@ func main() {
 		os.Exit(1)
 	}
 
+	// A failed tunnel must not stop the companion: the proxy keeps refusing
+	// traffic and the console can show why. Exiting would free the proxy port,
+	// and apps that skip a dead proxy would then connect directly.
+	activeMode := initialMode
+	if initialMode != config.ModeOff {
+		if _, err := d.SetMode(ctx, initialMode); err != nil {
+			activeMode = config.ModeOff
+			fmt.Fprintf(os.Stderr, "onevpn-core: could not start %s mode: %v\n", initialMode, err)
+			fmt.Fprintln(os.Stderr, "onevpn-core: not connected; proxy traffic is blocked while the kill switch is on")
+		}
+	}
+
 	engineNames := make([]string, 0, len(discovered))
 	for _, info := range discovered {
 		engineNames = append(engineNames, fmt.Sprintf("%s (%s)", info.Name, info.License))
 	}
+	if len(engineNames) == 0 {
+		engineNames = append(engineNames, "none installed (Full Speed and Full Mask need one)")
+	}
 	fmt.Printf("One VPN Core %s started\n", daemon.Version)
-	fmt.Printf("  Mode:        %s\n", initialMode)
+	fmt.Printf("  Mode:        %s\n", activeMode)
 	fmt.Printf("  Engines:     %s\n", strings.Join(engineNames, ", "))
 	fmt.Printf("  Proxy:       http://%s (HTTP CONNECT + SOCKS5)\n", d.ProxyAddr())
 	fmt.Printf("  Control API: http://%s/api/status\n", d.ControlAddr())

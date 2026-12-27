@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/ismailahmedmv/one-vpn/core/go/pkg/config"
-	"github.com/ismailahmedmv/one-vpn/core/go/pkg/failover"
 	"github.com/ismailahmedmv/one-vpn/core/go/pkg/routing"
 )
 
@@ -159,10 +158,7 @@ func (d *Daemon) dialTarget(ctx context.Context, targetAddr string, bypass bool)
 	sess := d.controller.ActiveSession()
 	adapter := d.controller.ActiveAdapter()
 	if adapter != nil {
-		// Session and adapter are read separately, so also check the adapter type
-		// in case a mode change happened between the two reads.
-		_, direct := adapter.(*failover.DirectFallbackAdapter)
-		if !d.tunnelUsable(sess) || (direct && !d.opts.AllowDirectFallback) {
+		if !tunnelUsable(sess) {
 			return nil, errNoTunnel
 		}
 		d.proxiedCount.Add(1)

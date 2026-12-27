@@ -219,66 +219,6 @@ func (r *Registry) List() []AdapterInfo {
 	return out
 }
 
-// DirectFallbackAdapter is a zero-dependency MIT stdlib adapter used when no
-// native external tunnel binary (usque/IPtProxy/Xray-core) is linked into the
-// host process yet. Sessions are marked Simulated=true to keep status honest.
-type DirectFallbackAdapter struct {
-	dialer *net.Dialer
-}
-
-// NewDirectFallbackAdapter creates the default stdlib fallback adapter.
-func NewDirectFallbackAdapter() *DirectFallbackAdapter {
-	return &DirectFallbackAdapter{
-		dialer: &net.Dialer{
-			Timeout:   10 * time.Second,
-			KeepAlive: 30 * time.Second,
-		},
-	}
-}
-
-func (a *DirectFallbackAdapter) Info() AdapterInfo {
-	return AdapterInfo{
-		Name:    "direct-fallback",
-		License: "MIT",
-		Protocols: []config.Protocol{
-			config.ProtocolAutoStealth,
-			config.ProtocolMASQUE,
-			config.ProtocolTorWebTunnel,
-			config.ProtocolTorSnowflake,
-			config.ProtocolVLESSReality,
-			config.ProtocolVLESSXHTTPCDN,
-			config.ProtocolHysteria2,
-			config.ProtocolWireGuard,
-			config.ProtocolOpenVPN,
-		},
-		Available: true,
-	}
-}
-
-func (a *DirectFallbackAdapter) Supports(proto config.Protocol) bool {
-	return proto.Valid()
-}
-
-func (a *DirectFallbackAdapter) Start(_ context.Context, cfg config.TunnelConfig, proto config.Protocol) (*Session, error) {
-	return &Session{
-		Protocol:       proto,
-		AdapterName:    "direct-fallback",
-		AdapterLicense: "MIT",
-		Simulated:      true,
-		StartedAt:      time.Now().UTC(),
-		TrafficPadding: cfg.EffectiveTrafficPadding(),
-		MultiHop:       cfg.EffectiveMultiHop(),
-	}, nil
-}
-
-func (a *DirectFallbackAdapter) Stop(_ context.Context) error {
-	return nil
-}
-
-func (a *DirectFallbackAdapter) DialContext(ctx context.Context, network, address string) (net.Conn, error) {
-	return a.dialer.DialContext(ctx, network, address)
-}
-
 // Controller manages protocol failover and ensures only a single active
 // transport adapter runs per session (respecting tight memory budgets).
 type Controller struct {

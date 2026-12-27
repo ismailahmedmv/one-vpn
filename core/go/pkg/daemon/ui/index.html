@@ -968,9 +968,7 @@
         activeRouteId: "auto-stealth-cn",
         activeRouteName: "Automatic",
         activeRouteSubtitle: "Zero-Server · Full Speed / Full Mask",
-        adapterName: "direct-fallback",
-        adapterLicense: "MIT",
-        simulated: true,
+        simulated: false,
         proxyAddr: "127.0.0.1:10808",
         controlAddr: "127.0.0.1:10809",
         effectiveTrafficPadding: false,
@@ -1029,6 +1027,8 @@
       const apiBase = window.location.protocol === "http:" ? "" : "http://127.0.0.1:10809";
       let currentStatus = JSON.parse(JSON.stringify(FALLBACK_STATUS));
       let daemonOnline = false;
+      let everOnline = false;
+      let modeError = "";
       let dragging = false;
       let dragStop = 0;
 
@@ -1122,7 +1122,7 @@
         $("offlineBanner").classList.toggle("show", !daemonOnline);
 
         // Hero Arc + Midpoint Shield colors across all 4 modes
-        const isActive = mode !== "off";
+        const isActive = mode !== "off" && !!status.connected;
         const arcFlow = $("arcFlow");
         const relayPulse = $("relayPulse");
         const relayDot = $("relayDot");
@@ -1143,16 +1143,20 @@
         midCheck.style.display = isActive ? "block" : "none";
 
         $("heroLed").style.background = isActive ? meta.color : "var(--label-3)";
-        $("heroTitle").textContent = meta.title;
-        if (isActive) {
-          const simLabel = status.simulated ? " · Fallback Engine" : "";
+        const dropped = mode !== "off" && !isActive;
+        $("heroTitle").textContent = dropped ? "Not Connected" : meta.title;
+        if (dropped) {
+          $("heroSubtitle").textContent = daemonOnline
+            ? "The tunnel is down. One VPN is blocking traffic sent to its proxy."
+            : "One VPN Core stopped. Your traffic is not protected.";
+        } else if (isActive) {
           $("heroSubtitle").textContent =
             (status.activeRouteName || "Automatic") + " · " +
-            (status.activeProtocol || "auto-stealth") + simLabel;
+            (status.activeProtocol || "auto-stealth");
         } else {
           $("heroSubtitle").textContent = "Slide or click below to choose Off, DNS, Full Speed, or Full Mask";
         }
-        $("stopHint").textContent = meta.hint;
+        $("stopHint").textContent = modeError || meta.hint;
         $("relayLabel").textContent = mode === "dns" ? "DoH" : (status.activeRouteName || "Relay").slice(0, 12);
 
         // Summary cards & stats
@@ -1178,8 +1182,6 @@
         $("statFilterMeta").textContent = "One Browser filters: " + (filterParts.length ? filterParts.join(" + ") : "Off");
 
         // Zero-server routes
-        const serversList = $("serversList");
-        clearEl(serversList);
         const serversList = $("serversList");
         const torExitList = $("torExitList");
         clearEl(serversList);
@@ -1388,14 +1390,23 @@
           if (!res.ok) throw new Error("HTTP " + res.status);
           const data = await res.json();
           daemonOnline = true;
+          everOnline = true;
           render(data);
         } catch (_) {
+          // Never keep showing protection after the core stops answering.
+          const lost = daemonOnline;
           daemonOnline = false;
-          render(currentStatus);
+          render(lost ? Object.assign({}, currentStatus, { connected: false }) : currentStatus);
         }
       }
 
       async function setMode(mode) {
+        modeError = "";
+        if (!daemonOnline && everOnline) {
+          modeError = "Could not connect: One VPN Core is not running.";
+          render(currentStatus);
+          return;
+        }
         if (!daemonOnline) {
           const copy = JSON.parse(JSON.stringify(currentStatus));
           copy.mode = mode;
@@ -1413,9 +1424,15 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ mode: mode })
           });
-          if (res.ok) {
-            render(await res.json());
+          const data = await res.json();
+          if (!res.ok) {
+            modeError = /no registered tunnel adapter/.test(data.error || "")
+              ? "Could not connect: no installed tunnel engine supports this route."
+              : "Could not connect: " + (data.error || "the tunnel did not start") + ".";
+            fetchStatus();
+            return;
           }
+          render(data);
         } catch (_) {
           fetchStatus();
         }
