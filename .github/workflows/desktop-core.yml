@@ -1,28 +1,17 @@
 name: Desktop Core build
 
 # Uses standard free GitHub-hosted runners across Linux, Windows, and macOS.
+# Runs from builds.yml on every change, or by hand.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "core/**"
-      - "desktop/**"
-      - "tools/**"
-      - ".github/workflows/desktop-core.yml"
-  pull_request:
-    branches: [main]
-    paths:
-      - "core/**"
-      - "desktop/**"
-      - "tools/**"
-      - ".github/workflows/desktop-core.yml"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A called workflow gets its caller's name, so the prefix keeps each group separate.
+  group: desktop-core-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
