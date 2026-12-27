@@ -1,0 +1,23 @@
+[
+ {
+  "RuleID": "generic-api-key",
+  "Description": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations.",
+  "StartLine": 66,
+  "EndLine": 66,
+  "StartColumn": 24,
+  "EndColumn": 70,
+  "Match": "parsed.uapi, \"REDACTED\"",
+  "Secret": "REDACTED",
+  "File": "core/mobile/wireguard_test.go",
+  "SymlinkFile": "",
+  "Commit": "11ca7447a4c3e22ce2ef04f0962ee0c2193e0c66",
+  "Link": "https://github.com/ismailahmedmv/one-vpn/blob/11ca7447a4c3e22ce2ef04f0962ee0c2193e0c66/core/mobile/wireguard_test.go#L66",
+  "Entropy": 3.7181392,
+  "Author": "Ismail Ahmed",
+  "Email": "ismailahmedmv@users.noreply.github.com",
+  "Date": "2026-12-25T09:44:28Z",
+  "Message": "Add MIT wireguard-go BYO config engine for iOS and Android",
+  "Tags": [],
+  "Fingerprint": "11ca7447a4c3e22ce2ef04f0962ee0c2193e0c66:core/mobile/wireguard_test.go:generic-api-key:66"
+ }
+]

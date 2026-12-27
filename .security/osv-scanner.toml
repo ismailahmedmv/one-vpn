@@ -1,0 +1,362 @@
+# Accepted OSV-Scanner baseline findings (pre-existing Go 1.22 stdlib in core/go/go.mod).
+# Only NEW findings not listed here block CI.
+
+[[IgnoredVulns]]
+id = "GO-2025-3503"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2025-3563"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2025-3750"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2025-3751"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2025-3849"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2025-3956"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2025-4006"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2025-4007"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2025-4008"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2025-4009"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2025-4010"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2025-4011"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2025-4012"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2025-4013"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2025-4014"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2025-4015"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2025-4155"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2025-4175"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-4337"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-4340"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-4341"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-4342"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-4403"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-4601"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-4602"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-4603"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-4864"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-4865"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-4869"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-4870"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-4918"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-4946"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-4947"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-4970"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-4971"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-4976"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-4977"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-4980"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-4981"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-4982"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-4986"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-5026"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-5037"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-5038"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-5039"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-5856"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-5972"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-6088"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-6089"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-6090"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-6091"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-6218"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-6599"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-6600"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-6603"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-6604"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-6605"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-6607"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-6608"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-6609"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-6610"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-6611"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-6612"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-6613"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-6617"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-6809"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-6859"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-7037"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-7039"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-7049"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-7051"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"
+
+[[IgnoredVulns]]
+id = "GO-2026-7052"
+ignoreUntil = 2027-06-30
+reason = "Pre-existing core/go go 1.22 stdlib baseline; core/go builds on Go stable in CI"

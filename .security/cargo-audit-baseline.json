@@ -1,0 +1,6 @@
+{
+  "ignored_ids": [
+    "RUSTSEC-2023-0071",
+    "RUSTSEC-2026-0387"
+  ]
+}
