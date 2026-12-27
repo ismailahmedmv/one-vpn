@@ -9,12 +9,17 @@ on:
         description: "Git ref or tag for Diniboy1123/usque (MIT)"
         required: false
         default: "main"
+  workflow_call:
+    inputs:
+      usque_ref:
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: build-engines-${{ github.ref }}
+  group: build-engines-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

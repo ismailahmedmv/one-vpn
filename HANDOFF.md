@@ -41,6 +41,7 @@ cmp -s desktop/ui/index.html core/go/pkg/daemon/ui/index.html
     - **Settings → Verify Connection** trace checker (`https://1.1.1.1/cdn-cgi/trace`).
     - Default **System** appearance (`ce32dc9`).
   - Commit `01152c5` disabled **Regional Direct** bypass by default across all platforms (include in the next iOS build bump).
+- **Releases:** `.github/workflows/release-all.yml` (**Release**) or `./tools/release.sh testers` does the whole test release. Read `docs/releasing.md` first. It calls the CI workflows, so a new test workflow needs a `workflow_call` trigger, its own concurrency prefix, and a job listed under `gate`.
 - **CI & On-Demand E2E Workflows:**
   - Use free GitHub-hosted runners only (`ubuntu-latest`, `windows-latest`, `macos-15`, `xcode-27`). Note that `xcode-27` handles one job smoothly at a time; concurrent Apple jobs can hit the 15-minute queue timeout.
   - `.github/workflows/e2e-emulator.yml` (`workflow_dispatch`):

@@ -17,12 +17,22 @@ on:
       - "tools/**"
       - ".github/workflows/desktop-core.yml"
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: "Release version to stamp before building"
+        type: string
+        default: ""
+      build_number:
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A called workflow gets its caller's name, so the prefix keeps each group separate.
+  group: desktop-core-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -56,6 +66,14 @@ jobs:
         working-directory: core/go
     steps:
       - uses: actions/checkout@v4
+
+      - name: Stamp the release version
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        working-directory: .
+        run: python3 tools/bump_version.py --version "$VERSION" --build "$BUILD_NUMBER"
 
       - uses: actions/setup-go@v5
         with:
