@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - "macos/**"
+      - "tools/*mac_icon*"
       - "ios/OneVPN/Shared/**"
       - "ios/OneVPN/Settings/**"
       - "ios/OneVPN/VPN/ServerCatalog.swift"
@@ -16,6 +17,7 @@ on:
     branches: [main]
     paths:
       - "macos/**"
+      - "tools/*mac_icon*"
       - "ios/OneVPN/Shared/**"
       - "ios/OneVPN/Settings/**"
       - "ios/OneVPN/VPN/ServerCatalog.swift"
@@ -36,6 +38,9 @@ jobs:
     runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
+
+      - name: Check every Mac icon size
+        run: python3 tools/build_mac_icon.py --check
 
       - uses: actions/setup-go@v5
         with:
@@ -89,8 +94,20 @@ jobs:
             -project OneVPNMac.xcodeproj \
             -scheme OneVPNMac \
             -destination "platform=macOS" \
+            -derivedDataPath "$RUNNER_TEMP/mac-build" \
             -parallel-testing-enabled NO \
             -only-testing:OneVPNMacTests \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY=""
+
+      - name: Draw the icon of the built app
+        run: |
+          swift tools/render_mac_icon.swift \
+            "$RUNNER_TEMP/mac-build/Build/Products/Debug/OneVPNMac.app" "$RUNNER_TEMP/mac-icon.png"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-icon
+          path: ${{ runner.temp }}/mac-icon.png
+          retention-days: 7
