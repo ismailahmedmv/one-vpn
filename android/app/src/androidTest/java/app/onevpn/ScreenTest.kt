@@ -135,6 +135,7 @@ class ScreenTest {
             Triple("speed", connected("Automatic", MasterStop.FULL_SPEED), MasterStop.FULL_SPEED),
             Triple("mask", connected("United Kingdom", MasterStop.FULL_MASK), MasterStop.FULL_MASK),
             Triple("error", ConnectionState.Error("The network did not answer."), MasterStop.OFF),
+            Triple("blocked", ConnectionState.Error("The network did not answer.", blocksInternet = true), MasterStop.FULL_SPEED),
         )
         val problems = mutableListOf<String>()
         for (theme in AppTheme.entries) {
