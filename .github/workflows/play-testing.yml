@@ -1,10 +1,13 @@
 name: Google Play Internal Testing
 
 # Manual workflow ONLY on GitHub's free standard ubuntu-latest runner.
-# Runs unit tests first, checks that versionCode is higher than Google Play's newest bundle,
-# builds a signed .aab with the existing upload key, and uploads ONLY to the internal testing track.
-# Secrets live exclusively in the protected "play-testing" GitHub environment (main branch only):
-#   - PLAY_SERVICE_ACCOUNT_JSON   (existing play-publisher@one-vpn-app-2026 service account)
+# Checks that versionCode is higher than Google Play's newest bundle, runs unit tests before
+# building a signed .aab with the existing upload key, and uploads ONLY to the internal testing track.
+#
+# Google Play access uses Google Cloud Workload Identity Federation (short-lived token, no JSON key):
+#   play-publisher@one-vpn-app-2026.iam.gserviceaccount.com
+#
+# Upload-key secrets live exclusively in the protected "play-testing" GitHub environment (main branch only):
 #   - ANDROID_KEYSTORE_BASE64     (base64-encoded existing upload keystore)
 #   - ANDROID_KEYSTORE_PASSWORD
 #   - ANDROID_KEY_ALIAS
@@ -12,8 +15,7 @@ name: Google Play Internal Testing
 on:
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: play-testing
@@ -24,18 +26,19 @@ jobs:
     runs-on: ubuntu-latest
     environment: play-testing
     if: github.ref == 'refs/heads/main' && github.repository == 'ismailahmedmv/one-vpn'
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Verify required play-testing environment secrets
         shell: bash
         env:
-          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           required=(
-            PLAY_SERVICE_ACCOUNT_JSON
             ANDROID_KEYSTORE_BASE64
             ANDROID_KEYSTORE_PASSWORD
             ANDROID_KEY_ALIAS
@@ -51,24 +54,35 @@ jobs:
             echo "::error::Missing ${#missing[@]} required secret(s) in environment 'play-testing': ${missing[*]}"
             exit 1
           fi
-          echo "All 5 required secrets are present in environment 'play-testing'."
+          echo "All 4 required secrets are present in environment 'play-testing'."
 
       - uses: actions/checkout@v4
 
       - name: Validate shared routing lists
         run: python3 tools/build_routing_lists.py
 
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        id: gcp_auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/68072509701/locations/global/workloadIdentityPools/github-one-vpn/providers/github-play-testing
+          service_account: play-publisher@one-vpn-app-2026.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          access_token_lifetime: '3600s'
+          # Only the access_token output is used, so keep credentials out of the workspace and job env.
+          create_credentials_file: false
+          export_environment_variables: false
+
       - name: Check versionCode is higher than Google Play
         shell: bash
         env:
-          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          ACCESS_TOKEN: ${{ steps.gcp_auth.outputs.access_token }}
           PACKAGE_NAME: app.onevpn
         run: |
-          python3 -m pip install --quiet google-auth requests
           python3 - <<'PY'
-          import json, os, re, sys, requests
-          from google.oauth2 import service_account
-          from google.auth.transport.requests import Request
+          import json, os, re, sys
+          import urllib.error, urllib.request
 
           with open("android/app/build.gradle.kts", "r", encoding="utf-8") as f:
               text = f.read()
@@ -77,25 +91,34 @@ jobs:
               sys.exit("::error::Could not find versionCode in android/app/build.gradle.kts")
           local_code = int(m.group(1))
 
-          info = json.loads(os.environ["PLAY_SERVICE_ACCOUNT_JSON"])
-          creds = service_account.Credentials.from_service_account_info(
-              info, scopes=["https://www.googleapis.com/auth/androidpublisher"]
-          )
-          creds.refresh(Request())
-          headers = {"Authorization": f"Bearer {creds.token}"}
+          token = os.environ["ACCESS_TOKEN"]
           pkg = os.environ["PACKAGE_NAME"]
           base = f"https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{pkg}/edits"
 
-          create_resp = requests.post(base, headers=headers, json={}, timeout=30)
-          create_resp.raise_for_status()
-          edit_id = create_resp.json()["id"]
+          def call(method, url, payload=None):
+              headers = {"Authorization": f"Bearer {token}"}
+              data = None
+              if payload is not None:
+                  data = json.dumps(payload).encode("utf-8")
+                  headers["Content-Type"] = "application/json"
+              req = urllib.request.Request(url, data=data, headers=headers, method=method)
+              try:
+                  with urllib.request.urlopen(req, timeout=60) as resp:
+                      body = resp.read()
+              except urllib.error.HTTPError as e:
+                  print(e.read().decode("utf-8", "replace"), file=sys.stderr)
+                  raise
+              return json.loads(body) if body else {}
+
+          edit_id = call("POST", base, {})["id"]
           try:
-              bundles_resp = requests.get(f"{base}/{edit_id}/bundles", headers=headers, timeout=30)
-              bundles_resp.raise_for_status()
-              bundles = bundles_resp.json().get("bundles", [])
+              bundles = call("GET", f"{base}/{edit_id}/bundles").get("bundles", [])
               max_code = max((int(b["versionCode"]) for b in bundles), default=0)
           finally:
-              requests.delete(f"{base}/{edit_id}", headers=headers, timeout=30)
+              try:
+                  call("DELETE", f"{base}/{edit_id}")
+              except Exception as e:
+                  print(f"::warning::Could not delete temporary edit: {e}")
 
           print(f"Local versionCode={local_code}, newest Google Play versionCode={max_code}")
           if local_code <= max_code:
@@ -177,13 +200,90 @@ jobs:
         run: ./gradlew --no-daemon :app:bundleRelease
 
       - name: Upload AAB to Google Play Internal Testing
-        uses: r0adkll/upload-google-play@v1
-        with:
-          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: app.onevpn
-          releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
-          track: internal
-          status: completed
+        shell: bash
+        env:
+          ACCESS_TOKEN: ${{ steps.gcp_auth.outputs.access_token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          import urllib.error, urllib.request
+
+          PACKAGE = "app.onevpn"
+          TRACK = "internal"  # Internal testing ONLY. Never production.
+          AAB = "android/app/build/outputs/bundle/release/app-release.aab"
+
+          token = os.environ["ACCESS_TOKEN"]
+          host = "https://androidpublisher.googleapis.com"
+          base = f"{host}/androidpublisher/v3/applications/{PACKAGE}/edits"
+          upload_base = f"{host}/upload/androidpublisher/v3/applications/{PACKAGE}/edits"
+
+          def call(method, url, data=None, headers=None, timeout=60):
+              req = urllib.request.Request(
+                  url,
+                  data=data,
+                  headers={"Authorization": f"Bearer {token}", **(headers or {})},
+                  method=method,
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=timeout) as resp:
+                      body = resp.read()
+              except urllib.error.HTTPError as e:
+                  print(e.read().decode("utf-8", "replace"), file=sys.stderr)
+                  print(f"::error::Google Play API {method} failed with HTTP {e.code}")
+                  raise
+              return json.loads(body) if body else {}
+
+          def call_json(method, url, payload):
+              return call(
+                  method,
+                  url,
+                  data=json.dumps(payload).encode("utf-8"),
+                  headers={"Content-Type": "application/json"},
+              )
+
+          if not os.path.isfile(AAB):
+              sys.exit(f"::error::Signed bundle not found at {AAB}")
+          size = os.path.getsize(AAB)
+
+          edit_id = call_json("POST", base, {})["id"]
+          try:
+              print(f"Uploading {AAB} ({size} bytes)...")
+              with open(AAB, "rb") as f:
+                  bundle = call(
+                      "POST",
+                      f"{upload_base}/{edit_id}/bundles?uploadType=media",
+                      data=f,
+                      headers={
+                          "Content-Type": "application/octet-stream",
+                          "Content-Length": str(size),
+                      },
+                      timeout=600,
+                  )
+              version_code = int(bundle["versionCode"])
+              print(f"Uploaded bundle versionCode={version_code}")
+
+              call_json(
+                  "PUT",
+                  f"{base}/{edit_id}/tracks/{TRACK}",
+                  {
+                      "track": TRACK,
+                      "releases": [
+                          {"status": "completed", "versionCodes": [str(version_code)]}
+                      ],
+                  },
+              )
+
+              call("POST", f"{base}/{edit_id}:commit", data=b"", timeout=120)
+          except BaseException:
+              try:
+                  call("DELETE", f"{base}/{edit_id}")
+                  print("Deleted uncommitted Google Play edit.")
+              except Exception as e:
+                  print(f"::warning::Could not delete Google Play edit: {e}")
+              raise
+
+          print(f"Released versionCode={version_code} to the '{TRACK}' testing track.")
+          PY
 
       - name: Clean up temporary keystore
         if: always()
