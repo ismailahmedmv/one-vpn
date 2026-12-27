@@ -48,6 +48,9 @@ class OneVpnService : VpnService() {
 
     @Volatile
     private var coreAdapter: TunnelCoreAdapter? = null
+    /** True while [tunnelInterface] captures all traffic, not only DNS. */
+    @Volatile
+    private var tunnelCapturesAll = false
     private val startExecutor = Executors.newSingleThreadExecutor()
     private val teardownExecutor = Executors.newSingleThreadExecutor()
     private val startGeneration = AtomicInteger(0)
@@ -92,7 +95,8 @@ class OneVpnService : VpnService() {
                     snap.routingProfile.isFullMask -> MasterStop.FULL_MASK
                     else -> MasterStop.FULL_SPEED
                 }
-                startTunnel(restoredStop)
+                // Android restarted us, so the user was protected before.
+                startTunnel(restoredStop, resuming = true)
                 return START_STICKY
             }
         }
@@ -110,7 +114,8 @@ class OneVpnService : VpnService() {
         super.onDestroy()
     }
 
-    private fun startTunnel(stop: MasterStop) {
+    private fun startTunnel(stop: MasterStop, resuming: Boolean = false) {
+        reconfigureHandler.removeCallbacks(reconfigureRunnable)
         lastErrorMessage = null
         activeStop = stop
         val gen = startGeneration.incrementAndGet()
@@ -181,6 +186,7 @@ class OneVpnService : VpnService() {
             // #5 Keep the old tunnel alive until the replacement TUN is established.
             val previousAdapter = coreAdapter
             val previousTun = tunnelInterface
+            val wasProtected = resuming || (previousTun != null && tunnelCapturesAll)
             var installedNew = false
 
             try {
@@ -223,6 +229,7 @@ class OneVpnService : VpnService() {
                     return@execute
                 }
                 tunnelInterface = tun
+                tunnelCapturesAll = routeAllTraffic
                 installedNew = true
                 closeResources(previousAdapter, previousTun)
 
@@ -276,7 +283,8 @@ class OneVpnService : VpnService() {
                 )
                 adapter.start(coreConfig, rules).getOrThrow()
                 if (startGeneration.get() != gen) {
-                    closeTunnelResources()
+                    // A queued newer start replaces this interface without a gap.
+                    if (activeStop == null) closeTunnelResources()
                     return@execute
                 }
 
@@ -303,6 +311,28 @@ class OneVpnService : VpnService() {
                 OneVpnTileService.requestRefresh(this)
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to start VPN ($stop)", t)
+                if (startGeneration.get() != gen && activeStop != null) {
+                    // A queued newer start replaces this interface without a gap.
+                    return@execute
+                }
+                if (startGeneration.get() == gen &&
+                    KillSwitchPolicy.shouldBlock(snap.killSwitch, stop, wasProtected) &&
+                    holdBlockingInterface(snap, stop)
+                ) {
+                    if (startGeneration.get() != gen) {
+                        // Turned off meanwhile, so do not leave the block behind.
+                        if (activeStop == null) closeTunnelResources()
+                        return@execute
+                    }
+                    val reason = t.message?.ifBlank { null } ?: t.javaClass.simpleName
+                    val msg = "$reason\n${KillSwitchPolicy.BLOCKED_HINT}"
+                    lastErrorMessage = msg
+                    OneVpnRuntime.publish(ConnectionState.Error(msg, blocksInternet = true), stop)
+                    updateNotification(title = "Internet blocked", subtitle = KillSwitchPolicy.BLOCKED_HINT)
+                    OneVpnTileService.requestRefresh(this)
+                    reconfigureHandler.postDelayed(reconfigureRunnable, KillSwitchPolicy.RETRY_DELAY_MS)
+                    return@execute
+                }
                 if (installedNew) {
                     closeTunnelResources()
                 }
@@ -327,6 +357,26 @@ class OneVpnService : VpnService() {
         }
     }
 
+    /**
+     * Stops the engine but keeps an interface that captures all traffic. Nothing
+     * reads it, so packets are dropped instead of leaving with the real IP address.
+     */
+    private fun holdBlockingInterface(snap: SettingsSnapshot, stop: MasterStop): Boolean {
+        val adapter = coreAdapter
+        coreAdapter = null
+        runCatching { adapter?.stop() }
+        if (tunnelInterface != null && tunnelCapturesAll) return true
+
+        val narrow = tunnelInterface
+        val blocking = runCatching {
+            buildVpnInterface(snap, stop, routeAllTraffic = true, tunnelInfo = null, wgInfo = null).establish()
+        }.getOrNull() ?: return false
+        tunnelInterface = blocking
+        tunnelCapturesAll = true
+        runCatching { narrow?.close() }
+        return true
+    }
+
     private fun buildVpnInterface(
         snap: SettingsSnapshot,
         stop: MasterStop,
@@ -334,7 +384,6 @@ class OneVpnService : VpnService() {
         tunnelInfo: UsqueTunnelInfo?,
         wgInfo: WireGuardTunnelInfo?,
     ): Builder {
-        val enforceKillSwitch = routeAllTraffic && snap.killSwitch
         val ipv4Address = wgInfo?.ipv4?.substringBefore("/")?.ifBlank { null }
             ?: tunnelInfo?.ipv4?.substringBefore("/")?.ifBlank { "172.16.0.2" }
             ?: "10.8.0.2"

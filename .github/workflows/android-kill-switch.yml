@@ -1,0 +1,72 @@
+name: Android kill switch test
+
+# Checks on an emulator that no other app can go online after the VPN fails while
+# the kill switch is on. Uses a made-up WireGuard profile, so nothing is registered.
+# Uses the standard ubuntu-latest GitHub-hosted runner (free on public repos).
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "android/app/src/main/java/app/onevpn/vpn/**"
+      - "android/app/src/androidTest/**"
+      - "android/app/src/main/AndroidManifest.xml"
+      - "android/app/build.gradle.kts"
+      - ".github/workflows/android-kill-switch.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kill-switch-on-emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "stable"
+          cache: false
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the debug and test APKs
+        env:
+          GOTOOLCHAIN: auto
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          gomobile init
+          mkdir -p android/app/libs
+          cd core/mobile
+          go get -tool golang.org/x/mobile/cmd/gobind@latest
+          go mod tidy
+          gomobile bind -target=android/amd64 -androidapi 26 -o ../../android/app/libs/onevpn-core.aar .
+          cd ../../android
+          bash gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+
+      - name: Enable KVM group permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Fail the VPN on the emulator and check for leaks
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          profile: pixel_6
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash tools/e2e_android_kill_switch.sh
