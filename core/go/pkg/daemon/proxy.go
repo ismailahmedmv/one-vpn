@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/ismailahmedmv/one-vpn/core/go/pkg/config"
+	"github.com/ismailahmedmv/one-vpn/core/go/pkg/failover"
 	"github.com/ismailahmedmv/one-vpn/core/go/pkg/routing"
 )
 
@@ -140,14 +142,35 @@ func isLoopbackHost(host string) bool {
 	return ip.IsLoopback() || ip.IsUnspecified()
 }
 
+// dialTarget fails closed. Explicit bypass rules always dial directly. All other
+// traffic uses a usable tunnel, and may go direct only in Off or DNS mode with
+// the kill switch disabled.
 func (d *Daemon) dialTarget(ctx context.Context, targetAddr string, bypass bool) (net.Conn, error) {
 	if bypass {
 		d.bypassedCount.Add(1)
 		return d.directDialer.DialContext(ctx, "tcp", targetAddr)
 	}
-	d.proxiedCount.Add(1)
-	if adapter := d.controller.ActiveAdapter(); adapter != nil {
+
+	d.mu.RLock()
+	mode := d.mode
+	killSwitch := d.cfg.KillSwitch
+	d.mu.RUnlock()
+
+	sess := d.controller.ActiveSession()
+	adapter := d.controller.ActiveAdapter()
+	if adapter != nil {
+		// Session and adapter are read separately, so also check the adapter type
+		// in case a mode change happened between the two reads.
+		_, direct := adapter.(*failover.DirectFallbackAdapter)
+		if !d.tunnelUsable(sess) || (direct && !d.opts.AllowDirectFallback) {
+			return nil, errNoTunnel
+		}
+		d.proxiedCount.Add(1)
 		return adapter.DialContext(ctx, "tcp", targetAddr)
+	}
+
+	if killSwitch || mode == config.ModeSpeed || mode == config.ModeMask {
+		return nil, errNoTunnel
 	}
 	return d.directDialer.DialContext(ctx, "tcp", targetAddr)
 }

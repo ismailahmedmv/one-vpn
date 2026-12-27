@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -25,9 +27,10 @@ import (
 func newTestDaemon(t *testing.T, serveUI bool) *Daemon {
 	t.Helper()
 	d, err := New(Options{
-		ControlAddr: "127.0.0.1:0",
-		ProxyAddr:   "127.0.0.1:0",
-		ServeUI:     serveUI,
+		ControlAddr:         "127.0.0.1:0",
+		ProxyAddr:           "127.0.0.1:0",
+		ServeUI:             serveUI,
+		AllowDirectFallback: true,
 	})
 	if err != nil {
 		t.Fatalf("daemon.New failed: %v", err)
@@ -201,11 +204,12 @@ func TestProxyHTTPConnectAndSOCKS5BlockingAndBypass(t *testing.T) {
 	}
 
 	d, err := New(Options{
-		ControlAddr: "127.0.0.1:0",
-		ProxyAddr:   "127.0.0.1:0",
-		InitialMode: config.ModeMask,
-		Rules:       rules,
-		Registry:    reg,
+		ControlAddr:         "127.0.0.1:0",
+		ProxyAddr:           "127.0.0.1:0",
+		InitialMode:         config.ModeMask,
+		Rules:               rules,
+		Registry:            reg,
+		AllowDirectFallback: true,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -382,6 +386,344 @@ func TestProxyHTTPConnectAndSOCKS5BlockingAndBypass(t *testing.T) {
 	if finalStatus.Stats.BypassedRequests < 1 {
 		t.Fatalf("expected >= 1 bypassed request, got %d", finalStatus.Stats.BypassedRequests)
 	}
+}
+
+// fakeTunnelAdapter reports a real (non-simulated) session, but its dials always fail.
+type fakeTunnelAdapter struct {
+	failStart atomic.Bool
+	dials     atomic.Int64
+}
+
+func (a *fakeTunnelAdapter) Info() failover.AdapterInfo {
+	return failover.AdapterInfo{
+		Name:      "fake-tunnel",
+		License:   "MIT",
+		Protocols: []config.Protocol{config.ProtocolMASQUE},
+		Available: true,
+	}
+}
+
+func (a *fakeTunnelAdapter) Supports(proto config.Protocol) bool { return proto.Valid() }
+
+func (a *fakeTunnelAdapter) Start(_ context.Context, _ config.TunnelConfig, proto config.Protocol) (*failover.Session, error) {
+	if a.failStart.Load() {
+		return nil, errors.New("fake tunnel down")
+	}
+	return &failover.Session{
+		Protocol:       proto,
+		AdapterName:    "fake-tunnel",
+		AdapterLicense: "MIT",
+		StartedAt:      time.Now().UTC(),
+	}, nil
+}
+
+func (a *fakeTunnelAdapter) Stop(context.Context) error { return nil }
+
+func (a *fakeTunnelAdapter) DialContext(context.Context, string, string) (net.Conn, error) {
+	a.dials.Add(1)
+	return nil, errors.New("fake tunnel dial failed")
+}
+
+func newDaemonWithAdapter(t *testing.T, adapter failover.TunnelAdapter, killSwitch bool) *Daemon {
+	t.Helper()
+	reg := failover.NewRegistry()
+	if err := reg.Register(adapter); err != nil {
+		t.Fatal(err)
+	}
+	d, err := New(Options{
+		ControlAddr: "127.0.0.1:0",
+		ProxyAddr:   "127.0.0.1:0",
+		Registry:    reg,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Loopback targets must not match the LAN bypass rule.
+	lanBypass := false
+	if _, err := d.UpdateSettings(context.Background(), SettingsPatch{
+		KillSwitch: &killSwitch,
+		LANBypass:  &lanBypass,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+func startTestDaemon(t *testing.T, d *Daemon) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	if err := d.Start(ctx); err != nil {
+		cancel()
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		sCtx, sCancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer sCancel()
+		_ = d.Shutdown(sCtx)
+		cancel()
+	})
+}
+
+// newUntouchedTarget returns a loopback address and a check that nothing connected.
+// Completed connections wait in the listen backlog, so Accept would return them.
+func newUntouchedTarget(t *testing.T) (string, func()) {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	return ln.Addr().String(), func() {
+		t.Helper()
+		if err := ln.(*net.TCPListener).SetDeadline(time.Now().Add(100 * time.Millisecond)); err != nil {
+			t.Fatal(err)
+		}
+		conn, err := ln.Accept()
+		if err == nil {
+			_ = conn.Close()
+			t.Fatal("LEAK: target received a direct connection")
+		}
+		var netErr net.Error
+		if !errors.As(err, &netErr) || !netErr.Timeout() {
+			t.Fatalf("expected accept timeout, got %v", err)
+		}
+	}
+}
+
+func dialTestProxy(t *testing.T, proxyAddr string) net.Conn {
+	t.Helper()
+	conn, err := net.DialTimeout("tcp", proxyAddr, 3*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+	return conn
+}
+
+func httpProxyStatus(t *testing.T, proxyAddr, method, target string) int {
+	t.Helper()
+	conn := dialTestProxy(t, proxyAddr)
+	defer conn.Close()
+	uri := target
+	if method != http.MethodConnect {
+		uri = "http://" + target + "/"
+	}
+	if _, err := io.WriteString(conn, method+" "+uri+" HTTP/1.1\r\nHost: "+target+"\r\n\r\n"); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.ReadResponse(bufio.NewReader(conn), &http.Request{Method: method})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	return resp.StatusCode
+}
+
+func socks5ReplyCode(t *testing.T, proxyAddr, target string) byte {
+	t.Helper()
+	host, portStr, err := net.SplitHostPort(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	port, err := strconv.Atoi(portStr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn := dialTestProxy(t, proxyAddr)
+	defer conn.Close()
+	if _, err := conn.Write([]byte{0x05, 0x01, 0x00}); err != nil {
+		t.Fatal(err)
+	}
+	greet := make([]byte, 2)
+	if _, err := io.ReadFull(conn, greet); err != nil {
+		t.Fatal(err)
+	}
+	req := append([]byte{0x05, 0x01, 0x00, 0x01}, net.ParseIP(host).To4()...)
+	req = append(req, byte(port>>8), byte(port))
+	if _, err := conn.Write(req); err != nil {
+		t.Fatal(err)
+	}
+	rep := make([]byte, 10)
+	if _, err := io.ReadFull(conn, rep); err != nil {
+		t.Fatal(err)
+	}
+	return rep[1]
+}
+
+func TestLeakDefaultDaemonRefusesTunnelModes(t *testing.T) {
+	for _, mode := range []config.MasterMode{config.ModeSpeed, config.ModeMask} {
+		t.Run(string(mode), func(t *testing.T) {
+			d, err := New(Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := d.SetMode(context.Background(), mode); err == nil {
+				t.Fatal("expected SetMode to fail without a real adapter")
+			}
+			if st := d.Status(); st.Connected || st.State != "disconnected" {
+				t.Fatalf("expected disconnected, got connected=%v state=%q", st.Connected, st.State)
+			}
+			if _, err := New(Options{InitialMode: mode}); err == nil {
+				t.Fatal("expected New with a tunnel InitialMode to fail")
+			}
+		})
+	}
+}
+
+func TestLeakSimulatedAdapterRejected(t *testing.T) {
+	for _, mode := range []config.MasterMode{config.ModeSpeed, config.ModeMask} {
+		t.Run(string(mode), func(t *testing.T) {
+			d := newDaemonWithAdapter(t, failover.NewDirectFallbackAdapter(), false)
+			if _, err := d.SetMode(context.Background(), mode); !errors.Is(err, errNoTunnel) {
+				t.Fatalf("expected errNoTunnel, got %v", err)
+			}
+			if d.controller.ActiveSession() != nil || d.controller.ActiveAdapter() != nil {
+				t.Fatal("simulated session was not disconnected")
+			}
+			if d.Status().Connected {
+				t.Fatal("expected Connected=false")
+			}
+		})
+	}
+}
+
+func TestKillSwitchProxyRefusesDirectDial(t *testing.T) {
+	cases := []struct {
+		name       string
+		mode       config.MasterMode
+		killSwitch bool
+	}{
+		{"off with kill switch", config.ModeOff, true},
+		{"dns with kill switch", config.ModeDNS, true},
+		{"speed tunnel dropped", config.ModeSpeed, false},
+		{"mask tunnel dropped", config.ModeMask, false},
+		{"mask tunnel dropped with kill switch", config.ModeMask, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			d := newDaemonWithAdapter(t, &fakeTunnelAdapter{}, tc.killSwitch)
+			startTestDaemon(t, d)
+			if _, err := d.SetMode(ctx, tc.mode); err != nil {
+				t.Fatal(err)
+			}
+			// Drop the tunnel without changing the selected mode.
+			if err := d.controller.Disconnect(ctx); err != nil {
+				t.Fatal(err)
+			}
+
+			target, assertUntouched := newUntouchedTarget(t)
+			conn, err := d.dialTarget(ctx, target, false)
+			if conn != nil {
+				_ = conn.Close()
+			}
+			if !errors.Is(err, errNoTunnel) {
+				t.Fatalf("dialTarget: expected errNoTunnel, got %v", err)
+			}
+			for _, method := range []string{http.MethodConnect, http.MethodGet} {
+				if code := httpProxyStatus(t, d.ProxyAddr(), method, target); code != http.StatusBadGateway {
+					t.Fatalf("%s: expected 502, got %d", method, code)
+				}
+			}
+			if rep := socks5ReplyCode(t, d.ProxyAddr(), target); rep != 0x05 {
+				t.Fatalf("SOCKS5: expected reply 0x05, got 0x%02x", rep)
+			}
+			assertUntouched()
+			if got := d.Status().Stats.ProxiedRequests; got != 0 {
+				t.Fatalf("refused dials were counted as proxied: %d", got)
+			}
+		})
+	}
+}
+
+func TestLeakAdapterDialFailureDoesNotFallBack(t *testing.T) {
+	adapter := &fakeTunnelAdapter{}
+	d := newDaemonWithAdapter(t, adapter, false)
+	startTestDaemon(t, d)
+	if _, err := d.SetMode(context.Background(), config.ModeMask); err != nil {
+		t.Fatal(err)
+	}
+	target, assertUntouched := newUntouchedTarget(t)
+	if code := httpProxyStatus(t, d.ProxyAddr(), http.MethodConnect, target); code != http.StatusBadGateway {
+		t.Fatalf("expected 502, got %d", code)
+	}
+	assertUntouched()
+	if got := adapter.dials.Load(); got != 1 {
+		t.Fatalf("expected 1 adapter dial, got %d", got)
+	}
+	if got := d.Status().Stats.ProxiedRequests; got != 1 {
+		t.Fatalf("expected 1 proxied request, got %d", got)
+	}
+}
+
+func TestKillSwitchKeepsIntendedDirectPaths(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+
+	cases := []struct {
+		name         string
+		mode         config.MasterMode
+		killSwitch   bool
+		bypass       bool
+		wantBypassed int64
+	}{
+		{"explicit bypass with kill switch", config.ModeMask, true, true, 1},
+		{"off without kill switch", config.ModeOff, false, false, 0},
+		{"dns without kill switch", config.ModeDNS, false, false, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			d := newDaemonWithAdapter(t, &fakeTunnelAdapter{}, tc.killSwitch)
+			if _, err := d.SetMode(context.Background(), tc.mode); err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			defer cancel()
+			conn, err := d.dialTarget(ctx, ln.Addr().String(), tc.bypass)
+			if err != nil {
+				t.Fatalf("expected direct dial to succeed: %v", err)
+			}
+			_ = conn.Close()
+			stats := d.Status().Stats
+			if stats.BypassedRequests != tc.wantBypassed || stats.ProxiedRequests != 0 {
+				t.Fatalf("unexpected counters: %+v", stats)
+			}
+		})
+	}
+}
+
+func TestLeakImportProfileSurfacesReconnectError(t *testing.T) {
+	ctx := context.Background()
+	adapter := &fakeTunnelAdapter{}
+	d := newDaemonWithAdapter(t, adapter, false)
+	if _, err := d.SetMode(ctx, config.ModeSpeed); err != nil {
+		t.Fatal(err)
+	}
+	adapter.failStart.Store(true)
+
+	prof, status, err := d.ImportProfile("vless://11111111-2222-3333-4444-555555555555@relay.example:443?security=reality&sni=www.microsoft.com&pbk=abc123&type=tcp#Edge-Test")
+	if !errors.Is(err, failover.ErrAllAttemptsFailed) {
+		t.Fatalf("expected reconnect error, got %v", err)
+	}
+	if prof != nil || status.Connected {
+		t.Fatalf("expected nil profile and disconnected status, got %v connected=%v", prof, status.Connected)
+	}
+	if len(status.CustomProfiles) != 1 {
+		t.Fatalf("expected profile to stay stored, got %d", len(status.CustomProfiles))
+	}
+
+	target, assertUntouched := newUntouchedTarget(t)
+	conn, err := d.dialTarget(ctx, target, false)
+	if conn != nil {
+		_ = conn.Close()
+	}
+	if !errors.Is(err, errNoTunnel) {
+		t.Fatalf("expected errNoTunnel after failed reconnect, got %v", err)
+	}
+	assertUntouched()
 }
 
 func TestEmbeddedDesktopUIParity(t *testing.T) {
