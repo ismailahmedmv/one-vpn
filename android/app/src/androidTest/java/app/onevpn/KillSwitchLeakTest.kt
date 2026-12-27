@@ -4,8 +4,11 @@ import android.app.Instrumentation
 import android.net.VpnService
 import android.os.ParcelFileDescriptor
 import android.util.Base64
+import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import app.onevpn.data.AppSettings
 import app.onevpn.model.ConnectionState
 import app.onevpn.model.ImportedProfile
@@ -22,7 +25,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.Timeout
 import org.junit.runner.RunWith
 
 /**
@@ -38,13 +43,17 @@ class KillSwitchLeakTest {
     private val context = instrumentation.targetContext
     private lateinit var settings: AppSettings
 
+    /** A stuck step fails with its stack trace instead of using up the whole job. */
+    @get:Rule
+    val timeout: Timeout = Timeout.seconds(180)
+
     @Before
     fun setUp() {
         val requested = InstrumentationRegistry.getArguments().getString("killSwitchLeak") == "true"
         assumeTrue("Runs only from the Android kill switch workflow", requested)
 
         shell("appops set ${context.packageName} ACTIVATE_VPN allow")
-        shell("am start -W -n ${context.packageName}/.MainActivity")
+        openApp()
         assertNull("VPN permission missing", VpnService.prepare(context))
 
         settings = AppSettings.fromContext(context)
@@ -139,10 +148,30 @@ class KillSwitchLeakTest {
         return code != "000"
     }
 
-    private fun shell(command: String): String =
-        ParcelFileDescriptor.AutoCloseInputStream(
+    /** Android lets an app start its VPN service only while the app is open. */
+    private fun openApp() {
+        shell("am start -n ${context.packageName}/.MainActivity")
+        val deadline = System.currentTimeMillis() + 30_000
+        while (System.currentTimeMillis() < deadline) {
+            var open = false
+            instrumentation.runOnMainSync {
+                open = ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(Stage.RESUMED).isNotEmpty()
+            }
+            if (open) return
+            Thread.sleep(100)
+        }
+        throw AssertionError("The app did not open")
+    }
+
+    private fun shell(command: String): String {
+        Log.i(TAG, "shell: $command")
+        val output = ParcelFileDescriptor.AutoCloseInputStream(
             instrumentation.uiAutomation.executeShellCommand(command),
         ).bufferedReader().use { it.readText() }
+        Log.i(TAG, "result: ${output.trim()}")
+        return output
+    }
 
     private fun workingProfile(): ImportedProfile {
         val key = { fill: Int -> Base64.encodeToString(ByteArray(32) { fill.toByte() }, Base64.NO_WRAP) }
@@ -177,4 +206,8 @@ class KillSwitchLeakTest {
         isFullMaskCapable = true,
         rawConfig = "vless://made-up",
     )
+
+    private companion object {
+        const val TAG = "KillSwitchLeakTest"
+    }
 }

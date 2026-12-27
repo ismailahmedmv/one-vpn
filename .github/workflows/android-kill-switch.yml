@@ -11,6 +11,7 @@ on:
       - "android/app/src/androidTest/**"
       - "android/app/src/main/AndroidManifest.xml"
       - "android/app/build.gradle.kts"
+      - "tools/e2e_android_kill_switch.sh"
       - ".github/workflows/android-kill-switch.yml"
   workflow_dispatch:
 
@@ -24,7 +25,7 @@ concurrency:
 jobs:
   kill-switch-on-emulator:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
