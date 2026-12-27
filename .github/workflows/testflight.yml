@@ -125,6 +125,11 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY=""
+          APP_BUNDLE="$RUNNER_TEMP/OneVPN.xcarchive/Products/Applications/OneVPN.app"
+          codesign --force --sign - --entitlements OneVPNTunnel/OneVPNTunnel.entitlements \
+            "$APP_BUNDLE/PlugIns/OneVPNTunnel.appex"
+          codesign --force --sign - --entitlements OneVPN/OneVPN.entitlements \
+            "$APP_BUNDLE"
 
       - name: Export and upload to TestFlight
         env:
