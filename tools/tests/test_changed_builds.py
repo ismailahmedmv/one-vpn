@@ -18,6 +18,7 @@ class PickBuilds(unittest.TestCase):
         self.assertEqual(picked("ios/OneVPN/VPN/VPNStore.swift"), {"ios"})
         self.assertEqual(picked("macos/OneVPNMac/App.swift"), {"macos"})
         self.assertEqual(picked("desktop/ui/index.html"), {"desktop"})
+        self.assertIn("macos", picked("tools/build_mac_icon.py"))
         self.assertEqual(picked("extensions/browser/popup.js"), {"browser"})
 
     def test_shared_code_builds_every_app_that_uses_it(self):

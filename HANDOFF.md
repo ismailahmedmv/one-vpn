@@ -50,6 +50,8 @@ cmp -s desktop/ui/index.html core/go/pkg/daemon/ui/index.html
     2. `android-emulator-e2e` (`ubuntu-latest`, KVM): builds `onevpn-core.aar` + debug APK, boots Android 14 (`pixel_6`), checks launch & 4-state switch labels (`Off`, `DNS`, `Speed`, `Mask`), uploads screenshot artifact.
     3. `ios-simulator-ui-e2e` (`xcode-27`): runs `OneVPNUITests` on iOS Simulator (note: Apple does not run `NEPacketTunnelProvider` in Simulator).
 
+- **Leak and kill switch tests:** `core/go/pkg/daemon/leak_test.go` (desktop), `core/mobile/leak_test.go` (Tor/SOCKS tunnel) and `.github/workflows/android-kill-switch.yml` (`KillSwitchLeakTest.kt` on an emulator, with a made-up WireGuard profile).
+
 - **Update tests (profiles, rules and settings survive an update):**
   - `UpdateKeepsDataTest.kt` (Android), `UpdateKeepsDataTests.swift` (iOS and macOS), `core/go/pkg/daemon/store_test.go` (desktop) and `extensions/browser/tests/` load data written exactly as released versions saved it.
   - `.github/workflows/android-update.yml` installs v1.0.9 and v1.2.0 on an emulator and updates them to the current commit. Add each new release to `OLD_VERSIONS`.

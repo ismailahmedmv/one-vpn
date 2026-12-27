@@ -17,6 +17,7 @@ PATHS = {
     "android": ["android/*", "core/mobile/*", "core/tor/*", "tools/*", ".github/workflows/android.yml"],
     "macos": [
         "macos/*",
+        "tools/*mac_icon*",
         "ios/OneVPN/Shared/*",
         "ios/OneVPN/Settings/*",
         "ios/OneVPN/VPN/ServerCatalog.swift",
