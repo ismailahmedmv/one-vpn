@@ -155,15 +155,32 @@ func (a *ProcessAdapter) Stop(_ context.Context) error {
 
 	var firstErr error
 	if cmd != nil && cmd.Process != nil {
-		if err := cmd.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
-			firstErr = err
-		}
-		<-exited
+		firstErr = killAndWait(cmd.Process, exited)
 	}
 	if tempFile != "" {
 		_ = os.Remove(tempFile)
 	}
 	return firstErr
+}
+
+// killAndWait ends the engine. An engine that already exited is not an error:
+// Windows reports "invalid argument" for it rather than os.ErrProcessDone.
+func killAndWait(proc *os.Process, exited <-chan struct{}) error {
+	select {
+	case <-exited:
+		return nil
+	default:
+	}
+	killErr := proc.Kill()
+	select {
+	case <-exited:
+		return nil
+	case <-time.After(5 * time.Second):
+		if killErr == nil {
+			killErr = errors.New("engine did not exit after being killed")
+		}
+		return killErr
+	}
 }
 
 // Alive reports whether the engine process is still running.
