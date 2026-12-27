@@ -52,6 +52,12 @@ cmp -s desktop/ui/index.html core/go/pkg/daemon/ui/index.html
   - `UpdateKeepsDataTest.kt` (Android), `UpdateKeepsDataTests.swift` (iOS and macOS), `core/go/pkg/daemon/store_test.go` (desktop) and `extensions/browser/tests/` load data written exactly as released versions saved it.
   - `.github/workflows/android-update.yml` installs v1.0.9 and v1.2.0 on an emulator and updates them to the current commit. Add each new release to `OLD_VERSIONS`.
   - When you rename or restructure a saved key, migrate the old one and add a fixture. Never edit an existing fixture to make a test pass.
+- **Screen tests (every screen in light and dark, accessibility, random taps):**
+  - Desktop UI and browser extension: `cd tests/web && npm ci && npm test` (Chromium), run by `web-screens.yml`.
+  - Android: `ScreenTest.kt` and `tools/e2e_android_screens.sh`, run on an emulator by `android-screens.yml`.
+  - iOS: `ios/OneVPNUITests/ScreenTests.swift`, run by `ios.yml`. macOS: `macos/OneVPNMacUITests/`, run by `macos.yml`.
+  - A failed random tap run prints its `SEED`; set it to repeat the same taps. Each job uploads its screenshots.
+  - These builds must never contain a working Cloudflare engine: the first connection registers a device and accepts Cloudflare's terms.
 
 ## USB Device Diagnostics
 

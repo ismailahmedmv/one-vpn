@@ -42,8 +42,10 @@ struct SettingsView: View {
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button("New ID") {
+                        Button {
                             settings.regenerateAnonymousID()
+                        } label: {
+                            Text("New ID").frame(minWidth: 44, minHeight: 44)
                         }
                         .font(.subheadline.weight(.medium))
                         .buttonStyle(.borderless)
@@ -89,7 +91,7 @@ struct SettingsView: View {
                         if let firebaseError {
                             Text(firebaseError)
                                 .font(.caption)
-                                .foregroundStyle(.red)
+                                .dangerText()
                         }
                     }
                 } header: {
@@ -261,7 +263,7 @@ struct SettingsView: View {
                     if let snapshot = tunnelSnapshot {
                         Text(tunnelSummary(for: snapshot))
                             .font(.caption)
-                            .foregroundStyle(snapshot.state == "error" ? Color.red : Color.secondary)
+                            .foregroundStyle(snapshot.state == "error" ? OnePalette.danger(for: colorScheme) : .secondary)
                     } else {
                         Text("Checks your connection status via Cloudflare")
                             .font(.caption)
@@ -269,8 +271,10 @@ struct SettingsView: View {
                     }
                 }
                 Spacer()
-                Button(traceBusy ? "Checking…" : "Run Check") {
+                Button {
                     runTraceCheck()
+                } label: {
+                    Text(traceBusy ? "Checking…" : "Run Check").frame(minWidth: 44, minHeight: 44)
                 }
                 .font(.caption.weight(.semibold))
                 .buttonStyle(.borderless)
@@ -284,7 +288,7 @@ struct SettingsView: View {
             if let traceError {
                 Text(traceError)
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .dangerText()
             }
         }
     }
@@ -310,11 +314,13 @@ struct SettingsView: View {
                     Image(systemName: "checkmark")
                         .font(.footnote.weight(.bold))
                         .foregroundStyle(OnePalette.teal(for: colorScheme))
+                        .accessibilityHidden(true)
                 }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(settings.dnsProvider == provider ? .isSelected : [])
     }
 
     private func tunnelSummary(for snapshot: TunnelStatusSnapshot) -> String {
@@ -383,6 +389,7 @@ struct SettingsView: View {
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
             }
+            .accessibilityHidden(true)
     }
 
     private func iconToggle(

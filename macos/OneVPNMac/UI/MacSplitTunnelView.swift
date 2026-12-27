@@ -65,6 +65,7 @@ struct MacSplitTunnelView: View {
                     ForEach(settings.splitApps) { entry in
                         HStack(spacing: 12) {
                             macAppIcon(for: entry)
+                                .accessibilityHidden(true)
                             appName(for: entry)
                             Spacer()
                             RemoveButton(name: entry.name) {
@@ -121,7 +122,7 @@ struct MacSplitTunnelView: View {
                     if let ruleError {
                         Text(ruleError)
                             .font(.caption)
-                            .foregroundStyle(.red)
+                            .dangerText()
                     }
                 }
             }
@@ -230,15 +231,18 @@ private struct MacAddInstalledAppSheet: View {
                             Image(nsImage: NSWorkspace.shared.icon(forFile: path))
                                 .resizable()
                                 .frame(width: 24, height: 24)
+                                .accessibilityHidden(true)
                         }
                         appName(for: entry)
                         Spacer()
                         Image(systemName: selected ? "checkmark.circle.fill" : "plus.circle")
                             .foregroundStyle(selected ? OnePalette.accentGreen(for: colorScheme) : .secondary)
+                            .accessibilityHidden(true)
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
             .listStyle(.inset)
             .overlay {

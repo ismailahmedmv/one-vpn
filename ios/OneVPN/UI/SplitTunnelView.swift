@@ -70,6 +70,7 @@ struct SplitTunnelView: View {
                         ForEach(settings.splitApps) { entry in
                             HStack(spacing: 12) {
                                 splitIcon(for: entry)
+                                    .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(entry.name)
                                     Text(entrySubtitle(for: entry))
@@ -136,7 +137,7 @@ struct SplitTunnelView: View {
                         if let ruleError {
                             Text(ruleError)
                                 .font(.caption)
-                                .foregroundStyle(.red)
+                                .dangerText()
                         }
                     }
                 }
@@ -249,6 +250,7 @@ private struct AddSplitAppSheet: View {
                                             .font(.system(size: 13, weight: .semibold))
                                             .foregroundStyle(.white)
                                     }
+                                    .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(pack.name)
                                         .foregroundStyle(.primary)
@@ -259,10 +261,12 @@ private struct AddSplitAppSheet: View {
                                 Spacer()
                                 Image(systemName: selected ? "checkmark.circle.fill" : "plus.circle")
                                     .foregroundStyle(selected ? OnePalette.accentGreen(for: colorScheme) : .secondary)
+                                    .accessibilityHidden(true)
                             }
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }
             }

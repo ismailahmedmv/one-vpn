@@ -112,17 +112,32 @@ targets:
           ENABLE_HARDENED_RUNTIME: NO
           ENABLE_APP_SANDBOX: NO
 
+  OneVPNMacUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [OneVPNMacUITests]
+    dependencies:
+      - target: OneVPNMac
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.onevpn.mac.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+        TEST_TARGET_NAME: OneVPNMac
+
 schemes:
   OneVPNMac:
     build:
       targets:
         OneVPNMac: all
         OneVPNMacTests: [test]
+        OneVPNMacUITests: [test]
     run:
       config: Debug
     test:
       config: Debug
       targets:
         - OneVPNMacTests
+        - OneVPNMacUITests
     archive:
       config: Release

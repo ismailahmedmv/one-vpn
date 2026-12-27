@@ -94,3 +94,29 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY=""
+
+      # Debug builds only pretend to connect, so these never reach Cloudflare.
+      # The test runner app has to be signed; "-" signs it for this machine only.
+      - name: Check every screen and accessibility
+        working-directory: macos
+        env:
+          TEST_RUNNER_SCREENSHOTS: ${{ runner.temp }}/screens
+        run: |
+          mkdir -p "$TEST_RUNNER_SCREENSHOTS"
+          xcodebuild test \
+            -project OneVPNMac.xcodeproj \
+            -scheme OneVPNMac \
+            -destination "platform=macOS" \
+            -parallel-testing-enabled NO \
+            -only-testing:OneVPNMacUITests \
+            CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="-"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-screenshots
+          retention-days: 7
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/screens

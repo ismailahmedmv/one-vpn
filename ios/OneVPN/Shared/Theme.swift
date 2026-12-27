@@ -32,7 +32,7 @@ enum AppTheme: String, CaseIterable, Identifiable {
 }
 
 enum OnePalette {
-    static let tealLight = Color(red: 0.04, green: 0.52, blue: 0.56)
+    static let tealLight = Color(red: 0.03, green: 0.44, blue: 0.48)
     static let tealDark = Color(red: 0.25, green: 0.78, blue: 0.88)
 
     static var groupedBackground: Color {
@@ -67,6 +67,13 @@ enum OnePalette {
 
     static func teal(for scheme: ColorScheme) -> Color {
         scheme == .dark ? tealDark : tealLight
+    }
+
+    /// Red for error text. The system red is too light to read at small sizes.
+    static func danger(for scheme: ColorScheme) -> Color {
+        scheme == .dark
+            ? Color(red: 1.0, green: 0.50, blue: 0.47)
+            : Color(red: 0.77, green: 0.09, blue: 0.05)
     }
 
     static func accentGreen(for scheme: ColorScheme) -> Color {
@@ -180,7 +187,19 @@ struct RemoveButton: View {
     }
 }
 
+private struct DangerText: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        content.foregroundStyle(OnePalette.danger(for: colorScheme))
+    }
+}
+
 extension View {
+    func dangerText() -> some View {
+        modifier(DangerText())
+    }
+
     /// Liquid Glass on iOS 26 / macOS 26 and later, frosted material with subtle
     /// specular rim highlight on earlier versions.
     @ViewBuilder

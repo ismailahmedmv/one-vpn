@@ -21,7 +21,8 @@ Licensed under a [Source-Available (All Rights Reserved)](LICENSE) license: publ
 - **Android** (`minSdk 26`, `compileSdk 36`, Kotlin / Jetpack Compose + `VpnService`): `cd android && ./gradlew :app:testDebugUnitTest :app:assembleDebug`.
 - **Go Core & Desktop Console** (Go 1.22, zero external deps): `cd core/go && go test -race ./... && go run ./cmd/onevpn-core --ui`.
 - **Browser Extension (MV3 — Chrome, Edge, Brave, Firefox)**: Load unpacked `extensions/browser/` (validate with `python3 extensions/browser/validate_extension.py`).
-- **GitHub Actions (7 workflows, free standard runners only)**: `ios.yml`, `macos.yml`, `android.yml`, `desktop-core.yml`, `browser-ext.yml`, `guardrails.yml`, and manual `testflight.yml` (`macos-15`, `ubuntu-latest`, `windows-latest`, all artifacts `retention-days: 7`).
+- **Screen, accessibility and random tap tests**: `cd tests/web && npm ci && npm test` for the desktop UI and browser extension. The phone and Mac ones run in GitHub Actions.
+- **GitHub Actions (free standard runners only)**: `ios.yml`, `macos.yml`, `android.yml`, `desktop-core.yml`, `browser-ext.yml`, `guardrails.yml`, `web-screens.yml`, `android-screens.yml`, `android-update.yml`, and manual `testflight.yml` (`macos-15`, `ubuntu-latest`, `windows-latest`, all artifacts `retention-days: 7`).
 
 ## Shared Routing Lists & Zero-Server Catalog
 
@@ -39,7 +40,7 @@ python3 tools/build_routing_lists.py
 ## Layout
 
 - `ios/` — Native Swift / SwiftUI app (`OneVPN`, Light & Dark Liquid Glass themes, 4-detent `Off / DNS / Speed / Mask` master switch), `NEPacketTunnelProvider` (`OneVPNTunnel`), Dynamic Island Live Activity (`OneVPNWidgets`), `OneVPNTests`, and `OneVPNUITests`.
-- `macos/` — Native SwiftUI macOS client (`OneVPNMac` + `MenuBarExtra`), `OneVPNMacTunnel`, and `OneVPNMacTests` sharing `ios/OneVPN/` core logic.
+- `macos/` — Native SwiftUI macOS client (`OneVPNMac` + `MenuBarExtra`), `OneVPNMacTunnel`, and `OneVPNMacTests` and `OneVPNMacUITests` sharing `ios/OneVPN/` core logic.
 - `android/` — Native Kotlin / Jetpack Compose client (`app.onevpn`), dual-stack `VpnService` with OS-level per-app split tunneling, Quick Settings tile, and JVM unit tests.
 - `core/` — Non-GPL zero-dependency Go 1.22 core (`core/go/`), loopback Control API + HTTP CONNECT / SOCKS5 proxy, tunnel JSON contract, and open-source engine architecture notes.
 - `desktop/` — Self-contained Liquid Glass desktop console (`desktop/ui/index.html`) plus Windows (`Wintun` launcher) and Linux (`systemd` / `.desktop`) packaging templates.

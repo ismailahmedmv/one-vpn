@@ -23,6 +23,7 @@ struct MenuBarPopoverView: View {
                             .foregroundStyle(vpnStore.state == .disconnected ? .secondary : accent)
                             .symbolEffect(.pulse, isActive: vpnStore.state.visualState == .connecting)
                     }
+                    .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(vpnStore.statusTitle)
@@ -49,6 +50,7 @@ struct MenuBarPopoverView: View {
                 }
                 .buttonStyle(.plain)
                 .help("Toggle Light / Dark theme")
+                .accessibilityLabel("Toggle Light / Dark theme")
             }
 
             if case .error = vpnStore.state {
