@@ -118,6 +118,12 @@ jobs:
     if: inputs.platforms == 'all' || inputs.platforms == 'android'
     uses: ./.github/workflows/android.yml
 
+  # Installs released versions and updates them, to show that users keep their data.
+  test-android-update:
+    needs: plan
+    if: inputs.platforms == 'all' || inputs.platforms == 'android'
+    uses: ./.github/workflows/android-update.yml
+
   test-ios:
     needs: plan
     if: inputs.platforms == 'all' || inputs.platforms == 'ios'
@@ -154,21 +160,28 @@ jobs:
 
   gate:
     name: All tests passed
-    needs: [plan, guardrails, security, tor, test-android, test-ios, test-macos, desktop, desktop-engine, browser]
+    needs: [plan, guardrails, security, tor, test-android, test-android-update, test-ios, test-macos, desktop, desktop-engine, browser]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Stop if any test failed
+      # Only "success" counts. GitHub has other results than "failure", such as "abandoned" for a
+      # test that never got a machine. Skipped tests are fine only when a single platform is released.
+      - name: Stop unless every test passed
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
+          PLATFORMS: ${{ inputs.platforms }}
         run: |
           echo "Results: $RESULTS"
-          case " $RESULTS " in
-            *" failure "*|*" cancelled "*)
-              echo "::error::A test failed, so nothing was released."
-              exit 1
-              ;;
-          esac
+          for result in $RESULTS; do
+            if [ "$result" = "success" ]; then
+              continue
+            fi
+            if [ "$result" = "skipped" ] && [ "$PLATFORMS" != "all" ]; then
+              continue
+            fi
+            echo "::error::A test did not pass (result: $result), so nothing was released."
+            exit 1
+          done
 
   record:
     name: Save the new version on main

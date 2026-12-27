@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import textwrap
 import unittest
 import zipfile
 from pathlib import Path
@@ -136,6 +137,31 @@ class PackageReleaseTest(unittest.TestCase):
             sorted(path.name for path in self.out.iterdir()),
             ["OneVPN-v9.9.9-release.apk", "SHA256SUMS.txt"],
         )
+
+
+class GateTest(unittest.TestCase):
+    """Runs the gate's own script from release-all.yml."""
+
+    def gate(self, results, platforms="all"):
+        workflow = (ROOT / ".github/workflows/release-all.yml").read_text()
+        step = workflow.split("- name: Stop unless every test passed", 1)[1]
+        script = step.split("run: |\n", 1)[1].split("\n\n", 1)[0]
+        env = {**os.environ, "RESULTS": results, "PLATFORMS": platforms}
+        return subprocess.run(
+            ["bash", "-e", "-c", textwrap.dedent(script)], env=env, capture_output=True
+        ).returncode
+
+    def test_all_passed(self):
+        self.assertEqual(self.gate("success success success"), 0)
+
+    def test_anything_else_stops_the_release(self):
+        for result in ("failure", "cancelled", "abandoned", "timed_out", "skipped"):
+            with self.subTest(result=result):
+                self.assertNotEqual(self.gate(f"success {result} success"), 0)
+
+    def test_single_platform_skips_the_other_tests(self):
+        self.assertEqual(self.gate("success skipped success", "ios"), 0)
+        self.assertNotEqual(self.gate("success skipped abandoned", "ios"), 0)
 
 
 class ReleaseCommandTest(unittest.TestCase):
