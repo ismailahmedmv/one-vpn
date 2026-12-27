@@ -1,8 +1,8 @@
 name: Android Release
 
 # Called by release-all.yml on the standard ubuntu-latest runner (free on public repos).
-# Builds the signed APK and Play-ready AAB, hands them to the caller as an artifact, and uploads
-# the AAB to Google Play Internal testing. It never publishes a GitHub Release.
+# Builds the signed APK and AAB for the GitHub Release and hands them to the caller as an artifact.
+# Google Play gets its own build from play-testing.yml.
 # A rehearsal builds the same files unsigned, reads no secrets and uploads nothing.
 # Required repository Encrypted Secrets (Settings -> Secrets and variables -> Actions):
 #   - ANDROID_KEYSTORE_BASE64     (base64-encoded PKCS12/JKS release keystore)
@@ -34,7 +34,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Verify required Android signing secrets
-        id: secrets_check
         if: ${{ !inputs.rehearsal }}
         shell: bash
         env:
@@ -42,7 +41,6 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
           required=(
             ANDROID_KEYSTORE_BASE64
@@ -59,13 +57,6 @@ jobs:
           if [ "${#missing[@]}" -gt 0 ]; then
             echo "::error::Missing ${#missing[@]} required Android signing secret(s): ${missing[*]}"
             exit 1
-          fi
-          if [ -n "${GOOGLE_PLAY_SERVICE_ACCOUNT_JSON:-}" ]; then
-            echo "has_play_key=true" >> "$GITHUB_OUTPUT"
-            echo "Google Play service account key is configured; Internal testing upload enabled."
-          else
-            echo "has_play_key=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is not set, so this run does not upload to Google Play."
           fi
           echo "All 4 Android signing secrets are configured."
 
@@ -177,17 +168,6 @@ jobs:
           retention-days: 7
           if-no-files-found: error
           path: ${{ runner.temp }}/release-assets/*
-
-      - name: Upload AAB to Google Play Internal Testing
-        # play-testing.yml takes over this upload once it is on main (see release-all.yml).
-        if: ${{ !inputs.rehearsal && steps.secrets_check.outputs.has_play_key == 'true' && hashFiles('.github/workflows/play-testing.yml') == '' }}
-        uses: r0adkll/upload-google-play@v1
-        with:
-          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: app.onevpn
-          releaseFiles: ${{ runner.temp }}/release-assets/OneVPN-v${{ inputs.version }}-release.aab
-          track: internal
-          status: completed
 
       - name: Clean up temporary keystore
         if: always()

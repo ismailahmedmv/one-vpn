@@ -37,7 +37,7 @@ If a step fails for a passing reason, use **Re-run failed jobs** on the same run
 
 ## Google Play Upload
 
-`android-release.yml` uploads with the `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` secret. When `.github/workflows/play-testing.yml` is on `main`, the release leaves the upload to that workflow and starts it instead, so the same build is never sent twice.
+The release starts `.github/workflows/play-testing.yml` on `main` and waits for it. That workflow makes its own build, uploads it to Internal testing only, and numbers it by itself (100 plus its run number), so the build number on Google Play differs from the one in the release. Google trusts it without a stored key.
 
 ## Files That Carry the Version
 
@@ -58,7 +58,7 @@ Only the owner adds these. They are never written to a file in Git or shown in a
 | Where | Names |
 |---|---|
 | Environment `testflight` | `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` |
-| Repository | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` |
+| Repository | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` |
 
 ## Android Signing Key Backup
 
