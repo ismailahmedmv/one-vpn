@@ -6,7 +6,7 @@ request. Findings recorded in this directory are accepted. Anything else fails C
 | Scanner | Version | Scope | Baseline |
 | --- | --- | --- | --- |
 | gitleaks | 8.24.2 | Full git history | `gitleaks-baseline.json` |
-| govulncheck | v1.1.4 | `core/go`, `core/mobile` | `govulncheck-baseline.json` |
+| govulncheck | v1.11.0 | `core/go`, `core/mobile` | `govulncheck-baseline.json` |
 | cargo-audit | 0.22.0 | `core/tor/Cargo.lock` | `cargo-audit-baseline.json` |
 | OSV-Scanner | v2.0.1 | All supported manifests and lockfiles | `osv-scanner.toml` |
 
