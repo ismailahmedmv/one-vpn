@@ -300,11 +300,12 @@ jobs:
           TAG: v${{ needs.plan.outputs.version }}
           TARGET: ${{ needs.record.outputs.sha }}
         run: |
-          if gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null | grep -qx false; then
+          is_draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || true)
+          if [ "$is_draft" = "false" ]; then
             echo "::error::$TAG was published while this release ran. Nothing was replaced."
             exit 1
           fi
-          if gh release view "$TAG" >/dev/null 2>&1; then
+          if [ "$is_draft" = "true" ]; then
             gh release edit "$TAG" --draft --target "$TARGET"
             gh release upload "$TAG" "$RUNNER_TEMP"/out/* --clobber
           else
