@@ -29,6 +29,9 @@ const (
 	maxCustomProfiles  = 64
 )
 
+// errNoTunnel is returned instead of sending traffic outside a real tunnel.
+var errNoTunnel = errors.New("no real tunnel adapter available; refusing to send traffic directly")
+
 // Options configures the local One VPN desktop companion daemon.
 type Options struct {
 	ControlAddr string
@@ -39,6 +42,10 @@ type Options struct {
 	Rules       *routing.Rules
 	Catalog     *routing.BootstrapCatalog
 	Registry    *failover.Registry
+
+	// AllowDirectFallback permits simulated sessions that send traffic directly
+	// from the user's real IP. Tests and demos only.
+	AllowDirectFallback bool
 }
 
 // StatsSnapshot reports aggregate local proxy decision counts (zero traffic logs).
@@ -184,8 +191,10 @@ func New(opts Options) (*Daemon, error) {
 	reg := opts.Registry
 	if reg == nil {
 		reg = failover.NewRegistry()
-		if err := reg.Register(failover.NewDirectFallbackAdapter()); err != nil {
-			return nil, err
+		if opts.AllowDirectFallback {
+			if err := reg.Register(failover.NewDirectFallbackAdapter()); err != nil {
+				return nil, err
+			}
 		}
 	}
 
@@ -367,6 +376,10 @@ func (d *Daemon) SetMode(ctx context.Context, mode config.MasterMode) (StatusRes
 		if _, _, err := d.controller.Connect(ctx, cfgClone, supported); err != nil {
 			return StatusResponse{}, err
 		}
+		if !d.tunnelUsable(d.controller.ActiveSession()) {
+			_ = d.controller.Disconnect(ctx)
+			return StatusResponse{}, errNoTunnel
+		}
 		d.mu.Lock()
 		d.mode = parsed
 		d.mu.Unlock()
@@ -377,6 +390,9 @@ func (d *Daemon) SetMode(ctx context.Context, mode config.MasterMode) (StatusRes
 }
 
 // ImportProfile parses and stores a custom .ovpn, WireGuard, vless://, or hy2:// profile.
+// If a tunnel mode is active and reconnecting fails, the profile stays stored and
+// selected, and the result is a nil profile, the current status, and the error.
+// Non-bypass proxy traffic is then refused until a reconnect succeeds or the mode changes.
 func (d *Daemon) ImportProfile(raw string) (*parser.ImportedProfile, StatusResponse, error) {
 	prof, err := parser.Parse(raw)
 	if err != nil {
@@ -399,7 +415,9 @@ func (d *Daemon) ImportProfile(raw string) (*parser.ImportedProfile, StatusRespo
 	d.mu.Unlock()
 
 	if activeMode == config.ModeSpeed || activeMode == config.ModeMask {
-		_, _ = d.SetMode(context.Background(), activeMode)
+		if _, err := d.SetMode(context.Background(), activeMode); err != nil {
+			return nil, d.Status(), fmt.Errorf("profile saved, but reconnect failed: %w", err)
+		}
 	}
 
 	cp := *prof
@@ -574,7 +592,7 @@ func (d *Daemon) Status() StatusResponse {
 	resp := StatusResponse{
 		Version:                 Version,
 		Mode:                    mode,
-		Connected:               mode != config.ModeOff,
+		Connected:               mode == config.ModeDNS || (mode != config.ModeOff && d.tunnelUsable(sess)),
 		State:                   "disconnected",
 		TunnelMode:              cfgCopy.TunnelMode,
 		RoutingProfile:          cfgCopy.RoutingProfile,
@@ -616,7 +634,7 @@ func (d *Daemon) Status() StatusResponse {
 			resp.ConnectedSince = &t
 		}
 	case config.ModeSpeed, config.ModeMask:
-		if sess != nil {
+		if d.tunnelUsable(sess) {
 			resp.State = "connected"
 			resp.ActiveProtocol = sess.Protocol
 			resp.AdapterName = sess.AdapterName
@@ -628,6 +646,12 @@ func (d *Daemon) Status() StatusResponse {
 	}
 
 	return resp
+}
+
+// tunnelUsable reports whether sess may carry traffic. Simulated sessions do not
+// hide the user's IP, so they count only when AllowDirectFallback is set.
+func (d *Daemon) tunnelUsable(sess *failover.Session) bool {
+	return sess != nil && (!sess.Simulated || d.opts.AllowDirectFallback)
 }
 
 func (d *Daemon) supportedProtocolsLocked(serverID string) []config.Protocol {
