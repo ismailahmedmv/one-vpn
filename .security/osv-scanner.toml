@@ -1,0 +1,9 @@
+# Accepted OSV-Scanner findings. Anything not listed here blocks CI.
+#
+# Copy this template for each accepted finding, then remove the leading "# ".
+# After the ignoreUntil date, the finding blocks again.
+#
+# [[IgnoredVulns]]
+# id = "GO-0000-0000"
+# ignoreUntil = 2030-01-01
+# reason = "Why this is acceptable, with a link to the tracking issue"

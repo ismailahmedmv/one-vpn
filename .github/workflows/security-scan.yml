@@ -1,0 +1,244 @@
+name: Security scan
+
+# Four free scanners with pinned versions. Accepted findings live in .security/,
+# so only new findings block.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GITLEAKS_VERSION: "8.24.2"
+  GOVULNCHECK_VERSION: "v1.1.4"
+  CARGO_AUDIT_VERSION: "0.21.2"
+  OSV_SCANNER_VERSION: "v2.0.1"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  gitleaks:
+    name: gitleaks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install gitleaks
+        run: |
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          cd "$RUNNER_TEMP/gitleaks"
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          curl -fsSL --retry 3 -O "${base}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL --retry 3 -O "${base}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          sha256sum --check --ignore-missing "gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          tar -xzf "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" gitleaks
+          echo "$RUNNER_TEMP/gitleaks" >> "$GITHUB_PATH"
+
+      - name: Scan git history
+        run: gitleaks git --baseline-path .security/gitleaks-baseline.json --redact --no-banner --exit-code 1
+
+  govulncheck:
+    name: govulncheck (${{ matrix.module }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        module:
+          - core/go
+          - core/mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: ${{ matrix.module }}/go.mod
+          cache-dependency-path: ${{ matrix.module }}/go.sum
+
+      - name: Install govulncheck
+        run: go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
+
+      # JSON mode exits 0 when findings exist, so a failure here is a real scan error.
+      - name: Run govulncheck
+        working-directory: ${{ matrix.module }}
+        run: govulncheck -format=json ./... > "$RUNNER_TEMP/govulncheck.json"
+
+      - name: Compare with baseline
+        env:
+          MODULE_DIR: ${{ matrix.module }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+          from pathlib import Path
+
+          module_dir = os.environ["MODULE_DIR"]
+          report = Path(os.environ["RUNNER_TEMP"], "govulncheck.json").read_text(encoding="utf-8")
+          baseline = json.loads(Path(".security/govulncheck-baseline.json").read_text(encoding="utf-8"))
+          ignored = set(baseline["ignored_ids"])
+
+          # The report is a stream of concatenated JSON objects.
+          decoder = json.JSONDecoder()
+          messages = []
+          pos = 0
+          while True:
+              while pos < len(report) and report[pos].isspace():
+                  pos += 1
+              if pos >= len(report):
+                  break
+              message, pos = decoder.raw_decode(report, pos)
+              messages.append(message)
+
+          if not any("config" in m for m in messages):
+              sys.exit("govulncheck produced no usable report")
+
+          summaries = {m["osv"]["id"]: m["osv"].get("summary", "") for m in messages if "osv" in m}
+
+          # The same ID can be reported at module, package and symbol level.
+          labels = {1: "module required", 2: "package imported", 3: "symbol called"}
+          findings = {}
+          for message in messages:
+              finding = message.get("finding")
+              if not finding:
+                  continue
+              frame = (finding.get("trace") or [{}])[0]
+              level = 3 if frame.get("function") else 2 if frame.get("package") else 1
+              key = (finding["osv"], frame.get("module", "unknown"))
+              if key not in findings or level > findings[key][0]:
+                  findings[key] = (
+                      level,
+                      frame.get("version", "unknown"),
+                      finding.get("fixed_version") or "none",
+                  )
+
+          new = {k: v for k, v in findings.items() if k[0] not in ignored}
+          for (vuln_id, module), (level, version, fixed) in sorted(new.items()):
+              summary = summaries.get(vuln_id) or "no summary"
+              print(
+                  f"NEW {vuln_id} | {module}@{version} | {summary} "
+                  f"| fixed in: {fixed} | {labels[level]}"
+              )
+
+          print(f"{module_dir}: {len(findings)} finding(s), {len(new)} new")
+          if new:
+              print(f"::error::New govulncheck findings in {module_dir}")
+              sys.exit(1)
+          PY
+
+  cargo-audit:
+    name: cargo-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Cache cargo-audit binary
+        id: cache-cargo-audit
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/cargo-audit
+          key: cargo-audit-${{ runner.os }}-${{ runner.arch }}-${{ env.CARGO_AUDIT_VERSION }}
+
+      - name: Install cargo-audit
+        if: steps.cache-cargo-audit.outputs.cache-hit != 'true'
+        run: cargo install --locked cargo-audit --version "${CARGO_AUDIT_VERSION}"
+
+      # A non-zero exit can mean findings or a scan error. The next step
+      # tells them apart by requiring a complete JSON report.
+      - name: Run cargo-audit
+        run: |
+          rc=0
+          cargo audit --file core/tor/Cargo.lock --json > "$RUNNER_TEMP/cargo-audit.json" || rc=$?
+          echo "cargo-audit exit code: ${rc}"
+
+      - name: Compare with baseline
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+          from pathlib import Path
+
+          raw = Path(os.environ["RUNNER_TEMP"], "cargo-audit.json").read_text(encoding="utf-8")
+          baseline = json.loads(Path(".security/cargo-audit-baseline.json").read_text(encoding="utf-8"))
+          ignored = set(baseline["ignored_ids"])
+
+          try:
+              found = json.loads(raw)["vulnerabilities"]["list"]
+          except (ValueError, KeyError, TypeError) as exc:
+              sys.exit(f"cargo-audit produced no usable report, see the previous step: {exc!r}")
+
+          new = [v for v in found if v["advisory"]["id"] not in ignored]
+          for vuln in new:
+              advisory = vuln["advisory"]
+              package = vuln["package"]
+              patched = ", ".join((vuln.get("versions") or {}).get("patched") or []) or "none"
+              print(
+                  f"NEW {advisory['id']} | {package['name']}@{package['version']} "
+                  f"| {advisory['title']} | patched: {patched}"
+              )
+
+          print(f"core/tor: {len(found)} vulnerability(ies), {len(new)} new")
+          if new:
+              print("::error::New cargo-audit vulnerabilities in core/tor")
+              sys.exit(1)
+          PY
+
+  osv-scanner:
+    name: osv-scanner
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install OSV-Scanner
+        run: |
+          mkdir -p "$RUNNER_TEMP/osv"
+          cd "$RUNNER_TEMP/osv"
+          base="https://github.com/google/osv-scanner/releases/download/${OSV_SCANNER_VERSION}"
+          curl -fsSL --retry 3 -O "${base}/osv-scanner_linux_amd64"
+          curl -fsSL --retry 3 -O "${base}/osv-scanner_SHA256SUMS"
+          sha256sum --check --ignore-missing osv-scanner_SHA256SUMS
+          mv osv-scanner_linux_amd64 osv-scanner
+          chmod +x osv-scanner
+          echo "$RUNNER_TEMP/osv" >> "$GITHUB_PATH"
+
+      - name: Scan dependencies
+        run: |
+          rc=0
+          osv-scanner scan source --config .security/osv-scanner.toml --recursive . || rc=$?
+          case "$rc" in
+            0)
+              echo "No new vulnerabilities found."
+              ;;
+            1)
+              echo "::error::OSV-Scanner found new vulnerabilities"
+              exit 1
+              ;;
+            128)
+              echo "::warning::OSV-Scanner found no packages to scan"
+              ;;
+            *)
+              echo "::error::OSV-Scanner failed with exit code ${rc}"
+              exit "$rc"
+              ;;
+          esac
