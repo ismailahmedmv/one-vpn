@@ -34,6 +34,9 @@ jobs:
       - name: Validate MV3 extension manifest, rulesets, and assets
         run: python3 extensions/browser/validate_extension.py
 
+      - name: Test that an update keeps saved settings
+        run: node --test extensions/browser/tests/*.test.js
+
       - name: Package MV3 extension archive
         run: |
           (

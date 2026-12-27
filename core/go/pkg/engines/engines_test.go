@@ -6,11 +6,15 @@ import (
 	"encoding/binary"
 	"io"
 	"net"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/ismailahmedmv/one-vpn/core/go/pkg/config"
+	"github.com/ismailahmedmv/one-vpn/core/go/pkg/failover"
 )
 
 func startMockSOCKS5Server(t *testing.T, rejectCode byte) (string, <-chan string) {
@@ -182,17 +186,36 @@ func TestProcessAdapterRejectsMissingBinaryAndGPL(t *testing.T) {
 	}
 }
 
-func TestBuildDefaultRegistryIncludesFallbackAndNonGPLOnly(t *testing.T) {
+func TestLeakBuildDefaultRegistryHasOnlyRealEngines(t *testing.T) {
+	// Hide engines installed on the host.
+	t.Setenv("PATH", t.TempDir())
+
 	reg, infos := BuildDefaultRegistry(t.TempDir())
-	if len(infos) == 0 {
-		t.Fatal("expected at least DirectFallbackAdapter in registry")
+	if len(infos) != 0 {
+		t.Fatalf("expected an empty registry without engines, got %+v", infos)
+	}
+	for _, proto := range failover.FailoverOrder(config.ProfileFullMask) {
+		if a := reg.Find(proto); a != nil {
+			t.Fatalf("%s resolved to %q without any engine installed", proto, a.Info().Name)
+		}
+	}
+
+	dir := t.TempDir()
+	name := "usque"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	if err := os.WriteFile(filepath.Join(dir, name), []byte("stub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	reg, infos = BuildDefaultRegistry(dir)
+	if len(infos) != 1 || infos[0].Name != "usque" || infos[0].License != "MIT" {
+		t.Fatalf("expected only usque, got %+v", infos)
 	}
 	if reg.Find(config.ProtocolMASQUE) == nil {
-		t.Fatal("expected registry to resolve MASQUE via discovered engine or fallback")
+		t.Fatal("expected usque to serve MASQUE")
 	}
-	for _, info := range infos {
-		if strings.Contains(strings.ToUpper(info.License), "GPL") {
-			t.Fatalf("registry contains disallowed license: %+v", info)
-		}
+	if reg.Find(config.ProtocolWireGuard) != nil {
+		t.Fatal("expected no adapter for WireGuard")
 	}
 }

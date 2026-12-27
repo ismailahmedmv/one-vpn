@@ -20,6 +20,9 @@ final class AppSettings {
         static let trustedWifiPause = "trustedWifiPause"
         static let excludedSplitApps = "excludedSplitApps"
         static let includedSplitApps = "includedSplitApps"
+        /// Read only by `migrateLegacySplitApps`: version 1.0.9, then 1.0.8 and older.
+        static let legacySplitApps = "splitApps"
+        static let legacySelectedAppIDs = "selectedAppIDs"
         static let hasSeenTrustCard = "hasSeenTrustCard"
         static let customRules = "customRules"
         static let tlsFragmentation = "tlsFragmentation"
@@ -170,6 +173,8 @@ final class AppSettings {
             Key.trustedWifiPause: false
         ])
 
+        Self.migrateLegacySplitApps(in: defaults)
+
         theme = AppTheme(rawValue: defaults.string(forKey: Key.theme) ?? "") ?? .system
         tunnelMode = TunnelMode(rawValue: defaults.string(forKey: Key.tunnelMode) ?? "") ?? .fullTunnel
         routingProfile = RoutingProfile(rawValue: defaults.string(forKey: Key.routingProfile) ?? "") ?? .fullSpeed
@@ -229,6 +234,33 @@ final class AppSettings {
         } else {
             customProfiles = []
         }
+    }
+
+    /// Versions up to 1.0.9 kept one app list for both modes. Moves it to the
+    /// active mode's list, once, so an update never drops the user's choices.
+    /// The old keys stay in place, unread, so going back to an old version works.
+    private static func migrateLegacySplitApps(in defaults: UserDefaults) {
+        guard defaults.object(forKey: Key.excludedSplitApps) == nil,
+              defaults.object(forKey: Key.includedSplitApps) == nil else { return }
+
+        let legacy: [SplitAppEntry]
+        if let data = defaults.data(forKey: Key.legacySplitApps),
+           let decoded = try? JSONDecoder().decode([SplitAppEntry].self, from: data) {
+            legacy = decoded
+        } else if let ids = defaults.stringArray(forKey: Key.legacySelectedAppIDs) {
+            legacy = ids.map { id in
+                guard let pack = AppRulePacks.all.first(where: { $0.id == id }) else {
+                    return SplitAppEntry(id: id, name: id, kind: .custom)
+                }
+                return SplitAppEntry(id: pack.id, name: pack.name, kind: .catalog, domains: pack.domains)
+            }
+        } else {
+            return
+        }
+
+        guard let data = try? JSONEncoder().encode(legacy) else { return }
+        let mode = SplitTunnelMode(rawValue: defaults.string(forKey: Key.splitMode) ?? "") ?? .exclude
+        defaults.set(data, forKey: mode == .exclude ? Key.excludedSplitApps : Key.includedSplitApps)
     }
 
     func regenerateAnonymousID() {

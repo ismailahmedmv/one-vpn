@@ -26,11 +26,15 @@ import (
 
 func newTestDaemon(t *testing.T, serveUI bool) *Daemon {
 	t.Helper()
+	reg := failover.NewRegistry()
+	if err := reg.Register(&fakeTunnelAdapter{passThrough: true}); err != nil {
+		t.Fatal(err)
+	}
 	d, err := New(Options{
-		ControlAddr:         "127.0.0.1:0",
-		ProxyAddr:           "127.0.0.1:0",
-		ServeUI:             serveUI,
-		AllowDirectFallback: true,
+		ControlAddr: "127.0.0.1:0",
+		ProxyAddr:   "127.0.0.1:0",
+		ServeUI:     serveUI,
+		Registry:    reg,
 	})
 	if err != nil {
 		t.Fatalf("daemon.New failed: %v", err)
@@ -199,17 +203,16 @@ func TestProxyHTTPConnectAndSOCKS5BlockingAndBypass(t *testing.T) {
 	)
 
 	reg := failover.NewRegistry()
-	if err := reg.Register(failover.NewDirectFallbackAdapter()); err != nil {
+	if err := reg.Register(&fakeTunnelAdapter{passThrough: true}); err != nil {
 		t.Fatal(err)
 	}
 
 	d, err := New(Options{
-		ControlAddr:         "127.0.0.1:0",
-		ProxyAddr:           "127.0.0.1:0",
-		InitialMode:         config.ModeMask,
-		Rules:               rules,
-		Registry:            reg,
-		AllowDirectFallback: true,
+		ControlAddr: "127.0.0.1:0",
+		ProxyAddr:   "127.0.0.1:0",
+		InitialMode: config.ModeMask,
+		Rules:       rules,
+		Registry:    reg,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -388,10 +391,13 @@ func TestProxyHTTPConnectAndSOCKS5BlockingAndBypass(t *testing.T) {
 	}
 }
 
-// fakeTunnelAdapter reports a real (non-simulated) session, but its dials always fail.
+// fakeTunnelAdapter reports a real session. Its dials fail unless passThrough is
+// set, which stands in for a working tunnel by dialing loopback test servers.
 type fakeTunnelAdapter struct {
-	failStart atomic.Bool
-	dials     atomic.Int64
+	passThrough bool
+	simulated   bool
+	failStart   atomic.Bool
+	dials       atomic.Int64
 }
 
 func (a *fakeTunnelAdapter) Info() failover.AdapterInfo {
@@ -413,14 +419,18 @@ func (a *fakeTunnelAdapter) Start(_ context.Context, _ config.TunnelConfig, prot
 		Protocol:       proto,
 		AdapterName:    "fake-tunnel",
 		AdapterLicense: "MIT",
+		Simulated:      a.simulated,
 		StartedAt:      time.Now().UTC(),
 	}, nil
 }
 
 func (a *fakeTunnelAdapter) Stop(context.Context) error { return nil }
 
-func (a *fakeTunnelAdapter) DialContext(context.Context, string, string) (net.Conn, error) {
+func (a *fakeTunnelAdapter) DialContext(ctx context.Context, network, address string) (net.Conn, error) {
 	a.dials.Add(1)
+	if a.passThrough {
+		return (&net.Dialer{}).DialContext(ctx, network, address)
+	}
 	return nil, errors.New("fake tunnel dial failed")
 }
 
@@ -573,7 +583,7 @@ func TestLeakDefaultDaemonRefusesTunnelModes(t *testing.T) {
 func TestLeakSimulatedAdapterRejected(t *testing.T) {
 	for _, mode := range []config.MasterMode{config.ModeSpeed, config.ModeMask} {
 		t.Run(string(mode), func(t *testing.T) {
-			d := newDaemonWithAdapter(t, failover.NewDirectFallbackAdapter(), false)
+			d := newDaemonWithAdapter(t, &fakeTunnelAdapter{simulated: true}, false)
 			if _, err := d.SetMode(context.Background(), mode); !errors.Is(err, errNoTunnel) {
 				t.Fatalf("expected errNoTunnel, got %v", err)
 			}

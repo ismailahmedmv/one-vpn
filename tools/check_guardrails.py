@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import base64
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -306,6 +308,28 @@ def check_workflows() -> list[str]:
     return errors
 
 
+def check_desktop_ui_script(path: Path) -> list[str]:
+    """Parse the console's inline scripts; one syntax error disables the whole page."""
+    node = shutil.which("node")
+    if node is None or not path.exists():
+        return []
+    rel = path.relative_to(ROOT).as_posix()
+    scripts = re.findall(r"<script>(.*?)</script>", path.read_text(encoding="utf-8"), re.S)
+    if not scripts:
+        return [f"[desktop-ui] {rel} has no inline script to check"]
+    errors: list[str] = []
+    for script in scripts:
+        result = subprocess.run(
+            [node, "--check", "-"], input=script, capture_output=True, text=True, encoding="utf-8"
+        )
+        if result.returncode != 0:
+            detail = next(
+                (line for line in result.stderr.splitlines() if "Error" in line), "syntax error"
+            )
+            errors.append(f"[desktop-ui] {rel}: {detail}")
+    return errors
+
+
 def main() -> int:
     files = iter_repo_files()
     all_errors: list[str] = []
@@ -328,6 +352,7 @@ def main() -> int:
     all_errors.extend(secret_errors)
     all_errors.extend(parity_errors)
     all_errors.extend(workflow_errors)
+    all_errors.extend(check_desktop_ui_script(desktop_ui))
 
     if all_errors:
         print(f"Guardrails FAILED ({len(all_errors)} issue(s)):", file=sys.stderr)

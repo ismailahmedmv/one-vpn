@@ -27,6 +27,7 @@ func main() {
 		modeFlag    = flag.String("mode", string(config.ModeOff), "Initial VPN mode: off, dns, speed, or mask")
 		proxyAddr   = flag.String("proxy-addr", daemon.DefaultProxyAddr, "Loopback HTTP CONNECT and SOCKS5 proxy listen address")
 		controlAddr = flag.String("control-addr", daemon.DefaultControlAddr, "Loopback control HTTP API listen address")
+		stateDir    = flag.String("state-dir", "", "Folder for saved settings and profiles (default: onevpn in the user's configuration folder)")
 		showVersion = flag.Bool("version", false, "Print version information and exit")
 	)
 	flag.Parse()
@@ -42,15 +43,23 @@ func main() {
 		os.Exit(2)
 	}
 
+	if *stateDir == "" {
+		if *stateDir, err = daemon.DefaultStateDir(); err != nil {
+			fmt.Fprintf(os.Stderr, "onevpn-core: settings will not be saved: %v\n", err)
+		}
+	}
+
 	registry, discovered := engines.BuildDefaultRegistry(*enginesDir)
 
 	d, err := daemon.New(daemon.Options{
 		ControlAddr: *controlAddr,
 		ProxyAddr:   *proxyAddr,
-		InitialMode: initialMode,
 		ServeUI:     *showUI,
 		UIDir:       *uiDir,
 		Registry:    registry,
+		StateDir:    *stateDir,
+		// Set before the proxy listens, so nothing goes out directly while connecting.
+		RequireTunnel: initialMode == config.ModeSpeed || initialMode == config.ModeMask,
 	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "onevpn-core: %v\n", err)
@@ -65,12 +74,30 @@ func main() {
 		os.Exit(1)
 	}
 
+	// A failed tunnel must not stop the companion: the proxy keeps refusing
+	// traffic and the console can show why. Exiting would free the proxy port,
+	// and apps that skip a dead proxy would then connect directly.
+	activeMode := initialMode
+	if initialMode != config.ModeOff {
+		if _, err := d.SetMode(ctx, initialMode); err != nil {
+			activeMode = config.ModeOff
+			fmt.Fprintf(os.Stderr, "onevpn-core: could not start %s mode: %v\n", initialMode, err)
+			fmt.Fprintln(os.Stderr, "onevpn-core: not connected; proxy traffic is blocked until you select Off or DNS Only")
+		}
+	}
+
 	engineNames := make([]string, 0, len(discovered))
 	for _, info := range discovered {
 		engineNames = append(engineNames, fmt.Sprintf("%s (%s)", info.Name, info.License))
 	}
+	if len(engineNames) == 0 {
+		engineNames = append(engineNames, "none installed (Full Speed and Full Mask need one)")
+	}
+	if warning := d.Status().StorageWarning; warning != "" {
+		fmt.Fprintf(os.Stderr, "onevpn-core: %s\n", warning)
+	}
 	fmt.Printf("One VPN Core %s started\n", daemon.Version)
-	fmt.Printf("  Mode:        %s\n", initialMode)
+	fmt.Printf("  Mode:        %s\n", activeMode)
 	fmt.Printf("  Engines:     %s\n", strings.Join(engineNames, ", "))
 	fmt.Printf("  Proxy:       http://%s (HTTP CONNECT + SOCKS5)\n", d.ProxyAddr())
 	fmt.Printf("  Control API: http://%s/api/status\n", d.ControlAddr())

@@ -350,6 +350,9 @@ class AppSettings(
             emptyList()
         }
 
+        val splitMode = SplitTunnelMode.fromRawValue(store.getString(KEY_SPLIT_MODE, null))
+        migrateLegacyAppPackages(splitMode)
+
         return SettingsSnapshot(
             theme = AppTheme.fromRawValue(store.getString(KEY_THEME, null)),
             tunnelMode = TunnelMode.fromRawValue(store.getString(KEY_TUNNEL_MODE, null)),
@@ -358,7 +361,7 @@ class AppSettings(
             dnsProvider = DNSProvider.fromRawValue(store.getString(KEY_DNS_PROVIDER, null)),
             selectedRouteId = store.getString(KEY_SELECTED_ROUTE_ID, DEFAULT_ROUTE_ID) ?: DEFAULT_ROUTE_ID,
             multiHop = store.getBoolean(KEY_MULTI_HOP, false),
-            splitMode = SplitTunnelMode.fromRawValue(store.getString(KEY_SPLIT_MODE, null)),
+            splitMode = splitMode,
             regionalDirectBypass = store.getBoolean(KEY_REGIONAL_DIRECT_BYPASS, false),
             lanBypass = store.getBoolean(KEY_LAN_BYPASS, true),
             trustedWifiPause = store.getBoolean(KEY_TRUSTED_WIFI_PAUSE, false),
@@ -379,6 +382,22 @@ class AppSettings(
         )
     }
 
+    /**
+     * Versions up to 1.0.9 kept one app list for both modes. Moves it to the
+     * active mode's list, once, so an update never drops the user's choices.
+     * The old key stays in place, unread, so going back to an old version works.
+     */
+    private fun migrateLegacyAppPackages(splitMode: SplitTunnelMode) {
+        if (store.getStringSet(KEY_EXCLUDED_APP_PACKAGES) != null ||
+            store.getStringSet(KEY_INCLUDED_APP_PACKAGES) != null
+        ) {
+            return
+        }
+        val legacy = store.getStringSet(KEY_LEGACY_APP_PACKAGES) ?: return
+        val key = if (splitMode == SplitTunnelMode.EXCLUDE) KEY_EXCLUDED_APP_PACKAGES else KEY_INCLUDED_APP_PACKAGES
+        store.putStringSet(key, legacy)
+    }
+
     companion object {
         private const val PREFS_NAME = "one_vpn_settings"
         const val DEFAULT_ROUTE_ID = "auto-stealth-cn"
@@ -397,6 +416,8 @@ class AppSettings(
         private const val KEY_TRUSTED_WIFI_PAUSE = "trustedWifiPause"
         private const val KEY_EXCLUDED_APP_PACKAGES = "excludedAppPackages"
         private const val KEY_INCLUDED_APP_PACKAGES = "includedAppPackages"
+        /** Read only by [migrateLegacyAppPackages]. */
+        private const val KEY_LEGACY_APP_PACKAGES = "selectedAppPackages"
         private const val KEY_HAS_SEEN_TRUST_CARD = "hasSeenTrustCard"
         private const val KEY_CUSTOM_RULES = "customRules"
         private const val KEY_TLS_FRAGMENTATION = "tlsFragmentation"
