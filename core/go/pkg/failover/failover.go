@@ -50,6 +50,11 @@ type TunnelAdapter interface {
 	DialContext(ctx context.Context, network, address string) (net.Conn, error)
 }
 
+// LivenessReporter is implemented by adapters whose engine can die on its own.
+type LivenessReporter interface {
+	Alive() bool
+}
+
 // AttemptResult records the outcome of a single protocol step in a failover run.
 type AttemptResult struct {
 	Attempt     int             `json:"attempt"`
@@ -373,11 +378,15 @@ func (c *Controller) Disconnect(ctx context.Context) error {
 	return nil
 }
 
-// ActiveSession returns a copy of the current Session, or nil if disconnected.
+// ActiveSession returns a copy of the current Session, or nil if disconnected
+// or if the engine behind it has died.
 func (c *Controller) ActiveSession() *Session {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	if c.session == nil {
+		return nil
+	}
+	if lr, ok := c.active.(LivenessReporter); ok && !lr.Alive() {
 		return nil
 	}
 	cp := *c.session

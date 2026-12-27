@@ -105,6 +105,7 @@ type Daemon struct {
 	anonymousID       string
 	customProfiles    []parser.ImportedProfile
 	dnsConnectedSince *time.Time
+	directEpoch       uint64 // bumped when direct traffic stops being allowed
 	controlAddrActual string
 	proxyAddrActual   string
 
@@ -114,6 +115,7 @@ type Daemon struct {
 
 	connsMu     sync.Mutex
 	activeConns map[net.Conn]struct{}
+	directConns map[net.Conn]struct{} // direct upstreams not covered by a bypass rule
 
 	stopCh   chan struct{}
 	stopOnce sync.Once
@@ -204,6 +206,7 @@ func New(opts Options) (*Daemon, error) {
 		cfg:          config.Default(),
 		anonymousID:  anonID,
 		activeConns:  make(map[net.Conn]struct{}),
+		directConns:  make(map[net.Conn]struct{}),
 		stopCh:       make(chan struct{}),
 	}
 
@@ -373,7 +376,9 @@ func (d *Daemon) SetMode(ctx context.Context, mode config.MasterMode) (StatusRes
 		}
 		d.mu.Lock()
 		d.mode = parsed
+		d.directEpoch++
 		d.mu.Unlock()
+		d.closeDirectConns()
 		return d.Status(), nil
 	}
 
@@ -488,6 +493,9 @@ func (d *Daemon) UpdateSettings(ctx context.Context, patch SettingsPatch) (Statu
 	}
 	if patch.KillSwitch != nil {
 		d.cfg.KillSwitch = *patch.KillSwitch
+		if d.cfg.KillSwitch {
+			d.directEpoch++
+		}
 	}
 	if patch.PostQuantum != nil {
 		d.cfg.PostQuantum = *patch.PostQuantum
@@ -545,6 +553,9 @@ func (d *Daemon) UpdateSettings(ctx context.Context, patch SettingsPatch) (Statu
 	activeMode := d.mode
 	d.mu.Unlock()
 
+	if patch.KillSwitch != nil && *patch.KillSwitch {
+		d.closeDirectConns()
+	}
 	if needReconnect && (activeMode == config.ModeSpeed || activeMode == config.ModeMask) {
 		return d.SetMode(ctx, activeMode)
 	}

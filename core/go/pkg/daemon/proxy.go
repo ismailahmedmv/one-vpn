@@ -153,6 +153,7 @@ func (d *Daemon) dialTarget(ctx context.Context, targetAddr string, bypass bool)
 	d.mu.RLock()
 	mode := d.mode
 	killSwitch := d.cfg.KillSwitch
+	epoch := d.directEpoch
 	d.mu.RUnlock()
 
 	sess := d.controller.ActiveSession()
@@ -168,7 +169,43 @@ func (d *Daemon) dialTarget(ctx context.Context, targetAddr string, bypass bool)
 	if killSwitch || mode == config.ModeSpeed || mode == config.ModeMask {
 		return nil, errNoTunnel
 	}
-	return d.directDialer.DialContext(ctx, "tcp", targetAddr)
+	conn, err := d.directDialer.DialContext(ctx, "tcp", targetAddr)
+	if err != nil {
+		return nil, err
+	}
+	d.connsMu.Lock()
+	d.directConns[conn] = struct{}{}
+	d.connsMu.Unlock()
+
+	// The epoch is bumped before connections are closed, so a dial that raced
+	// with the change is caught either here or by closeDirectConns.
+	d.mu.RLock()
+	stale := d.directEpoch != epoch
+	d.mu.RUnlock()
+	if stale {
+		d.closeUpstream(conn)
+		return nil, errNoTunnel
+	}
+	return conn, nil
+}
+
+// closeUpstream closes conn and forgets it if it was a tracked direct connection.
+func (d *Daemon) closeUpstream(conn net.Conn) {
+	d.connsMu.Lock()
+	delete(d.directConns, conn)
+	d.connsMu.Unlock()
+	_ = conn.Close()
+}
+
+// closeDirectConns drops connections opened from the user's real IP before the
+// tunnel or kill switch came on. Connections allowed by a bypass rule stay open.
+func (d *Daemon) closeDirectConns() {
+	d.connsMu.Lock()
+	defer d.connsMu.Unlock()
+	for conn := range d.directConns {
+		_ = conn.Close()
+		delete(d.directConns, conn)
+	}
 }
 
 func (d *Daemon) handleSOCKS5(conn net.Conn, br *bufio.Reader) {
@@ -270,7 +307,7 @@ func (d *Daemon) handleSOCKS5(conn net.Conn, br *bufio.Reader) {
 		writeSOCKS5Reply(conn, 0x05)
 		return
 	}
-	defer upstream.Close()
+	defer d.closeUpstream(upstream)
 
 	writeSOCKS5Reply(conn, 0x00)
 	relayBidirectional(br, conn, upstream)
@@ -327,7 +364,7 @@ func (d *Daemon) handleHTTPProxy(conn net.Conn, br *bufio.Reader) {
 		_, _ = io.WriteString(conn, "HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n")
 		return
 	}
-	defer upstream.Close()
+	defer d.closeUpstream(upstream)
 
 	if req.Method == http.MethodConnect {
 		if _, err := io.WriteString(conn, "HTTP/1.1 200 Connection Established\r\n\r\n"); err != nil {
