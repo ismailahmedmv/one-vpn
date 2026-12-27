@@ -101,4 +101,5 @@ dependencies {
     androidTestImplementation(
         "com.google.android.apps.common.testing.accessibility.framework:accessibility-test-framework:4.1.1",
     )
+    androidTestImplementation("com.google.guava:guava:33.3.1-android") // its API returns Guava types
 }
