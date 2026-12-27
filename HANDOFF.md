@@ -49,7 +49,7 @@ cmp -s desktop/ui/index.html core/go/pkg/daemon/ui/index.html
     3. `ios-simulator-ui-e2e` (`xcode-27`): runs `OneVPNUITests` on iOS Simulator (note: Apple does not run `NEPacketTunnelProvider` in Simulator).
 
 - **Update tests (profiles, rules and settings survive an update):**
-  - `UpdateKeepsDataTest.kt` (Android), `UpdateKeepsDataTests.swift` (iOS and macOS) and `extensions/browser/tests/` load data written exactly as released versions saved it.
+  - `UpdateKeepsDataTest.kt` (Android), `UpdateKeepsDataTests.swift` (iOS and macOS), `core/go/pkg/daemon/store_test.go` (desktop) and `extensions/browser/tests/` load data written exactly as released versions saved it.
   - `.github/workflows/android-update.yml` installs v1.0.9 and v1.2.0 on an emulator and updates them to the current commit. Add each new release to `OLD_VERSIONS`.
   - When you rename or restructure a saved key, migrate the old one and add a fixture. Never edit an existing fixture to make a test pass.
 

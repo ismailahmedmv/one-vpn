@@ -600,6 +600,8 @@
       Running in standalone preview mode. Start <code>onevpn-core --ui</code> on <code>127.0.0.1:10809</code> for live daemon control and local HTTP/SOCKS5 proxy enforcement.
     </div>
 
+    <div id="storageBanner" class="banner" role="status"></div>
+
     <!-- Navigation -->
     <nav class="glass-strong nav-bar" aria-label="Primary sections">
       <button type="button" class="nav-tab active" data-tab="vpn">VPN</button>
@@ -1120,6 +1122,8 @@
         $("daemonStateText").textContent = daemonOnline ? "Companion Live" : "Preview Mode";
         $("proxyAddrPill").textContent = status.proxyAddr || "127.0.0.1:10808";
         $("offlineBanner").classList.toggle("show", !daemonOnline);
+        $("storageBanner").textContent = status.storageWarning || "";
+        $("storageBanner").classList.toggle("show", daemonOnline && !!status.storageWarning);
 
         // Hero Arc + Midpoint Shield colors across all 4 modes
         const isActive = mode !== "off" && !!status.connected;

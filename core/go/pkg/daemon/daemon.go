@@ -42,6 +42,12 @@ type Options struct {
 	Rules       *routing.Rules
 	Catalog     *routing.BootstrapCatalog
 	Registry    *failover.Registry
+	// StateDir is where settings and imported profiles are kept between runs.
+	// Empty keeps them in memory only.
+	StateDir string
+	// RequireTunnel refuses non-bypass proxy traffic from the start, for a caller
+	// that is about to select Full Speed or Full Mask.
+	RequireTunnel bool
 }
 
 // StatsSnapshot reports aggregate local proxy decision counts (zero traffic logs).
@@ -86,6 +92,7 @@ type StatusResponse struct {
 	AppPacks                []routing.AppRulePack    `json:"appPacks"`
 	Lists                   ListCounts               `json:"lists"`
 	Stats                   StatsSnapshot            `json:"stats"`
+	StorageWarning          string                   `json:"storageWarning,omitempty"`
 }
 
 // Daemon hosts the loopback control HTTP API (127.0.0.1:10809) and loopback
@@ -98,6 +105,7 @@ type Daemon struct {
 	directDialer *net.Dialer
 
 	modeMu sync.Mutex // serializes connect/disconnect transitions
+	saveMu sync.Mutex // serializes writes of the state file; taken before mu
 
 	mu                sync.RWMutex
 	mode              config.MasterMode
@@ -105,6 +113,13 @@ type Daemon struct {
 	anonymousID       string
 	customProfiles    []parser.ImportedProfile
 	dnsConnectedSince *time.Time
+	// tunnelWanted stays set after a failed start, so traffic is refused until the
+	// user picks Off or DNS Only, whatever the kill switch says.
+	tunnelWanted      bool
+	savedSettings     SettingsPatch // every setting the user changed
+	savingDisabled    bool
+	saveFailed        bool
+	storageWarning    string
 	directEpoch       uint64 // bumped when direct traffic stops being allowed
 	controlAddrActual string
 	proxyAddrActual   string
@@ -208,7 +223,9 @@ func New(opts Options) (*Daemon, error) {
 		activeConns:  make(map[net.Conn]struct{}),
 		directConns:  make(map[net.Conn]struct{}),
 		stopCh:       make(chan struct{}),
+		tunnelWanted: opts.RequireTunnel,
 	}
+	d.loadState()
 
 	if opts.InitialMode != config.ModeOff {
 		if _, err := d.SetMode(context.Background(), opts.InitialMode); err != nil {
@@ -245,6 +262,9 @@ func (d *Daemon) Start(ctx context.Context) error {
 	d.controlAddrActual = controlLn.Addr().String()
 	d.proxyAddrActual = proxyLn.Addr().String()
 	d.mu.Unlock()
+
+	// Keeps the anonymous ID of a first run. Only the process that owns the ports writes.
+	d.saveState()
 
 	d.wg.Add(2)
 	go func() {
@@ -337,6 +357,7 @@ func (d *Daemon) SetMode(ctx context.Context, mode config.MasterMode) (StatusRes
 		}
 		d.mu.Lock()
 		d.mode = config.ModeOff
+		d.tunnelWanted = false
 		d.dnsConnectedSince = nil
 		d.mu.Unlock()
 		return d.Status(), nil
@@ -348,6 +369,7 @@ func (d *Daemon) SetMode(ctx context.Context, mode config.MasterMode) (StatusRes
 		now := time.Now().UTC()
 		d.mu.Lock()
 		d.mode = config.ModeDNS
+		d.tunnelWanted = false
 		d.cfg.TunnelMode = config.TunnelModeDNSOnly
 		d.dnsConnectedSince = &now
 		d.mu.Unlock()
@@ -360,12 +382,16 @@ func (d *Daemon) SetMode(ctx context.Context, mode config.MasterMode) (StatusRes
 		}
 
 		d.mu.Lock()
+		d.tunnelWanted = true
+		d.directEpoch++
 		d.cfg.TunnelMode = config.TunnelModeFull
 		d.cfg.RoutingProfile = profile
 		d.dnsConnectedSince = nil
 		cfgClone := d.cfg.Clone()
 		supported := d.supportedProtocolsLocked(cfgClone.ServerID)
 		d.mu.Unlock()
+		// Before connecting, so they also close when the tunnel fails to start.
+		d.closeDirectConns()
 
 		if _, _, err := d.controller.Connect(ctx, cfgClone, supported); err != nil {
 			return StatusResponse{}, err
@@ -376,9 +402,7 @@ func (d *Daemon) SetMode(ctx context.Context, mode config.MasterMode) (StatusRes
 		}
 		d.mu.Lock()
 		d.mode = parsed
-		d.directEpoch++
 		d.mu.Unlock()
-		d.closeDirectConns()
 		return d.Status(), nil
 	}
 
@@ -407,8 +431,10 @@ func (d *Daemon) ImportProfile(raw string) (*parser.ImportedProfile, StatusRespo
 	} else {
 		d.cfg.Outbound = nil
 	}
+	d.recordSettingsLocked(SettingsPatch{ServerID: &prof.ID})
 	activeMode := d.mode
 	d.mu.Unlock()
+	d.saveState()
 
 	if activeMode == config.ModeSpeed || activeMode == config.ModeMask {
 		if _, err := d.SetMode(context.Background(), activeMode); err != nil {
@@ -420,25 +446,39 @@ func (d *Daemon) ImportProfile(raw string) (*parser.ImportedProfile, StatusRespo
 	return &cp, d.Status(), nil
 }
 
-// UpdateSettings validates and applies a partial settings patch atomically.
+// UpdateSettings validates, applies, and saves a partial settings patch.
 func (d *Daemon) UpdateSettings(ctx context.Context, patch SettingsPatch) (StatusResponse, error) {
+	reconnectMode, err := d.applySettings(patch)
+	if err != nil {
+		return StatusResponse{}, err
+	}
+	d.saveState()
+	if reconnectMode != config.ModeOff {
+		return d.SetMode(ctx, reconnectMode)
+	}
+	return d.Status(), nil
+}
+
+// applySettings applies patch atomically. It returns the tunnel mode to reconnect,
+// or ModeOff when no reconnect is needed.
+func (d *Daemon) applySettings(patch SettingsPatch) (config.MasterMode, error) {
 	// Validate enum inputs before taking the write lock.
 	if patch.PreferredProtocol != nil {
 		p := config.Protocol(strings.TrimSpace(*patch.PreferredProtocol))
 		if !p.Valid() {
-			return StatusResponse{}, fmt.Errorf("invalid preferredProtocol %q", *patch.PreferredProtocol)
+			return config.ModeOff, fmt.Errorf("invalid preferredProtocol %q", *patch.PreferredProtocol)
 		}
 	}
 	if patch.DNSProvider != nil {
 		p := config.DNSProvider(strings.TrimSpace(*patch.DNSProvider))
 		if !p.Valid() {
-			return StatusResponse{}, fmt.Errorf("invalid dnsProvider %q", *patch.DNSProvider)
+			return config.ModeOff, fmt.Errorf("invalid dnsProvider %q", *patch.DNSProvider)
 		}
 	}
 	if patch.SplitMode != nil {
 		m := config.SplitTunnelMode(strings.TrimSpace(*patch.SplitMode))
 		if m != config.SplitModeExclude && m != config.SplitModeInclude {
-			return StatusResponse{}, fmt.Errorf("invalid splitMode %q", *patch.SplitMode)
+			return config.ModeOff, fmt.Errorf("invalid splitMode %q", *patch.SplitMode)
 		}
 	}
 
@@ -447,7 +487,7 @@ func (d *Daemon) UpdateSettings(ctx context.Context, patch SettingsPatch) (Statu
 		var err error
 		newAnonID, err = config.GenerateAnonymousID()
 		if err != nil {
-			return StatusResponse{}, err
+			return config.ModeOff, err
 		}
 	}
 
@@ -466,6 +506,7 @@ func (d *Daemon) UpdateSettings(ctx context.Context, patch SettingsPatch) (Statu
 		if d.cfg.ServerID == target {
 			d.cfg.ServerID = "auto-stealth-cn"
 			d.cfg.Outbound = nil
+			d.savedSettings.ServerID = nil
 			needReconnect = true
 		}
 	}
@@ -550,6 +591,7 @@ func (d *Daemon) UpdateSettings(ctx context.Context, patch SettingsPatch) (Statu
 	if newAnonID != "" {
 		d.anonymousID = newAnonID
 	}
+	d.recordSettingsLocked(patch)
 	activeMode := d.mode
 	d.mu.Unlock()
 
@@ -557,9 +599,9 @@ func (d *Daemon) UpdateSettings(ctx context.Context, patch SettingsPatch) (Statu
 		d.closeDirectConns()
 	}
 	if needReconnect && (activeMode == config.ModeSpeed || activeMode == config.ModeMask) {
-		return d.SetMode(ctx, activeMode)
+		return activeMode, nil
 	}
-	return d.Status(), nil
+	return config.ModeOff, nil
 }
 
 // Status returns a race-free snapshot of the daemon state, configuration, and counters.
@@ -581,6 +623,7 @@ func (d *Daemon) Status() StatusResponse {
 	}
 	profiles := append([]parser.ImportedProfile(nil), d.customProfiles...)
 	routeName, routeSub := d.routeSummaryLocked(cfgCopy)
+	storageWarning := d.storageWarning
 	d.mu.RUnlock()
 
 	// Never expose outbound credentials in the JSON settings payload.
@@ -622,6 +665,7 @@ func (d *Daemon) Status() StatusResponse {
 			BypassedRequests:      d.bypassedCount.Load(),
 			BlockedAdsAndTrackers: d.blockedCount.Load(),
 		},
+		StorageWarning: storageWarning,
 	}
 
 	switch mode {
