@@ -83,6 +83,7 @@ targets:
     platform: macOS
     sources:
       - path: OneVPNMacTests
+      - path: ../ios/OneVPNTests/UpdateKeepsDataTests.swift
       - path: OneVPNMac/VPN/VPNStore.swift
       - path: ../ios/OneVPN/Shared/ProtocolModels.swift
       - path: ../ios/OneVPN/Shared/ProtocolParser.swift
