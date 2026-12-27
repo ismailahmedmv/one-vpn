@@ -98,6 +98,18 @@ final class AppSettings {
     var selectedAppIDs: [String] {
         splitApps.map(\.id)
     }
+    /// One-line summary of the app rules for the home screen.
+    var splitSummary: String {
+        let count = splitApps.count
+        switch splitMode {
+        case .exclude:
+            if count == 0 { return "All apps protected" }
+            return count == 1 ? "1 app skips the VPN" : "\(count) apps skip the VPN"
+        case .include:
+            if count == 0 { return "No apps selected" }
+            return "Only \(count) \(count == 1 ? "app" : "apps") protected"
+        }
+    }
     var hasSeenTrustCard: Bool {
         didSet { defaults.set(hasSeenTrustCard, forKey: Key.hasSeenTrustCard) }
     }

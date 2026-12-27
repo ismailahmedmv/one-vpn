@@ -6,18 +6,21 @@ enum OneTab: Hashable {
 
 struct ContentView: View {
     @Environment(AppSettings.self) private var settings
+    @Environment(VPNStore.self) private var vpnStore
     @Environment(\.colorScheme) private var colorScheme
     @State private var selectedTab: OneTab = .home
+    /// Mode waiting for the first-run alert to be accepted.
+    @State private var pendingStop: VPNStore.MasterStop?
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            HomeView(selectedTab: $selectedTab)
+            HomeView(selectedTab: $selectedTab, onSelectStop: selectStop)
                 .tabItem {
                     Label("VPN", systemImage: "shield.fill")
                 }
                 .tag(OneTab.home)
 
-            ServersView(selectedTab: $selectedTab)
+            ServersView(selectedTab: $selectedTab, onSelectStop: selectStop)
                 .tabItem {
                     Label("Servers", systemImage: "globe")
                 }
@@ -25,7 +28,7 @@ struct ContentView: View {
 
             SplitTunnelView()
                 .tabItem {
-                    Label("Split", systemImage: "arrow.triangle.branch")
+                    Label("Apps", systemImage: "arrow.triangle.branch")
                 }
                 .tag(OneTab.split)
 
@@ -36,5 +39,33 @@ struct ContentView: View {
                 .tag(OneTab.settings)
         }
         .tint(OnePalette.teal(for: settings.theme.colorScheme ?? colorScheme))
+        .alert(
+            "Before you connect",
+            isPresented: Binding(
+                get: { pendingStop != nil },
+                set: { if !$0 { pendingStop = nil } }
+            ),
+            presenting: pendingStop
+        ) { stop in
+            Button("Continue") {
+                settings.hasSeenTrustCard = true
+                vpnStore.selectMasterStop(stop)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("""
+            • Fast: Quickest connection for everyday browsing.
+            • Private: Hides your location (slower).
+            • We never sell or log your browsing.
+            """)
+        }
+    }
+
+    private func selectStop(_ stop: VPNStore.MasterStop) {
+        if stop != .off && !settings.hasSeenTrustCard {
+            pendingStop = stop
+        } else {
+            vpnStore.selectMasterStop(stop)
+        }
     }
 }

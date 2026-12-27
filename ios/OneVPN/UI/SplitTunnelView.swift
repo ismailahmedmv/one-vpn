@@ -5,6 +5,7 @@ struct SplitTunnelView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var showAddSheet = false
+    @State private var showAdvanced = false
     @State private var newRule = ""
     @State private var ruleError: String?
 
@@ -14,20 +15,30 @@ struct SplitTunnelView: View {
             List {
                 Section {
                     Picker("Mode", selection: $settings.splitMode) {
-                        ForEach(SplitTunnelMode.allCases) { mode in
-                            Text(mode.displayName).tag(mode)
-                        }
+                        Text("Except…").tag(SplitTunnelMode.exclude)
+                        Text("Only these").tag(SplitTunnelMode.include)
                     }
                     .pickerStyle(.segmented)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                    .onChange(of: settings.splitMode) { _, mode in
+                        if mode == .include && settings.splitApps.isEmpty {
+                            showAddSheet = true
+                        }
+                    }
+                } footer: {
+                    Text(
+                        settings.splitMode == .exclude
+                            ? "Protect all apps except the ones you choose below."
+                            : "Protect only the apps you choose below."
+                    )
                 }
 
-                Section {
+                Section("Presets") {
                     Toggle(isOn: $settings.regionalDirectBypass) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Regional Direct")
-                            Text("64 regional domains routed directly")
+                            Text("Local sites skip the VPN")
+                            Text("Faster banking and streaming at home")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -36,29 +47,21 @@ struct SplitTunnelView: View {
 
                     Toggle(isOn: $settings.lanBypass) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Local Network")
-                            Text("LAN, AirPlay, and local printers")
+                            Text("Allow local devices")
+                            Text("Printers, casting, and smart-home devices")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                     }
                     .tint(OnePalette.accentGreen(for: colorScheme))
-                } header: {
-                    Text("Presets")
-                } footer: {
-                    Text(
-                        settings.splitMode == .exclude
-                            ? "Selected apps, domains, and local networks bypass the VPN directly."
-                            : "Only selected apps, domains, and IP ranges use the VPN tunnel."
-                    )
                 }
 
                 Section {
                     if settings.splitApps.isEmpty {
                         Text(
                             settings.splitMode == .exclude
-                                ? "No exceptions added. Tap Add App or Service to exclude an app or service from the VPN."
-                                : "No allowed apps added. Tap Add App or Service to select what should use the VPN."
+                                ? "All apps are protected. Tap Add App or Service to let one skip the VPN."
+                                : "Tap Add App or Service to choose what should use the VPN."
                         )
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
@@ -74,6 +77,9 @@ struct SplitTunnelView: View {
                                         .foregroundStyle(.secondary)
                                 }
                                 Spacer()
+                                RemoveButton(name: entry.name) {
+                                    settings.removeSplitApp(id: entry.id)
+                                }
                             }
                         }
                         .onDelete { offsets in
@@ -90,26 +96,26 @@ struct SplitTunnelView: View {
                         Label("Add App or Service", systemImage: "plus.circle.fill")
                     }
                 } header: {
-                    HStack {
-                        Text(settings.splitMode == .exclude ? "Exceptions" : "Allowed Apps")
-                        Spacer()
-                        Text("\(settings.splitApps.count) Added")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                    Text(settings.splitMode == .exclude ? "Exceptions" : "Protected apps")
                 } footer: {
-                    Text("iOS does not allow consumer apps to list installed apps or apply per-app bundle routing without MDM. Added entries route by domain and may affect other apps using the same services.")
+                    Text("iOS doesn't let a VPN app treat single apps differently. Your choices are saved, but all apps still use the VPN for now.")
                 }
 
-                Section("Domains & IP Addresses") {
-                    if settings.customRules.isEmpty {
-                        Text("No custom domain or CIDR rules added.")
-                            .font(.subheadline)
+                Section {
+                    DisclosureGroup("Advanced", isExpanded: $showAdvanced) {
+                        Text("Websites & IP addresses")
+                            .font(.footnote)
                             .foregroundStyle(.secondary)
-                    } else {
+
                         ForEach(settings.customRules, id: \.self) { rule in
-                            Text(rule)
-                                .font(.system(.subheadline, design: .monospaced))
+                            HStack {
+                                Text(rule)
+                                    .font(.system(.subheadline, design: .monospaced))
+                                Spacer()
+                                RemoveButton(name: rule) {
+                                    settings.removeCustomRule(rule)
+                                }
+                            }
                         }
                         .onDelete { offsets in
                             let rules = offsets.map { settings.customRules[$0] }
@@ -117,28 +123,33 @@ struct SplitTunnelView: View {
                                 settings.removeCustomRule(rule)
                             }
                         }
-                    }
 
-                    HStack {
-                        TextField("Add domain or CIDR…", text: $newRule)
-                            .autocorrectionDisabled()
-                            .textInputAutocapitalization(.never)
-                            .onChange(of: newRule) { _, _ in ruleError = nil }
-                            .onSubmit(addRule)
-                        Button("Add", action: addRule)
-                            .disabled(newRule.trimmingCharacters(in: .whitespaces).isEmpty)
-                    }
-                    if let ruleError {
-                        Text(ruleError)
-                            .font(.caption)
-                            .foregroundStyle(.red)
+                        HStack {
+                            TextField("Website or address, e.g. example.com", text: $newRule)
+                                .autocorrectionDisabled()
+                                .textInputAutocapitalization(.never)
+                                .onChange(of: newRule) { _, _ in ruleError = nil }
+                                .onSubmit(addRule)
+                            Button("Add", action: addRule)
+                                .disabled(newRule.trimmingCharacters(in: .whitespaces).isEmpty)
+                        }
+                        if let ruleError {
+                            Text(ruleError)
+                                .font(.caption)
+                                .foregroundStyle(.red)
+                        }
                     }
                 }
             }
             .listStyle(.insetGrouped)
-            .navigationTitle("Split Tunneling")
+            .navigationTitle("Apps & exceptions")
             .sheet(isPresented: $showAddSheet) {
                 AddSplitAppSheet()
+            }
+            .onAppear {
+                if !settings.customRules.isEmpty {
+                    showAdvanced = true
+                }
             }
         }
     }
@@ -181,7 +192,7 @@ struct SplitTunnelView: View {
 
     private func addRule() {
         guard RoutingRules.isValidRule(newRule) else {
-            ruleError = "Enter a valid domain, IP, or CIDR (e.g. example.com or 10.0.0.0/8)."
+            ruleError = "Enter a valid website or IP address, e.g. example.com."
             return
         }
         settings.addCustomRule(newRule)
@@ -204,7 +215,7 @@ private struct AddSplitAppSheet: View {
             List {
                 Section {
                     TextField("App or service name", text: $customName)
-                    TextField("Domains or CIDRs (comma-separated)", text: $customDomains)
+                    TextField("Websites or addresses, separated by commas", text: $customDomains)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                     Button("Add Custom Entry") {
@@ -214,7 +225,7 @@ private struct AddSplitAppSheet: View {
                 } header: {
                     Text("Custom App or Service")
                 } footer: {
-                    Text("Add any app name with its domains or IP ranges. Domains are also applied to your routing rules.")
+                    Text("Its websites are also added to your list under Advanced.")
                 }
 
                 Section("Browse Service Catalog") {
@@ -249,12 +260,13 @@ private struct AddSplitAppSheet: View {
                                 Image(systemName: selected ? "checkmark.circle.fill" : "plus.circle")
                                     .foregroundStyle(selected ? OnePalette.accentGreen(for: colorScheme) : .secondary)
                             }
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }
                 }
             }
-            .navigationTitle(settings.splitMode == .exclude ? "Add Exception" : "Allow App")
+            .navigationTitle(settings.splitMode == .exclude ? "Skip VPN for app" : "Protect app")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $search, prompt: "Filter services")
             .toolbar {
@@ -279,7 +291,7 @@ private struct AddSplitAppSheet: View {
         let parsedDomains = customDomains
             .components(separatedBy: CharacterSet(charactersIn: ",\n;"))
             .map { RoutingRules.normalize($0) }
-            .filter { !$0.isEmpty }
+            .filter { !$0.isEmpty && RoutingRules.isValidRule($0) }
         let entry = SplitAppEntry(
             id: "custom-\(UUID().uuidString.lowercased())",
             name: name,

@@ -51,6 +51,20 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertTrue(reloaded.customRules.contains("example.cn"))
     }
 
+    func testSplitSummaryUsesPlainLanguage() {
+        let settings = AppSettings(defaults: freshDefaults())
+        XCTAssertEqual(settings.splitSummary, "All apps protected")
+        settings.toggleApp("youtube")
+        XCTAssertEqual(settings.splitSummary, "1 app skips the VPN")
+        settings.toggleApp("netflix")
+        XCTAssertEqual(settings.splitSummary, "2 apps skip the VPN")
+
+        settings.splitMode = .include
+        XCTAssertEqual(settings.splitSummary, "No apps selected")
+        settings.toggleApp("youtube")
+        XCTAssertEqual(settings.splitSummary, "Only 1 app protected")
+    }
+
     func testCustomProfileSecretsStoredOutsideUserDefaults() throws {
         let defaults = freshDefaults()
         let secrets = InMemoryProfileSecretStore()
@@ -276,6 +290,36 @@ final class RoutingAndCatalogTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: iosDomains, encoding: .utf8), try String(contentsOf: androidDomains, encoding: .utf8))
     }
 
+    func testServerListGroupsAndSearch() throws {
+        let servers = ServerCatalog().servers
+        XCTAssertEqual(
+            Set(servers.filter(\.isBridge).map(\.id)),
+            ["hybrid-warp-tor", "tor-webtunnel-cn", "tor-snowflake-cn"]
+        )
+        XCTAssertFalse(servers.filter(\.isCountry).isEmpty)
+        XCTAssertTrue(servers.allSatisfy { !($0.isCountry && $0.isBridge) })
+
+        let automatic = try XCTUnwrap(servers.first { $0.id == "auto-stealth-cn" })
+        XCTAssertEqual(automatic.listName, "Automatic (recommended)")
+        XCTAssertTrue(automatic.matches("recommended"))
+        XCTAssertTrue(automatic.matches(""))
+        XCTAssertFalse(automatic.matches("zzz"))
+    }
+
+    func testLastChosenStopIsKeptWhileOff() {
+        let store = VPNStore(
+            settings: AppSettings(defaults: freshDefaults()),
+            catalog: ServerCatalog(),
+            routingRules: RoutingRules()
+        )
+        for stop in [VPNStore.MasterStop.dnsOnly, .fullSpeed, .fullMask] {
+            store.selectMasterStop(stop)
+            store.selectMasterStop(.off)
+            XCTAssertEqual(store.currentStop, .off)
+            XCTAssertEqual(store.lastChosenStop, stop)
+        }
+    }
+
     func testLocalFallbackAdapterDoesNotBlackholeTraffic() throws {
         let adapter = LocalFallbackTunnelAdapter()
         XCTAssertFalse(adapter.forwardsPackets)
@@ -362,5 +406,22 @@ final class RoutingAndCatalogTests: XCTestCase {
         }
         store.disconnect()
         XCTAssertEqual(store.currentStop, .off)
+    }
+}
+
+@MainActor
+final class CatsCradleLayoutTests: XCTestCase {
+    func testTouchesPickTheNearestDotAndIgnoreEmptySpace() {
+        for (compact, size) in [(false, CGSize(width: 340, height: 250)), (true, CGSize(width: 288, height: 172))] {
+            let layout = CatsCradleLayout(size: size, compact: compact)
+            for stop in VPNStore.MasterStop.allCases {
+                let dot = layout.dot(for: stop)
+                XCTAssertEqual(layout.stop(near: dot), stop)
+                XCTAssertEqual(layout.stop(near: CGPoint(x: dot.x + 20, y: dot.y - 20)), stop)
+                XCTAssertEqual(layout.wrappedDots(for: stop).count, stop.rawValue + 1)
+            }
+            XCTAssertNil(layout.stop(near: CGPoint(x: size.width / 2, y: size.height / 2)))
+            XCTAssertNil(layout.stop(near: .zero))
+        }
     }
 }

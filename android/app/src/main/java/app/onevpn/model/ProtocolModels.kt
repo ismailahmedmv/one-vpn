@@ -58,9 +58,9 @@ enum class MasterStop(
     val displayName: String,
 ) {
     OFF(0, "Off", "Off"),
-    DNS_ONLY(1, "DNS", "DNS Only"),
-    FULL_SPEED(2, "Speed", "Full Speed"),
-    FULL_MASK(3, "Mask", "Full Mask");
+    DNS_ONLY(1, "Safe DNS", "Safe DNS"),
+    FULL_SPEED(2, "Fast", "Fast"),
+    FULL_MASK(3, "Private", "Private");
 
     companion object {
         fun fromIndex(index: Int): MasterStop =
@@ -72,8 +72,8 @@ enum class SplitTunnelMode(
     val rawValue: String,
     val displayName: String,
 ) {
-    EXCLUDE("exclude", "Exceptions"),
-    INCLUDE("include", "Allow Only");
+    EXCLUDE("exclude", "Protect all apps except…"),
+    INCLUDE("include", "Protect only these apps");
 
     companion object {
         fun fromRawValue(raw: String?): SplitTunnelMode =
@@ -139,7 +139,7 @@ enum class DNSProvider(
         rawValue = "cloudflare-doh",
         displayName = "1.1.1.1 Standard",
         shortLabel = "1.1.1.1",
-        subtitle = "Private DoH, unfiltered",
+        subtitle = "Private encrypted DNS, unfiltered",
         endpoint = "https://cloudflare-dns.com/dns-query",
         dnsIpv4Servers = listOf("1.1.1.1", "1.0.0.1"),
     ),
@@ -163,7 +163,7 @@ enum class DNSProvider(
         rawValue = "nextdns-doh",
         displayName = "NextDNS",
         shortLabel = "NextDNS",
-        subtitle = "Encrypted anycast DoH",
+        subtitle = "Encrypted private DNS",
         endpoint = "https://dns.nextdns.io",
         dnsIpv4Servers = listOf("45.90.28.0", "45.90.30.0"),
     ),
@@ -171,7 +171,7 @@ enum class DNSProvider(
         rawValue = "mullvad-doh",
         displayName = "Mullvad DNS",
         shortLabel = "Mullvad",
-        subtitle = "No-log Swedish DoH",
+        subtitle = "No-log Swedish private DNS",
         endpoint = "https://dns.mullvad.net/dns-query",
         dnsIpv4Servers = listOf("194.242.2.2", "194.242.2.3"),
     ),
@@ -179,7 +179,7 @@ enum class DNSProvider(
         rawValue = "quad9-doh",
         displayName = "Quad9",
         shortLabel = "Quad9",
-        subtitle = "Swiss threat-blocking DoH",
+        subtitle = "Swiss threat-blocking DNS",
         endpoint = "https://dns.quad9.net/dns-query",
         dnsIpv4Servers = listOf("9.9.9.9", "149.112.112.112"),
     ),

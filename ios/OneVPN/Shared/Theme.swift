@@ -157,6 +157,29 @@ enum ConnectionVisualState {
     case connected
 }
 
+/// Small gray "x" that takes an item off a list.
+struct RemoveButton: View {
+    let name: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                #if os(iOS)
+                .frame(width: 44, height: 44, alignment: .trailing)
+                #else
+                .frame(width: 24, height: 24, alignment: .trailing)
+                #endif
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .help("Remove \(name)")
+        .accessibilityLabel("Remove \(name)")
+    }
+}
+
 extension View {
     /// Liquid Glass on iOS 26 / macOS 26 and later, frosted material with subtle
     /// specular rim highlight on earlier versions.

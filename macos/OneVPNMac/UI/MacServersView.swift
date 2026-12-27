@@ -9,193 +9,234 @@ struct MacServersView: View {
     @Binding var selection: MacSection?
 
     @State private var searchText = ""
+    @State private var showBridges = false
+    @State private var showMyServer = false
     @State private var showingImport = false
+    @State private var profileToRemove: ImportedProfile?
 
     var body: some View {
+        let nodes = catalog.servers.filter { $0.matches(query) }
+        let fastest = nodes.filter { !$0.isCountry && !$0.isBridge }
+        let countries = nodes.filter(\.isCountry)
+        let bridges = nodes.filter(\.isBridge)
+        let profiles = matchingProfiles
+
         List {
-            Section {
-                ForEach(filteredFreeServers) { node in
-                    Button {
-                        settings.selectedRouteId = node.id
-                        if vpnStore.isActive && settings.tunnelMode == .fullTunnel {
-                            vpnStore.reconnectIfActive()
-                        }
-                        selection = .home
-                    } label: {
-                        HStack(spacing: 12) {
-                            iconTile(for: node)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(node.name)
-                                    .font(.body.weight(.medium))
-                                    .foregroundStyle(.primary)
-                                Text(node.city)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            if settings.selectedRouteId == node.id {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundStyle(OnePalette.teal(for: colorScheme))
-                            }
-                        }
-                        .contentShape(Rectangle())
-                        .padding(.vertical, 3)
-                    }
-                    .buttonStyle(.plain)
-                }
-            } header: {
-                Text("Zero-Server Free Routes (Fastest)")
-            } footer: {
-                Text("No paid server required. Automatic uses Cloudflare WARP MASQUE (anycast nearest edge) or Tor bridges on restricted networks.")
-            }
-
-            if !filteredTorExitCountries.isEmpty {
+            if !fastest.isEmpty {
                 Section {
-                    ForEach(filteredTorExitCountries) { node in
-                        Button {
-                            settings.selectedRouteId = node.id
-                            if vpnStore.isActive && settings.tunnelMode == .fullTunnel {
-                                vpnStore.reconnectIfActive()
-                            }
-                            selection = .home
-                        } label: {
-                            HStack(spacing: 12) {
-                                Text(flagEmoji(for: node.countryCode))
-                                    .font(.title3)
-                                    .frame(width: 30, height: 30)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(node.name)
-                                        .font(.body.weight(.medium))
-                                        .foregroundStyle(.primary)
-                                    Text(node.city)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                if settings.selectedRouteId == node.id {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .foregroundStyle(OnePalette.teal(for: colorScheme))
-                                }
-                            }
-                            .contentShape(Rectangle())
-                            .padding(.vertical, 3)
-                        }
-                        .buttonStyle(.plain)
-                    }
+                    ForEach(fastest) { nodeRow($0) }
                 } header: {
-                    Text("Free Exit Countries (Tor)")
+                    Text("Fastest (automatic location)")
                 } footer: {
-                    Text("Free country routing via embedded Arti Tor exit relays (slower speeds and more CAPTCHAs than Cloudflare WARP).")
+                    footnote("Location is picked for you.")
                 }
             }
 
-            Section("My Profiles") {
-                if filteredCustomProfiles.isEmpty {
-                    HStack {
-                        Text("Import .ovpn, WireGuard (.conf), vless://, hysteria2://, or hy2:// profiles.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Button("Import…") {
-                            showingImport = true
-                        }
-                    }
-                    .padding(.vertical, 4)
-                } else {
-                    ForEach(filteredCustomProfiles) { profile in
-                        HStack(spacing: 12) {
-                            Button {
-                                settings.selectedRouteId = profile.id
-                                selection = .home
-                            } label: {
-                                HStack(spacing: 12) {
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .fill(OnePalette.teal(for: colorScheme))
-                                        .frame(width: 30, height: 30)
-                                        .overlay {
-                                            Image(systemName: "lock.shield.fill")
-                                                .font(.system(size: 14))
-                                                .foregroundStyle(.white)
-                                        }
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(profile.name)
-                                            .font(.body.weight(.medium))
-                                            .foregroundStyle(.primary)
-                                        Text("\(profile.vpnProtocol.displayName) · \(profile.host):\(profile.port)")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    if settings.selectedRouteId == profile.id {
-                                        Image(systemName: "checkmark.circle.fill")
-                                            .foregroundStyle(OnePalette.teal(for: colorScheme))
-                                    }
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
+            if !countries.isEmpty {
+                Section {
+                    ForEach(countries) { nodeRow($0) }
+                } header: {
+                    Text("Choose a country (slower)")
+                } footer: {
+                    footnote("Slower; some sites may ask you to prove you're human.")
+                }
+            }
 
-                            Button(role: .destructive) {
-                                settings.removeProfile(profile)
-                            } label: {
-                                Image(systemName: "trash")
-                                    .foregroundStyle(.secondary)
+            Section {
+                if !bridges.isEmpty {
+                    MacDisclosureGroup(title: "Trouble connecting?", isExpanded: expansion($showBridges)) {
+                        ForEach(bridges) { nodeRow($0) }
+                    }
+                }
+
+                if !isSearching || !profiles.isEmpty {
+                    MacDisclosureGroup(title: "My own server", isExpanded: expansion($showMyServer)) {
+                        if profiles.isEmpty {
+                            Button("Import a config from your VPN provider") {
+                                showingImport = true
                             }
-                            .buttonStyle(.plain)
-                            .help("Remove profile")
+                            .buttonStyle(.link)
+                            .padding(.vertical, 4)
+                        } else {
+                            ForEach(profiles) { profileRow($0) }
                         }
-                        .padding(.vertical, 3)
                     }
                 }
             }
         }
         .listStyle(.inset)
+        .overlay {
+            if isSearching && nodes.isEmpty && profiles.isEmpty {
+                ContentUnavailableView("No results for \"\(query)\"", systemImage: "magnifyingglass")
+            }
+        }
         .navigationTitle("Servers")
-        .searchable(text: $searchText, prompt: "Search routes")
+        .searchable(text: $searchText, prompt: "Search locations")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     showingImport = true
                 } label: {
-                    Label("Import Profile", systemImage: "plus")
+                    Label("Import config", systemImage: "plus")
                 }
             }
         }
         .sheet(isPresented: $showingImport) {
-            MacImportProfileSheet()
+            MacImportProfileSheet { profile in
+                settings.addProfile(profile)
+                showMyServer = true
+                reconnectIfNeeded()
+            }
+        }
+        .alert(
+            "Remove server?",
+            isPresented: Binding(
+                get: { profileToRemove != nil },
+                set: { if !$0 { profileToRemove = nil } }
+            ),
+            presenting: profileToRemove
+        ) { profile in
+            Button("Remove", role: .destructive) {
+                let wasSelected = settings.selectedRouteId == profile.id
+                settings.removeProfile(profile)
+                if wasSelected {
+                    reconnectIfNeeded()
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { profile in
+            Text("Remove \"\(profile.name)\" from your saved servers?")
+        }
+        .onAppear {
+            if catalog.route(withID: settings.selectedRouteId)?.isBridge == true {
+                showBridges = true
+            }
+            if !settings.customProfiles.isEmpty {
+                showMyServer = true
+            }
         }
     }
 
-    private var filteredFreeServers: [ServerNode] {
-        let base = catalog.servers.filter { !$0.id.hasPrefix("tor-exit-") }
-        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !q.isEmpty else { return base }
-        return base.filter {
-            $0.name.lowercased().contains(q) || $0.city.lowercased().contains(q)
+    private var query: String {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var isSearching: Bool { !query.isEmpty }
+
+    private var matchingProfiles: [ImportedProfile] {
+        settings.customProfiles.filter { profile in
+            !isSearching || [profile.name, profile.host].contains { $0.localizedStandardContains(query) }
         }
     }
 
-    private var filteredTorExitCountries: [ServerNode] {
-        let base = catalog.servers.filter { $0.id.hasPrefix("tor-exit-") }
-        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !q.isEmpty else { return base }
-        return base.filter {
-            $0.name.lowercased().contains(q) || $0.countryCode.lowercased().contains(q) || $0.city.lowercased().contains(q)
+    /// Search opens every group so matches are never hidden.
+    private func expansion(_ isExpanded: Binding<Bool>) -> Binding<Bool> {
+        isSearching ? .constant(true) : isExpanded
+    }
+
+    private func footnote(_ text: String) -> some View {
+        Text(text)
+            .font(.caption)
+            .fontWeight(.regular)
+    }
+
+    private func select(_ node: ServerNode) {
+        settings.selectedRouteId = node.id
+        if node.isCountry {
+            // Picking a country means hiding your location, so it always uses Private mode.
+            vpnStore.selectMasterStop(.fullMask)
+        } else {
+            if !node.isBridge {
+                settings.routingProfile = .fullSpeed
+            }
+            reconnectIfNeeded()
         }
+        selection = .home
+    }
+
+    private func select(_ profile: ImportedProfile) {
+        settings.selectedRouteId = profile.id
+        reconnectIfNeeded()
+        selection = .home
+    }
+
+    private func reconnectIfNeeded() {
+        if settings.tunnelMode == .fullTunnel {
+            vpnStore.reconnectIfActive()
+        }
+    }
+
+    private func nodeRow(_ node: ServerNode) -> some View {
+        Button {
+            select(node)
+        } label: {
+            rowLabel(id: node.id, title: node.listName, subtitle: node.city) {
+                if node.isCountry {
+                    Text(flagEmoji(for: node.countryCode))
+                        .font(.title3)
+                        .frame(width: 30, height: 30)
+                } else {
+                    iconTile(for: node)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func profileRow(_ profile: ImportedProfile) -> some View {
+        HStack(spacing: 12) {
+            Button {
+                select(profile)
+            } label: {
+                rowLabel(id: profile.id, title: profile.name, subtitle: "\(profile.host):\(profile.port)") {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(OnePalette.teal(for: colorScheme))
+                        .frame(width: 30, height: 30)
+                        .overlay {
+                            Image(systemName: "lock.shield.fill")
+                                .font(.system(size: 14))
+                                .foregroundStyle(.white)
+                        }
+                }
+            }
+            .buttonStyle(.plain)
+
+            RemoveButton(name: profile.name) {
+                profileToRemove = profile
+            }
+        }
+    }
+
+    private func rowLabel(
+        id: String,
+        title: String,
+        subtitle: String,
+        @ViewBuilder icon: () -> some View
+    ) -> some View {
+        HStack(spacing: 12) {
+            icon()
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(.primary)
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if settings.selectedRouteId == id {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(OnePalette.teal(for: colorScheme))
+            }
+        }
+        .contentShape(Rectangle())
+        .padding(.vertical, 3)
     }
 
     private func flagEmoji(for countryCode: String) -> String {
         let base: UInt32 = 127397
         let scalars = countryCode.uppercased().unicodeScalars.compactMap { UnicodeScalar(base + $0.value) }
         return scalars.count == 2 ? String(String.UnicodeScalarView(scalars)) : "🌐"
-    }
-
-    private var filteredCustomProfiles: [ImportedProfile] {
-        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !q.isEmpty else { return settings.customProfiles }
-        return settings.customProfiles.filter {
-            $0.name.lowercased().contains(q) || $0.host.lowercased().contains(q)
-        }
     }
 
     private func iconTile(for node: ServerNode) -> some View {
@@ -230,38 +271,47 @@ struct MacServersView: View {
 }
 
 private struct MacImportProfileSheet: View {
-    @Environment(AppSettings.self) private var settings
+    let onImport: (ImportedProfile) -> Void
     @Environment(\.dismiss) private var dismiss
 
     @State private var input = ""
+    @State private var showPasteBox = false
     @State private var errorMessage: String?
     @State private var showingFileImporter = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text("Import VPN Profile")
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Import server config")
                     .font(.title3.weight(.semibold))
-                Spacer()
-                Button {
-                    showingFileImporter = true
-                } label: {
-                    Label("Choose .ovpn / .conf File…", systemImage: "doc.badge.plus")
-                }
+                Text("Import a config from your VPN provider.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
-            Text("Paste an OpenVPN (.ovpn), WireGuard (.conf / INI), vless://, hysteria2://, or hy2:// configuration.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Button {
+                showingFileImporter = true
+            } label: {
+                Label("Choose File…", systemImage: "doc.badge.plus")
+            }
+            .controlSize(.large)
 
-            TextEditor(text: $input)
-                .font(.system(.footnote, design: .monospaced))
-                .frame(minHeight: 220)
-                .padding(6)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(Color.secondary.opacity(0.25), lineWidth: 1)
-                }
+            Button(showPasteBox ? "Hide pasted text" : "Paste text instead") {
+                withAnimation { showPasteBox.toggle() }
+            }
+            .buttonStyle(.link)
+
+            if showPasteBox {
+                TextEditor(text: $input)
+                    .font(.system(.footnote, design: .monospaced))
+                    .frame(minHeight: 180)
+                    .padding(6)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(Color.secondary.opacity(0.25), lineWidth: 1)
+                    }
+                    .accessibilityLabel("Server config")
+            }
 
             if let errorMessage {
                 Text(errorMessage)
@@ -276,21 +326,23 @@ private struct MacImportProfileSheet: View {
                 }
                 .keyboardShortcut(.cancelAction)
 
-                Button("Add Profile") {
-                    do {
-                        let profile = try ProtocolParser.parse(input)
-                        settings.addProfile(profile)
-                        dismiss()
-                    } catch {
-                        errorMessage = error.localizedDescription
+                if showPasteBox {
+                    Button("Add") {
+                        do {
+                            onImport(try ProtocolParser.parse(input))
+                            dismiss()
+                        } catch {
+                            errorMessage = error.localizedDescription
+                        }
                     }
+                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
-                .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent)
             }
         }
         .padding(20)
-        .frame(minWidth: 500, minHeight: 380)
+        .frame(width: 460)
         .fileImporter(
             isPresented: $showingFileImporter,
             allowedContentTypes: [
@@ -304,8 +356,15 @@ private struct MacImportProfileSheet: View {
                 let accessing = url.startAccessingSecurityScopedResource()
                 defer { if accessing { url.stopAccessingSecurityScopedResource() } }
                 do {
-                    input = try String(contentsOf: url, encoding: .utf8)
-                    errorMessage = nil
+                    let contents = try String(contentsOf: url, encoding: .utf8)
+                    input = contents
+                    do {
+                        onImport(try ProtocolParser.parse(contents))
+                        dismiss()
+                    } catch {
+                        showPasteBox = true
+                        errorMessage = error.localizedDescription
+                    }
                 } catch {
                     errorMessage = "Could not read file: \(error.localizedDescription)"
                 }

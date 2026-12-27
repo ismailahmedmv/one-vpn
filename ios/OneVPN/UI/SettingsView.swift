@@ -14,6 +14,7 @@ struct SettingsView: View {
     @State private var traceResult: String? = nil
     @State private var traceError: String? = nil
     @State private var tunnelSnapshot: TunnelStatusSnapshot? = nil
+    @State private var reconnectTask: Task<Void, Never>? = nil
 
     private var isFullMaskActive: Bool {
         settings.routingProfile == .fullMask && settings.tunnelMode == .fullTunnel
@@ -36,65 +37,65 @@ struct SettingsView: View {
                                 .foregroundStyle(.secondary)
                             Text(settings.anonymousID)
                                 .font(.subheadline.weight(.semibold).monospacedDigit())
+                            Text("A random local ID — no email or account needed.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
                         Spacer()
                         Button("New ID") {
                             settings.regenerateAnonymousID()
                         }
                         .font(.subheadline.weight(.medium))
+                        .buttonStyle(.borderless)
                     }
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Optional Cloud Session")
-                                .font(.subheadline)
-                            if let uid = firebaseUID {
-                                Text("Connected · \(String(uid.prefix(8)))…")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            } else if firebaseService.isConfigured {
-                                Text("Anonymous Firebase Auth ready")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            } else {
-                                Text("Local-only ID (optional Firebase config not bundled)")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        Spacer()
-                        if firebaseUID != nil {
-                            Button("Sign Out") {
-                                firebaseService.signOut()
-                                firebaseUID = nil
-                            }
-                            .font(.caption.weight(.semibold))
-                        } else if firebaseService.isConfigured {
-                            Button(firebaseBusy ? "Connecting…" : "Connect") {
-                                firebaseBusy = true
-                                firebaseError = nil
-                                Task {
-                                    do {
-                                        let session = try await firebaseService.signInAnonymously()
-                                        firebaseUID = session.uid
-                                    } catch {
-                                        firebaseError = error.localizedDescription
-                                    }
-                                    firebaseBusy = false
+                    if firebaseService.isConfigured {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Optional Cloud Session")
+                                    .font(.subheadline)
+                                if let uid = firebaseUID {
+                                    Text("Connected · \(String(uid.prefix(8)))…")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
                                 }
                             }
-                            .font(.caption.weight(.semibold))
-                            .disabled(firebaseBusy)
+                            Spacer()
+                            if firebaseUID != nil {
+                                Button("Sign Out") {
+                                    firebaseService.signOut()
+                                    firebaseUID = nil
+                                }
+                                .font(.caption.weight(.semibold))
+                                .buttonStyle(.borderless)
+                            } else {
+                                Button(firebaseBusy ? "Connecting…" : "Connect") {
+                                    firebaseBusy = true
+                                    firebaseError = nil
+                                    Task {
+                                        do {
+                                            let session = try await firebaseService.signInAnonymously()
+                                            firebaseUID = session.uid
+                                        } catch {
+                                            firebaseError = error.localizedDescription
+                                        }
+                                        firebaseBusy = false
+                                    }
+                                }
+                                .font(.caption.weight(.semibold))
+                                .buttonStyle(.borderless)
+                                .disabled(firebaseBusy)
+                            }
                         }
-                    }
-                    if let firebaseError {
-                        Text(firebaseError)
-                            .font(.caption)
-                            .foregroundStyle(.red)
+                        if let firebaseError {
+                            Text(firebaseError)
+                                .font(.caption)
+                                .foregroundStyle(.red)
+                        }
                     }
                 } header: {
                     Text("Account")
                 } footer: {
-                    Text("Free forever. No email address, phone number, or browsing logs.")
+                    Text("Free forever. No email, phone number, or browsing logs.")
                 }
 
                 Section("Appearance") {
@@ -123,135 +124,31 @@ struct SettingsView: View {
                     }
                 }
 
-                Section("DNS Protection") {
-                    ForEach(DNSProvider.allCases) { provider in
-                        Button {
-                            let changed = settings.dnsProvider != provider
-                            settings.dnsProvider = provider
-                            if changed && vpnStore.isActive {
-                                vpnStore.reconnectIfActive()
-                            }
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(provider.displayName)
-                                        .foregroundStyle(.primary)
-                                    Text(provider.subtitle)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                if settings.dnsProvider == provider {
-                                    Image(systemName: "checkmark")
-                                        .font(.footnote.weight(.bold))
-                                        .foregroundStyle(OnePalette.teal(for: colorScheme))
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Section("Connection") {
-                    Picker("Protocol", selection: $settings.preferredProtocol) {
-                        ForEach(VPNProtocol.allCases) { proto in
-                            Text(proto.displayName).tag(proto)
-                        }
-                    }
-                    Toggle("TLS Fragmentation", isOn: $settings.tlsFragmentation)
-                        .tint(OnePalette.accentGreen(for: colorScheme))
-                    Toggle("Reconnect on Network Change", isOn: $settings.autoHotSwap)
-                        .tint(OnePalette.accentGreen(for: colorScheme))
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Verify Connection")
-                                if let snapshot = tunnelSnapshot {
-                                    Text(tunnelSummary(for: snapshot))
-                                        .font(.caption)
-                                        .foregroundStyle(snapshot.state == "error" ? Color.red : Color.secondary)
-                                } else {
-                                    Text("Checks Cloudflare trace (warp, colo, http, kex)")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                            Spacer()
-                            Button(traceBusy ? "Checking…" : "Run Check") {
-                                runTraceCheck()
-                            }
-                            .font(.caption.weight(.semibold))
-                            .disabled(traceBusy)
-                        }
-                        if let traceResult {
-                            Text(traceResult)
-                                .font(.caption.monospaced())
-                                .foregroundStyle(.secondary)
-                        }
-                        if let traceError {
-                            Text(traceError)
-                                .font(.caption)
-                                .foregroundStyle(.red)
-                        }
-                    }
-                }
-
-                Section {
+                Section("Block Ads & Trackers") {
                     iconToggle(
-                        "Block Ads & Pop-up Domains",
+                        "Block ads & pop-ups",
                         systemName: "hand.raised.slash.fill",
                         top: Color(red: 1.0, green: 0.52, blue: 0.24),
                         bottom: Color(red: 0.90, green: 0.30, blue: 0.14),
                         isOn: $settings.blockAds
                     )
                     iconToggle(
-                        "Block Trackers & Analytics",
+                        "Block trackers & analytics",
                         systemName: "eye.slash.fill",
                         top: Color(red: 0.34, green: 0.72, blue: 0.96),
                         bottom: Color(red: 0.12, green: 0.45, blue: 0.85),
                         isOn: $settings.blockTrackers
                     )
-                } header: {
-                    Text("Ad & Tracker Blocking")
-                } footer: {
-                    Text("Optional DNS-level filters adapted from One Browser (compact lists for low memory). HTTPS upgrades, pop-up blocking, and link tracker stripping (utm_, fbclid) run at the browser layer in One Browser and the planned browser extension.")
                 }
 
                 Section {
                     iconToggle(
-                        "Kill Switch",
+                        "Block internet if VPN drops",
                         systemName: "shield.slash.fill",
                         top: Color(red: 1.0, green: 0.41, blue: 0.38),
                         bottom: Color(red: 1.0, green: 0.23, blue: 0.19),
                         isOn: $settings.killSwitch
                     )
-                    iconToggle(
-                        "Post-Quantum Keys",
-                        systemName: "lock.shield.fill",
-                        top: Color(red: 0.49, green: 0.48, blue: 1.0),
-                        bottom: Color(red: 0.35, green: 0.34, blue: 0.84),
-                        isOn: $settings.postQuantum
-                    )
-                    Toggle(isOn: isFullMaskActive ? .constant(true) : $settings.trafficPadding) {
-                        HStack(spacing: 12) {
-                            settingsIcon(
-                                systemName: "waveform.path",
-                                top: Color(red: 0.34, green: 0.82, blue: 0.89),
-                                bottom: Color(red: 0.04, green: 0.52, blue: 0.56)
-                            )
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Traffic Padding")
-                                Text(
-                                    isFullMaskActive
-                                        ? "Active automatically on WARP Full Mask (~20–100%+ extra data)"
-                                        : "Adds dummy packets to hide timing (~20–100%+ extra data)"
-                                )
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                    .tint(OnePalette.accentGreen(for: colorScheme))
-                    .disabled(isFullMaskActive)
                     iconToggle(
                         "Face ID Lock",
                         systemName: "faceid",
@@ -262,32 +159,52 @@ struct SettingsView: View {
                 } header: {
                     Text("Privacy & Security")
                 } footer: {
-                    Text("On Tor routes, iOS relaxes includeAllNetworks (with enforceRoutes enabled) so Tor circuits can refresh. Post-Quantum Keys and Traffic Padding apply to Cloudflare WARP MASQUE routes; Tor uses multi-hop onion encryption.")
+                    Text("In Private mode or with a country chosen, traffic isn't blocked if the VPN drops.")
                 }
 
-                Section("Advanced") {
-                    DisclosureGroup("Advanced Options", isExpanded: $showAdvanced) {
-                        Toggle(isOn: isFullMaskActive ? $settings.multiHop : .constant(false)) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Multi-Hop Routing")
-                                Text(
-                                    isFullMaskActive
-                                        ? "Full Mask relay hardening & PQ padding (2-hop chains run via Desktop Core)"
-                                        : "Available in Full Mask mode only"
-                                )
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                Section {
+                    DisclosureGroup("Advanced settings", isExpanded: $showAdvanced) {
+                        Picker("Protocol", selection: $settings.preferredProtocol) {
+                            ForEach(VPNProtocol.allCases) { proto in
+                                Text(proto.displayName).tag(proto)
                             }
                         }
-                        .tint(OnePalette.accentGreen(for: colorScheme))
+                        advancedToggle("Help connect on restricted networks", isOn: $settings.tlsFragmentation)
+                        advancedToggle("Reconnect on network change", isOn: $settings.autoHotSwap)
+                        advancedToggle(
+                            "Future-proof encryption",
+                            subtitle: "Uses post-quantum keys on Fast routes",
+                            isOn: $settings.postQuantum
+                        )
+                        advancedToggle(
+                            "Hide traffic patterns (uses more data)",
+                            subtitle: isFullMaskActive
+                                ? "Always on in Private mode"
+                                : "Adds padding packets to mask timing",
+                            isOn: isFullMaskActive ? .constant(true) : $settings.trafficPadding
+                        )
+                        .disabled(isFullMaskActive)
+                        advancedToggle(
+                            "Extra privacy hop",
+                            subtitle: isFullMaskActive
+                                ? "Extra relay protection in Private mode"
+                                : "Available in Private mode only",
+                            isOn: isFullMaskActive ? $settings.multiHop : .constant(false)
+                        )
                         .disabled(!isFullMaskActive)
+                        verifyConnectionRow
+
+                        Text("DNS provider")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        ForEach(DNSProvider.allCases) { dnsRow(for: $0) }
                     }
                 }
 
                 Section {
                     HStack {
                         Spacer()
-                        Text("One VPN \(Self.version) · Non-GPL Core · Zero-Server Free")
+                        Text("One VPN \(Self.version)")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                         Spacer()
@@ -313,9 +230,91 @@ struct SettingsView: View {
                 vpnStore.reconnectIfActive()
             }
             .onChange(of: settings.trafficPadding) { _, _ in
-                vpnStore.reconnectIfActive()
+                scheduleReconnect()
+            }
+            .onChange(of: settings.preferredProtocol) { _, _ in
+                scheduleReconnect()
+            }
+            .onChange(of: settings.tlsFragmentation) { _, _ in
+                scheduleReconnect()
+            }
+            .onChange(of: settings.multiHop) { _, _ in
+                scheduleReconnect()
             }
         }
+    }
+
+    private func scheduleReconnect() {
+        reconnectTask?.cancel()
+        reconnectTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            vpnStore.reconnectIfActive()
+        }
+    }
+
+    private var verifyConnectionRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Check my connection")
+                    if let snapshot = tunnelSnapshot {
+                        Text(tunnelSummary(for: snapshot))
+                            .font(.caption)
+                            .foregroundStyle(snapshot.state == "error" ? Color.red : Color.secondary)
+                    } else {
+                        Text("Checks your connection status via Cloudflare")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                Button(traceBusy ? "Checking…" : "Run Check") {
+                    runTraceCheck()
+                }
+                .font(.caption.weight(.semibold))
+                .buttonStyle(.borderless)
+                .disabled(traceBusy)
+            }
+            if let traceResult {
+                Text(traceResult)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+            }
+            if let traceError {
+                Text(traceError)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+        }
+    }
+
+    private func dnsRow(for provider: DNSProvider) -> some View {
+        Button {
+            let changed = settings.dnsProvider != provider
+            settings.dnsProvider = provider
+            if changed && vpnStore.isActive {
+                vpnStore.reconnectIfActive()
+            }
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(provider.displayName)
+                        .foregroundStyle(.primary)
+                    Text(provider.subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                if settings.dnsProvider == provider {
+                    Image(systemName: "checkmark")
+                        .font(.footnote.weight(.bold))
+                        .foregroundStyle(OnePalette.teal(for: colorScheme))
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func tunnelSummary(for snapshot: TunnelStatusSnapshot) -> String {
@@ -397,6 +396,20 @@ struct SettingsView: View {
             HStack(spacing: 12) {
                 settingsIcon(systemName: systemName, top: top, bottom: bottom)
                 Text(title)
+            }
+        }
+        .tint(OnePalette.accentGreen(for: colorScheme))
+    }
+
+    private func advancedToggle(_ title: String, subtitle: String? = nil, isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .tint(OnePalette.accentGreen(for: colorScheme))

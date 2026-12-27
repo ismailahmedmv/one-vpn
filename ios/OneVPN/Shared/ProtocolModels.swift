@@ -52,8 +52,8 @@ enum SplitTunnelMode: String, CaseIterable, Identifiable, Codable {
 
     var displayName: String {
         switch self {
-        case .exclude: "Exceptions"
-        case .include: "Allow Only"
+        case .exclude: "Protect all apps except…"
+        case .include: "Protect only these apps"
         }
     }
 }
@@ -131,12 +131,12 @@ enum DNSProvider: String, CaseIterable, Identifiable, Codable {
 
     var subtitle: String {
         switch self {
-        case .cloudflareStandard: "Private DoH, unfiltered"
+        case .cloudflareStandard: "Private encrypted DNS, unfiltered"
         case .cloudflareMalware: "Blocks phishing and malware"
         case .cloudflareFamily: "Blocks malware and adult sites"
-        case .nextDNS: "Encrypted anycast DoH"
-        case .mullvad: "No-log Swedish DoH"
-        case .quad9: "Swiss threat-blocking DoH"
+        case .nextDNS: "Encrypted private DNS"
+        case .mullvad: "No-log Swedish private DNS"
+        case .quad9: "Swiss threat-blocking DNS"
         case .adguard: "Blocks ads and trackers"
         case .system: "Use device DNS"
         }
@@ -179,6 +179,23 @@ struct ServerNode: Identifiable, Codable, Equatable {
     let stealthRecommended: Bool
     let freeTier: Bool
     let zeroServerCost: Bool?
+
+    /// Exits in a chosen country, through Tor.
+    var isCountry: Bool { id.hasPrefix("tor-exit-") }
+
+    /// Backup route for networks that block the usual ones.
+    var isBridge: Bool {
+        ["hybrid-warp-tor", "tor-webtunnel-cn", "tor-snowflake-cn"].contains(id)
+    }
+
+    /// Name shown in the server list.
+    var listName: String {
+        id == "auto-stealth-cn" ? "Automatic (recommended)" : name
+    }
+
+    func matches(_ query: String) -> Bool {
+        query.isEmpty || [listName, city, countryCode].contains { $0.localizedStandardContains(query) }
+    }
 }
 
 struct ImportedProfile: Identifiable, Codable, Equatable {

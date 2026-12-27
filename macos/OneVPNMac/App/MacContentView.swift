@@ -12,7 +12,7 @@ enum MacSection: String, CaseIterable, Identifiable {
         switch self {
         case .home: return "VPN"
         case .servers: return "Servers"
-        case .split: return "Split Tunneling"
+        case .split: return "Apps & exceptions"
         case .settings: return "Settings"
         }
     }
@@ -34,6 +34,11 @@ struct MacContentView: View {
 
     @State private var selection: MacSection? = .home
 
+    private var isError: Bool {
+        if case .error = vpnStore.state { return true }
+        return false
+    }
+
     var body: some View {
         NavigationSplitView {
             VStack(spacing: 0) {
@@ -47,10 +52,8 @@ struct MacContentView: View {
 
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
-                        Circle()
-                            .fill(stopAccentColor(for: vpnStore.currentStop, colorScheme: colorScheme))
-                            .frame(width: 8, height: 8)
-                        Text(vpnStore.currentStop.displayName)
+                        StatusDot(state: vpnStore.state, stop: vpnStore.currentStop)
+                        Text(isError ? "Couldn't connect" : vpnStore.currentStop.displayName)
                             .font(.caption.weight(.semibold))
                         Spacer()
                         Button {
@@ -89,15 +92,33 @@ struct MacContentView: View {
     }
 }
 
-func stopAccentColor(for stop: VPNStore.MasterStop, colorScheme: ColorScheme) -> Color {
-    switch stop {
-    case .off:
-        return OnePalette.tertiaryLabel
-    case .dnsOnly:
-        return .orange
-    case .fullSpeed:
-        return Color(red: 0.04, green: 0.52, blue: 0.96)
-    case .fullMask:
-        return OnePalette.teal(for: colorScheme)
+/// Collapsible group that opens from anywhere on its title and shows its content as normal rows.
+/// (A system `DisclosureGroup` squeezes its content together in a grouped Mac form.)
+struct MacDisclosureGroup<Content: View>: View {
+    let title: String
+    @Binding var isExpanded: Bool
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        Button {
+            withAnimation { isExpanded.toggle() }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                Text(title)
+                Spacer()
+            }
+            .padding(.vertical, 3)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
+
+        if isExpanded {
+            content
+        }
     }
 }

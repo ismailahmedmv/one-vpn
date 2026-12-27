@@ -267,6 +267,7 @@ final class OneVPNMacRoutingAndStoreTests: XCTestCase {
 
         store.selectMasterStop(.off)
         XCTAssertEqual(store.currentStop, .off)
+        XCTAssertEqual(store.lastChosenStop, .fullMask)
 
         // Verify shared resource parity with iOS
         let repo = URL(fileURLWithPath: #filePath)

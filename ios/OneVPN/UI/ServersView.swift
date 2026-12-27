@@ -7,136 +7,73 @@ struct ServersView: View {
     @Environment(VPNStore.self) private var vpnStore
     @Environment(\.colorScheme) private var colorScheme
     @Binding var selectedTab: OneTab
+    let onSelectStop: (VPNStore.MasterStop) -> Void
 
     @State private var searchText = ""
+    @State private var showBridges = false
+    @State private var showMyServer = false
     @State private var showingImport = false
+    @State private var profileToRemove: ImportedProfile?
 
     var body: some View {
-        @Bindable var settings = settings
+        let nodes = catalog.servers.filter { $0.matches(query) }
+        let fastest = nodes.filter { !$0.isCountry && !$0.isBridge }
+        let countries = nodes.filter(\.isCountry)
+        let bridges = nodes.filter(\.isBridge)
+        let profiles = matchingProfiles
+
         NavigationStack {
             List {
-                Section {
-                    ForEach(filteredFreeServers) { node in
-                        Button {
-                            settings.selectedRouteId = node.id
-                            if vpnStore.isActive && settings.tunnelMode == .fullTunnel {
-                                vpnStore.reconnectIfActive()
-                            }
-                            selectedTab = .home
-                        } label: {
-                            HStack(spacing: 12) {
-                                iconTile(for: node)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(node.name)
-                                        .font(.body)
-                                        .foregroundStyle(.primary)
-                                    Text(node.city)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                if settings.selectedRouteId == node.id {
-                                    Image(systemName: "checkmark")
-                                        .font(.footnote.weight(.bold))
-                                        .foregroundStyle(OnePalette.teal(for: colorScheme))
-                                }
-                            }
-                        }
-                    }
-                } header: {
-                    Text("Fast · Cloudflare Edge")
-                } footer: {
-                    Text("Fast · Cloudflare WARP nearest edge (location not selectable). Automatic Full Mask switches to Arti Tor multi-hop.")
-                }
-
-                if !filteredTorExitCountries.isEmpty {
+                if !fastest.isEmpty {
                     Section {
-                        ForEach(filteredTorExitCountries) { node in
-                            Button {
-                                settings.selectedRouteId = node.id
-                                if vpnStore.isActive && settings.tunnelMode == .fullTunnel {
-                                    vpnStore.reconnectIfActive()
-                                }
-                                selectedTab = .home
-                            } label: {
-                                HStack(spacing: 12) {
-                                    Text(flagEmoji(for: node.countryCode))
-                                        .font(.title3)
-                                        .frame(width: 30, height: 30)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(node.name)
-                                            .font(.body)
-                                            .foregroundStyle(.primary)
-                                        Text(node.city)
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    if settings.selectedRouteId == node.id {
-                                        Image(systemName: "checkmark")
-                                            .font(.footnote.weight(.bold))
-                                            .foregroundStyle(OnePalette.teal(for: colorScheme))
-                                    }
-                                }
-                            }
-                        }
+                        ForEach(fastest) { nodeRow($0) }
                     } header: {
-                        Text("Private · Free Exit Countries (Tor)")
+                        Text("Fastest (automatic location)")
                     } footer: {
-                        Text("Slower · volunteer Tor relays · some sites may show CAPTCHAs or block access. No paid servers or public scraped proxies.")
+                        Text("Location is picked for you.")
                     }
                 }
 
-                Section("My Servers (BYO WireGuard)") {
-                    if filteredCustomProfiles.isEmpty {
-                        Button("Import .ovpn, WireGuard, vless://, or hysteria2://…") {
-                            showingImport = true
+                if !countries.isEmpty {
+                    Section {
+                        ForEach(countries) { nodeRow($0) }
+                    } header: {
+                        Text("Choose a country (slower)")
+                    } footer: {
+                        Text("Slower; some sites may ask you to prove you're human.")
+                    }
+                }
+
+                if !bridges.isEmpty {
+                    Section {
+                        DisclosureGroup("Trouble connecting?", isExpanded: expansion($showBridges)) {
+                            ForEach(bridges) { nodeRow($0) }
                         }
-                    } else {
-                        ForEach(filteredCustomProfiles) { profile in
-                            Button {
-                                settings.selectedRouteId = profile.id
-                                if vpnStore.isActive && settings.tunnelMode == .fullTunnel {
-                                    vpnStore.reconnectIfActive()
+                    }
+                }
+
+                if !isSearching || !profiles.isEmpty {
+                    Section {
+                        DisclosureGroup("My own server", isExpanded: expansion($showMyServer)) {
+                            if profiles.isEmpty {
+                                Button("Import a config from your VPN provider") {
+                                    showingImport = true
                                 }
-                                selectedTab = .home
-                            } label: {
-                                HStack(spacing: 12) {
-                                    RoundedRectangle(cornerRadius: 7.5, style: .continuous)
-                                        .fill(OnePalette.teal(for: colorScheme))
-                                        .frame(width: 29, height: 29)
-                                        .overlay {
-                                            Image(systemName: "lock.shield.fill")
-                                                .font(.system(size: 14))
-                                                .foregroundStyle(.white)
-                                        }
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(profile.name)
-                                            .foregroundStyle(.primary)
-                                        Text("\(profile.vpnProtocol.displayName) · \(profile.host):\(profile.port)")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    if settings.selectedRouteId == profile.id {
-                                        Image(systemName: "checkmark")
-                                            .font(.footnote.weight(.bold))
-                                            .foregroundStyle(OnePalette.teal(for: colorScheme))
-                                    }
-                                }
-                            }
-                        }
-                        .onDelete { offsets in
-                            for index in offsets {
-                                settings.removeProfile(filteredCustomProfiles[index])
+                            } else {
+                                ForEach(profiles) { profileRow($0) }
                             }
                         }
                     }
                 }
             }
             .listStyle(.insetGrouped)
+            .overlay {
+                if isSearching && nodes.isEmpty && profiles.isEmpty {
+                    ContentUnavailableView("No results for \"\(query)\"", systemImage: "magnifyingglass")
+                }
+            }
             .navigationTitle("Servers")
-            .searchable(text: $searchText, prompt: "Search routes")
+            .searchable(text: $searchText, prompt: "Search locations")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button {
@@ -144,30 +81,159 @@ struct ServersView: View {
                     } label: {
                         Image(systemName: "plus")
                     }
-                    .accessibilityLabel("Import profile")
+                    .accessibilityLabel("Import config")
                 }
             }
             .sheet(isPresented: $showingImport) {
-                ImportProfileSheet()
+                ImportProfileSheet { profile in
+                    settings.addProfile(profile)
+                    showMyServer = true
+                    reconnectIfNeeded()
+                }
+            }
+            .alert(
+                "Remove server?",
+                isPresented: Binding(
+                    get: { profileToRemove != nil },
+                    set: { if !$0 { profileToRemove = nil } }
+                ),
+                presenting: profileToRemove
+            ) { profile in
+                Button("Remove", role: .destructive) {
+                    let wasSelected = settings.selectedRouteId == profile.id
+                    settings.removeProfile(profile)
+                    if wasSelected {
+                        reconnectIfNeeded()
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { profile in
+                Text("Remove \"\(profile.name)\" from your saved servers?")
+            }
+            .onAppear {
+                if catalog.route(withID: settings.selectedRouteId)?.isBridge == true {
+                    showBridges = true
+                }
+                if !settings.customProfiles.isEmpty {
+                    showMyServer = true
+                }
             }
         }
     }
 
-    private var filteredFreeServers: [ServerNode] {
-        let base = catalog.servers.filter { !$0.id.hasPrefix("tor-exit-") }
-        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !q.isEmpty else { return base }
-        return base.filter {
-            $0.name.lowercased().contains(q) || $0.city.lowercased().contains(q)
+    private var query: String {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var isSearching: Bool { !query.isEmpty }
+
+    private var matchingProfiles: [ImportedProfile] {
+        settings.customProfiles.filter { profile in
+            !isSearching || [profile.name, profile.host].contains { $0.localizedStandardContains(query) }
         }
     }
 
-    private var filteredTorExitCountries: [ServerNode] {
-        let base = catalog.servers.filter { $0.id.hasPrefix("tor-exit-") }
-        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !q.isEmpty else { return base }
-        return base.filter {
-            $0.name.lowercased().contains(q) || $0.countryCode.lowercased().contains(q) || $0.city.lowercased().contains(q)
+    /// Search opens every group so matches are never hidden.
+    private func expansion(_ isExpanded: Binding<Bool>) -> Binding<Bool> {
+        isSearching ? .constant(true) : isExpanded
+    }
+
+    private func select(_ node: ServerNode) {
+        settings.selectedRouteId = node.id
+        if node.isCountry {
+            // Picking a country means hiding your location, so it always uses Private mode.
+            onSelectStop(.fullMask)
+        } else {
+            if !node.isBridge {
+                settings.routingProfile = .fullSpeed
+            }
+            reconnectIfNeeded()
+        }
+        selectedTab = .home
+    }
+
+    private func select(_ profile: ImportedProfile) {
+        settings.selectedRouteId = profile.id
+        reconnectIfNeeded()
+        selectedTab = .home
+    }
+
+    private func reconnectIfNeeded() {
+        if settings.tunnelMode == .fullTunnel {
+            vpnStore.reconnectIfActive()
+        }
+    }
+
+    private func nodeRow(_ node: ServerNode) -> some View {
+        Button {
+            select(node)
+        } label: {
+            rowLabel(id: node.id, title: node.listName, subtitle: node.city) {
+                if node.isCountry {
+                    Text(flagEmoji(for: node.countryCode))
+                        .font(.title3)
+                        .frame(width: 30, height: 30)
+                } else {
+                    iconTile(for: node)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func profileRow(_ profile: ImportedProfile) -> some View {
+        HStack(spacing: 4) {
+            Button {
+                select(profile)
+            } label: {
+                rowLabel(id: profile.id, title: profile.name, subtitle: "\(profile.host):\(profile.port)") {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(OnePalette.teal(for: colorScheme))
+                        .frame(width: 30, height: 30)
+                        .overlay {
+                            Image(systemName: "lock.shield.fill")
+                                .font(.system(size: 14))
+                                .foregroundStyle(.white)
+                        }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            RemoveButton(name: profile.name) {
+                profileToRemove = profile
+            }
+        }
+        .swipeActions {
+            Button("Remove") {
+                profileToRemove = profile
+            }
+            .tint(.red)
+        }
+    }
+
+    private func rowLabel(
+        id: String,
+        title: String,
+        subtitle: String,
+        @ViewBuilder icon: () -> some View
+    ) -> some View {
+        HStack(spacing: 12) {
+            icon()
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .foregroundStyle(.primary)
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if settings.selectedRouteId == id {
+                Image(systemName: "checkmark")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(OnePalette.teal(for: colorScheme))
+            }
         }
     }
 
@@ -175,14 +241,6 @@ struct ServersView: View {
         let base: UInt32 = 127397
         let scalars = countryCode.uppercased().unicodeScalars.compactMap { UnicodeScalar(base + $0.value) }
         return scalars.count == 2 ? String(String.UnicodeScalarView(scalars)) : "🌐"
-    }
-
-    private var filteredCustomProfiles: [ImportedProfile] {
-        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !q.isEmpty else { return settings.customProfiles }
-        return settings.customProfiles.filter {
-            $0.name.lowercased().contains(q) || $0.host.lowercased().contains(q)
-        }
     }
 
     private func iconTile(for node: ServerNode) -> some View {
@@ -217,10 +275,11 @@ struct ServersView: View {
 }
 
 private struct ImportProfileSheet: View {
-    @Environment(AppSettings.self) private var settings
+    let onImport: (ImportedProfile) -> Void
     @Environment(\.dismiss) private var dismiss
 
     @State private var input = ""
+    @State private var showPasteBox = false
     @State private var errorMessage: String?
     @State private var showingFileImporter = false
     @State private var showingQRScanner = false
@@ -228,29 +287,33 @@ private struct ImportProfileSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Quick Import") {
-                    Button {
-                        showingFileImporter = true
-                    } label: {
-                        Label("Choose .ovpn or WireGuard .conf File", systemImage: "doc.badge.plus")
-                    }
+                Section {
                     Button {
                         showingQRScanner = true
                     } label: {
-                        Label("Scan WireGuard QR Code", systemImage: "qrcode.viewfinder")
+                        Label("Scan QR Code", systemImage: "qrcode.viewfinder")
                     }
+                    Button {
+                        showingFileImporter = true
+                    } label: {
+                        Label("Choose File", systemImage: "doc.badge.plus")
+                    }
+                } footer: {
+                    Text("Import a config from your VPN provider.")
                 }
 
                 Section {
-                    TextEditor(text: $input)
-                        .font(.system(.footnote, design: .monospaced))
-                        .frame(minHeight: 140)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                } header: {
-                    Text("Paste Configuration")
-                } footer: {
-                    Text("Supports OpenVPN (.ovpn), WireGuard (.conf / INI), vless://, hysteria2://, and hy2:// profiles from your provider or personal server.")
+                    Button(showPasteBox ? "Hide pasted text" : "Paste text instead") {
+                        withAnimation { showPasteBox.toggle() }
+                    }
+                    if showPasteBox {
+                        TextEditor(text: $input)
+                            .font(.system(.footnote, design: .monospaced))
+                            .frame(minHeight: 140)
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                            .accessibilityLabel("Server config")
+                    }
                 }
 
                 if let errorMessage {
@@ -261,21 +324,16 @@ private struct ImportProfileSheet: View {
                     }
                 }
             }
-            .navigationTitle("Import Profile")
+            .navigationTitle("Import server config")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") {
-                        do {
-                            let profile = try ProtocolParser.parse(input)
-                            settings.addProfile(profile)
-                            dismiss()
-                        } catch {
-                            errorMessage = error.localizedDescription
-                        }
+                if showPasteBox {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Add") { importProfile(from: input) }
+                            .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }
             }
@@ -293,6 +351,7 @@ private struct ImportProfileSheet: View {
                     defer { if accessing { url.stopAccessingSecurityScopedResource() } }
                     do {
                         input = try String(contentsOf: url, encoding: .utf8)
+                        showPasteBox = true
                         errorMessage = nil
                     } catch {
                         errorMessage = "Could not read file: \(error.localizedDescription)"
@@ -303,16 +362,22 @@ private struct ImportProfileSheet: View {
             }
             .sheet(isPresented: $showingQRScanner) {
                 QRScannerSheet { scanned in
-                    input = scanned
-                    do {
-                        let profile = try ProtocolParser.parse(scanned)
-                        settings.addProfile(profile)
-                        dismiss()
-                    } catch {
-                        errorMessage = error.localizedDescription
-                    }
+                    showingQRScanner = false
+                    importProfile(from: scanned)
                 }
             }
+        }
+    }
+
+    /// Text that can't be read stays in the paste box so it can be fixed.
+    private func importProfile(from text: String) {
+        do {
+            onImport(try ProtocolParser.parse(text))
+            dismiss()
+        } catch {
+            input = text
+            showPasteBox = true
+            errorMessage = error.localizedDescription
         }
     }
 }

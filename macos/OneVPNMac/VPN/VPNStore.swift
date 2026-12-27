@@ -13,14 +13,15 @@ final class VPNStore {
     let useSystemTunnel: Bool
 
     private(set) var state: ConnectionState = .disconnected
-    private var connectTask: Task<Void, Never>?
+    @ObservationIgnored private var connectTask: Task<Void, Never>?
+    @ObservationIgnored private var settingsChangeTask: Task<Void, Never>?
     private var switchGeneration: Int = 0
     private var isSwitchingTunnel = false
     private var lastConnectAttemptAt: Date?
-    private nonisolated(unsafe) var statusObserver: (any NSObjectProtocol)?
+    @ObservationIgnored private nonisolated(unsafe) var statusObserver: (any NSObjectProtocol)?
     private var lastRequestedRouteName: String = "Automatic"
     private var lastRequestedProtocol: VPNProtocol = .automatic
-    private var activeManager: NETunnelProviderManager?
+    @ObservationIgnored private var activeManager: NETunnelProviderManager?
 
     init(
         settings: AppSettings,
@@ -69,21 +70,10 @@ final class VPNStore {
 
     var activeRouteTitle: String {
         if let profile = settings.customProfiles.first(where: { $0.id == settings.selectedRouteId }) {
-            return effectiveMultiHop ? "Multi-Hop · \(profile.name)" : profile.name
+            return profile.name
         }
         let node = catalog.route(withID: settings.selectedRouteId) ?? catalog.servers.first
-        let name = node?.name ?? "Automatic"
-        return effectiveMultiHop ? "Multi-Hop · \(name)" : name
-    }
-
-    var activeRouteSubtitle: String {
-        if let profile = settings.customProfiles.first(where: { $0.id == settings.selectedRouteId }) {
-            return "\(profile.vpnProtocol.displayName) · Custom profile"
-        }
-        guard let node = catalog.route(withID: settings.selectedRouteId) ?? catalog.servers.first else {
-            return "Zero-server free · Full Speed / Full Mask"
-        }
-        return node.city
+        return node?.name ?? "Automatic"
     }
 
     enum MasterStop: Int, CaseIterable, Identifiable {
@@ -97,27 +87,28 @@ final class VPNStore {
         var shortLabel: String {
             switch self {
             case .off: return "Off"
-            case .dnsOnly: return "DNS"
-            case .fullSpeed: return "Speed"
-            case .fullMask: return "Mask"
+            case .dnsOnly: return "Safe DNS"
+            case .fullSpeed: return "Fast"
+            case .fullMask: return "Private"
             }
         }
 
         var displayName: String {
             switch self {
             case .off: return "Off"
-            case .dnsOnly: return "DNS Only"
-            case .fullSpeed: return "Full Speed"
-            case .fullMask: return "Full Mask"
+            case .dnsOnly: return "Safe DNS"
+            case .fullSpeed: return "Fast"
+            case .fullMask: return "Private"
             }
         }
 
-        var symbolName: String {
+        /// One plain sentence on what the mode does.
+        var hint: String {
             switch self {
-            case .off: return "power"
-            case .dnsOnly: return "lock.icloud.fill"
-            case .fullSpeed: return "bolt.fill"
-            case .fullMask: return "shield.lefthalf.filled"
+            case .off: return "Not protected."
+            case .dnsOnly: return "Hides which sites you look up. Doesn't hide your IP."
+            case .fullSpeed: return "Encrypts everything. Best speed."
+            case .fullMask: return "Also hides your location. Slower."
             }
         }
     }
@@ -127,11 +118,16 @@ final class VPNStore {
         case .disconnected, .error:
             return .off
         case .connecting, .connected:
-            if settings.tunnelMode == .dnsOnly {
-                return .dnsOnly
-            }
-            return settings.routingProfile == .fullMask ? .fullMask : .fullSpeed
+            return lastChosenStop
         }
+    }
+
+    /// The mode last turned on, kept while off so "Try again" can return to it.
+    var lastChosenStop: MasterStop {
+        if settings.tunnelMode == .dnsOnly {
+            return .dnsOnly
+        }
+        return settings.routingProfile == .fullMask ? .fullMask : .fullSpeed
     }
 
     var isActive: Bool {
@@ -150,16 +146,11 @@ final class VPNStore {
     var statusTitle: String {
         switch state {
         case .disconnected:
-            return "Standby"
+            return "Not protected"
         case .connecting:
             return "Connecting…"
-        case .connected:
-            switch currentStop {
-            case .dnsOnly: return "DNS Protected"
-            case .fullSpeed: return "Full Speed"
-            case .fullMask: return "Full Mask"
-            case .off: return "Standby"
-            }
+        case .connected(_, let routeName, _, let simulated):
+            return simulated ? "Simulated · \(routeName)" : "Protected · \(routeName)"
         case .error:
             return "Connection Error"
         }
@@ -168,29 +159,13 @@ final class VPNStore {
     var statusSubtitle: String {
         switch state {
         case .disconnected:
-            return "Slide or click to lock into any of the 4 modes"
+            return "Drag or tap the dots below"
         case .connecting(_, _, let message):
             return message
-        case .connected(_, let routeName, let proto, let simulated):
-            let base = currentStop == .dnsOnly
-                ? "\(routeName) · Encrypted DoH"
-                : "\(routeName) · \(proto.displayName)"
-            return simulated ? "\(base) (Preview)" : base
+        case .connected:
+            return currentStop.hint
         case .error(let message):
             return message
-        }
-    }
-
-    var stopHintText: String {
-        switch currentStop {
-        case .off:
-            return "Off · All traffic uses your normal Mac network"
-        case .dnsOnly:
-            return "DNS Only · Encrypted \(settings.dnsProvider.shortLabel) queries only"
-        case .fullSpeed:
-            return "Full Speed · Fastest direct encrypted tunnel"
-        case .fullMask:
-            return "Full Mask · Obfuscated transport, automatic traffic padding & regional direct rules"
         }
     }
 
@@ -204,10 +179,16 @@ final class VPNStore {
         case .fullSpeed:
             settings.tunnelMode = .fullTunnel
             settings.routingProfile = .fullSpeed
+            if settings.selectedRouteId.hasPrefix("tor-exit-") {
+                settings.selectedRouteId = "auto-stealth-cn"
+            }
             connect()
         case .fullMask:
             settings.tunnelMode = .fullTunnel
             settings.routingProfile = .fullMask
+            if settings.selectedRouteId == "cf-warp-masque" {
+                settings.selectedRouteId = "auto-stealth-cn"
+            }
             connect()
         }
     }
@@ -215,6 +196,16 @@ final class VPNStore {
     func reconnectIfActive() {
         guard isActive else { return }
         connect()
+    }
+
+    func applySettingsChange() {
+        settingsChangeTask?.cancel()
+        guard isActive else { return }
+        settingsChangeTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            self?.reconnectIfActive()
+        }
     }
 
     func toggleConnection() {
@@ -259,12 +250,13 @@ final class VPNStore {
         }
 
         if !useSystemTunnel {
-            let firstCandidate = ladder.first ?? .masque
+            let steps = ladder.isEmpty ? [.masque] : ladder
+            let firstCandidate = steps[0]
             state = .connecting(attempt: 1, protocolUsed: firstCandidate, message: "Connecting via \(firstCandidate.displayName)…")
             connectTask = Task {
-                let maxAttempts = simulateFullMaskFailover ? min(3, ladder.count) : 1
+                let maxAttempts = simulateFullMaskFailover ? min(3, steps.count) : 1
                 for index in 0..<maxAttempts {
-                    let candidate = ladder[index]
+                    let candidate = steps[index]
                     let stepMessage = index == 0
                         ? "Connecting via \(candidate.displayName)…"
                         : "Restricted · Trying \(candidate.displayName)…"
@@ -272,7 +264,7 @@ final class VPNStore {
                     try? await Task.sleep(for: .milliseconds(simulateFullMaskFailover ? 550 : 400))
                     guard !Task.isCancelled else { return }
                 }
-                let winner = ladder[max(0, maxAttempts - 1)]
+                let winner = steps[max(0, maxAttempts - 1)]
                 state = .connected(since: Date(), routeName: routeName, protocolUsed: winner, simulated: true)
             }
             return
@@ -407,7 +399,6 @@ final class VPNStore {
             }
             if status == .disconnected,
                let attemptAt = lastConnectAttemptAt,
-               Date().timeIntervalSince(attemptAt) <= 60,
                let snapshot = TunnelStatusStore.read(),
                snapshot.state == "error",
                let lastError = snapshot.lastError,
@@ -486,10 +477,16 @@ final class VPNStore {
                 manager.localizedDescription = "One VPN"
                 manager.isEnabled = true
 
+                let wasActive = manager.connection.status != .disconnected && manager.connection.status != .invalid
+                if wasActive {
+                    self.isSwitchingTunnel = true
+                }
+
                 manager.saveToPreferences { saveError in
                     Task { @MainActor in
                         guard generation == self.switchGeneration else { return }
                         if let saveError {
+                            self.isSwitchingTunnel = false
                             self.state = .error(saveError.localizedDescription)
                             return
                         }
@@ -498,6 +495,7 @@ final class VPNStore {
                             Task { @MainActor in
                                 guard generation == self.switchGeneration else { return }
                                 if let reloadError {
+                                    self.isSwitchingTunnel = false
                                     self.state = .error(reloadError.localizedDescription)
                                     return
                                 }
@@ -505,11 +503,15 @@ final class VPNStore {
                                     guard generation == self.switchGeneration else { return }
                                     do {
                                         try manager.connection.startVPNTunnel()
-                                        self.applySystemVPNStatus(
-                                            manager.connection.status,
-                                            connectedDate: manager.connection.connectedDate
-                                        )
+                                        let status = manager.connection.status
+                                        if status != .disconnected && status != .invalid {
+                                            self.applySystemVPNStatus(
+                                                status,
+                                                connectedDate: manager.connection.connectedDate
+                                            )
+                                        }
                                     } catch {
+                                        self.isSwitchingTunnel = false
                                         self.state = .error(error.localizedDescription)
                                     }
                                 }

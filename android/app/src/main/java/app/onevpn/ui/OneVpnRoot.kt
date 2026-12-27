@@ -15,6 +15,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,7 +42,7 @@ enum class OneTab(
 ) {
     HOME("VPN", Icons.Rounded.Shield),
     SERVERS("Servers", Icons.Rounded.Public),
-    SPLIT("Split", Icons.Rounded.CallSplit),
+    SPLIT("Apps", Icons.Rounded.CallSplit),
     SETTINGS("Settings", Icons.Rounded.Settings),
 }
 
@@ -58,7 +59,22 @@ fun OneVpnRoot(
     val context = LocalContext.current
     var selectedTab by rememberSaveable { mutableStateOf(OneTab.HOME) }
     var pendingTrustStop by remember { mutableStateOf<MasterStop?>(null) }
+    var lastNonOffStop by remember { mutableStateOf(MasterStop.FULL_SPEED) }
     val isDark = settings.theme == AppTheme.DARK
+
+    LaunchedEffect(activeStop) {
+        if (activeStop != MasterStop.OFF) {
+            lastNonOffStop = activeStop
+        }
+    }
+
+    fun requestStop(stop: MasterStop) {
+        if (stop != MasterStop.OFF && !settings.hasSeenTrustCard) {
+            pendingTrustStop = stop
+        } else {
+            onSelectMasterStop(stop)
+        }
+    }
 
     OneVpnTheme(appTheme = settings.theme) {
         Scaffold(
@@ -98,14 +114,9 @@ fun OneVpnRoot(
                         catalog = catalog,
                         connectionState = connectionState,
                         currentStop = activeStop,
+                        lastNonOffStop = lastNonOffStop,
                         isDark = isDark,
-                        onSelectStop = { stop ->
-                            if (stop != MasterStop.OFF && !settings.hasSeenTrustCard) {
-                                pendingTrustStop = stop
-                            } else {
-                                onSelectMasterStop(stop)
-                            }
-                        },
+                        onSelectStop = ::requestStop,
                         onOpenServers = { selectedTab = OneTab.SERVERS },
                         onOpenSplit = { selectedTab = OneTab.SPLIT },
                     )
@@ -116,20 +127,26 @@ fun OneVpnRoot(
                         isDark = isDark,
                         onSelectRoute = { routeId ->
                             appSettings.setSelectedRouteId(routeId)
-                            if (activeStop != MasterStop.OFF) {
-                                onSelectMasterStop(activeStop)
+                            if (routeId.startsWith("tor-exit-")) {
+                                requestStop(MasterStop.FULL_MASK)
+                            } else if (activeStop != MasterStop.OFF) {
+                                requestStop(activeStop)
                             }
                             selectedTab = OneTab.HOME
                         },
                         onAddProfile = { profile ->
                             appSettings.addProfile(profile)
                             if (activeStop != MasterStop.OFF) {
-                                onSelectMasterStop(activeStop)
+                                requestStop(activeStop)
                             }
                             selectedTab = OneTab.HOME
                         },
                         onRemoveProfile = { profile ->
+                            val wasSelected = settings.selectedRouteId == profile.id
                             appSettings.removeProfile(profile)
+                            if (wasSelected && activeStop != MasterStop.OFF) {
+                                requestStop(activeStop)
+                            }
                         },
                     )
 
@@ -141,18 +158,26 @@ fun OneVpnRoot(
                             appSettings.setSplitMode(mode)
                             OneVpnService.reconfigureIfActive(context)
                         },
-                        onSetRegionalDirect = appSettings::setRegionalDirectBypass,
+                        onSetRegionalDirect = { enabled ->
+                            appSettings.setRegionalDirectBypass(enabled)
+                            OneVpnService.reconfigureIfActive(context)
+                        },
                         onSetLanBypass = { enabled ->
                             appSettings.setLanBypass(enabled)
                             OneVpnService.reconfigureIfActive(context)
                         },
-                        onSetTrustedWifiPause = appSettings::setTrustedWifiPause,
                         onToggleAppPackage = { pkg ->
                             appSettings.toggleAppPackage(pkg)
                             OneVpnService.reconfigureIfActive(context)
                         },
-                        onAddCustomRule = appSettings::addCustomRule,
-                        onRemoveCustomRule = appSettings::removeCustomRule,
+                        onAddCustomRule = { rule ->
+                            appSettings.addCustomRule(rule)
+                            OneVpnService.reconfigureIfActive(context)
+                        },
+                        onRemoveCustomRule = { rule ->
+                            appSettings.removeCustomRule(rule)
+                            OneVpnService.reconfigureIfActive(context)
+                        },
                     )
 
                     OneTab.SETTINGS -> SettingsScreen(
@@ -175,36 +200,34 @@ fun OneVpnRoot(
                 }
             }
         }
-    }
-
-    pendingTrustStop?.let { stop ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { pendingTrustStop = null },
-            title = { Text("How One VPN Routes Your Traffic") },
-            text = {
-                Text(
-                    "• Fast (Cloudflare WARP): Nearest Cloudflare edge; hides traffic from ISP/Wi-Fi (location not selectable).\n" +
-                        "• Private / Countries (Arti Tor): Multi-hop volunteer relays; masks country IP, slower, some sites show CAPTCHAs.\n" +
-                        "• My Servers (BYO): Strictly uses your imported WireGuard server.\n\n" +
-                        "One VPN never uses public scraped proxies.",
-                )
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(
-                    onClick = {
-                        appSettings.setHasSeenTrustCard(true)
-                        pendingTrustStop = null
-                        onSelectMasterStop(stop)
-                    },
-                ) {
-                    Text("Got It & Connect")
-                }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { pendingTrustStop = null }) {
-                    Text("Cancel")
-                }
-            },
-        )
+        pendingTrustStop?.let { stop ->
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { pendingTrustStop = null },
+                title = { Text("Before you connect") },
+                text = {
+                    Text(
+                        "• Fast: Quickest connection for everyday browsing.\n" +
+                            "• Private: Hides your location (slower).\n" +
+                            "• We never sell or log your browsing.",
+                    )
+                },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(
+                        onClick = {
+                            appSettings.setHasSeenTrustCard(true)
+                            pendingTrustStop = null
+                            onSelectMasterStop(stop)
+                        },
+                    ) {
+                        Text("Continue")
+                    }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(onClick = { pendingTrustStop = null }) {
+                        Text("Cancel")
+                    }
+                },
+            )
+        }
     }
 }

@@ -4,9 +4,11 @@ import UniformTypeIdentifiers
 
 struct MacSplitTunnelView: View {
     @Environment(AppSettings.self) private var settings
+    @Environment(VPNStore.self) private var vpnStore
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var showAppPicker = false
+    @State private var showAdvanced = false
     @State private var newRule = ""
     @State private var ruleError: String?
 
@@ -14,27 +16,25 @@ struct MacSplitTunnelView: View {
         @Bindable var settings = settings
         Form {
             Section {
-                Picker("Routing Mode", selection: $settings.splitMode) {
+                Picker("Mode", selection: $settings.splitMode) {
                     ForEach(SplitTunnelMode.allCases) { mode in
                         Text(mode.displayName).tag(mode)
                     }
                 }
                 .pickerStyle(.segmented)
-            } header: {
-                Text("Mode")
-            } footer: {
-                Text(
-                    settings.splitMode == .exclude
-                        ? "Selected apps, domains, and local networks bypass the VPN directly."
-                        : "Only selected apps, domains, and IP ranges use the VPN tunnel."
-                )
+                .labelsHidden()
+                .onChange(of: settings.splitMode) { _, mode in
+                    if mode == .include && settings.splitApps.isEmpty {
+                        showAppPicker = true
+                    }
+                }
             }
 
             Section("Presets") {
                 Toggle(isOn: $settings.regionalDirectBypass) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Regional Direct")
-                        Text("64 regional domains routed directly in Full Mask")
+                        Text("Local sites skip the VPN")
+                        Text("Faster banking and streaming at home")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -43,8 +43,8 @@ struct MacSplitTunnelView: View {
 
                 Toggle(isOn: $settings.lanBypass) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Local Network")
-                        Text("LAN, AirPlay, Bonjour, and local printers")
+                        Text("Allow local devices")
+                        Text("Printers, casting, and smart-home devices")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -56,8 +56,8 @@ struct MacSplitTunnelView: View {
                 if settings.splitApps.isEmpty {
                     Text(
                         settings.splitMode == .exclude
-                            ? "No exceptions added. Add any installed Mac app to bypass the VPN."
-                            : "No allowed apps added. Add any installed Mac app to route through the VPN."
+                            ? "All apps are protected. Add an app to let it skip the VPN."
+                            : "Add the apps that should use the VPN."
                     )
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -65,22 +65,11 @@ struct MacSplitTunnelView: View {
                     ForEach(settings.splitApps) { entry in
                         HStack(spacing: 12) {
                             macAppIcon(for: entry)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(entry.name)
-                                Text(entry.id)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
+                            appName(for: entry)
                             Spacer()
-                            Button(role: .destructive) {
+                            RemoveButton(name: entry.name) {
                                 settings.removeSplitApp(id: entry.id)
-                            } label: {
-                                Image(systemName: "trash")
-                                    .foregroundStyle(.secondary)
                             }
-                            .buttonStyle(.plain)
-                            .help("Remove app")
                         }
                     }
                 }
@@ -98,59 +87,61 @@ struct MacSplitTunnelView: View {
                     }
                 }
             } header: {
-                HStack {
-                    Text(settings.splitMode == .exclude ? "Exception Apps" : "Allowed Apps")
-                    Spacer()
-                    Text("\(settings.splitApps.count) Added")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                Text(settings.splitMode == .exclude ? "Exceptions" : "Protected apps")
             } footer: {
-                Text("Saved — not yet enforced per-app. Full kernel-level per-app socket bypass on macOS requires a companion Transparent Proxy system extension.")
+                Text("One VPN can't treat single Mac apps differently yet. Your choices are saved, but all apps still use the VPN for now.")
             }
 
-            Section("Domains & IP Addresses") {
-                if settings.customRules.isEmpty {
-                    Text("No custom domain or CIDR rules added.")
-                        .font(.subheadline)
+            Section {
+                MacDisclosureGroup(title: "Advanced", isExpanded: $showAdvanced) {
+                    Text("Websites & IP addresses")
+                        .font(.caption)
                         .foregroundStyle(.secondary)
-                } else {
+
                     ForEach(settings.customRules, id: \.self) { rule in
                         HStack {
                             Text(rule)
                                 .font(.system(.subheadline, design: .monospaced))
                             Spacer()
-                            Button(role: .destructive) {
+                            RemoveButton(name: rule) {
                                 settings.removeCustomRule(rule)
-                            } label: {
-                                Image(systemName: "trash")
-                                    .foregroundStyle(.secondary)
                             }
-                            .buttonStyle(.plain)
-                            .help("Remove rule")
                         }
                     }
-                }
 
-                HStack {
-                    TextField("Add domain or CIDR…", text: $newRule)
-                        .textFieldStyle(.roundedBorder)
-                        .onChange(of: newRule) { _, _ in ruleError = nil }
-                        .onSubmit(addRule)
-                    Button("Add", action: addRule)
-                        .disabled(newRule.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-                if let ruleError {
-                    Text(ruleError)
-                        .font(.caption)
-                        .foregroundStyle(.red)
+                    HStack {
+                        TextField("Website or address", text: $newRule, prompt: Text("Website or address, e.g. example.com"))
+                            .labelsHidden()
+                            .textFieldStyle(.roundedBorder)
+                            .onChange(of: newRule) { _, _ in ruleError = nil }
+                            .onSubmit(addRule)
+                        Button("Add", action: addRule)
+                            .disabled(newRule.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                    if let ruleError {
+                        Text(ruleError)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
                 }
             }
         }
         .formStyle(.grouped)
-        .navigationTitle("Split Tunneling")
-        .sheet(isPresented: $showAppPicker) {
+        .navigationTitle("Apps & exceptions")
+        .sheet(isPresented: $showAppPicker, onDismiss: {
+            if settings.splitMode == .include && settings.splitApps.isEmpty {
+                settings.splitMode = .exclude
+            }
+        }) {
             MacAddInstalledAppSheet()
+        }
+        .onChange(of: settings.lanBypass) { vpnStore.applySettingsChange() }
+        .onChange(of: settings.regionalDirectBypass) { vpnStore.applySettingsChange() }
+        .onChange(of: settings.customRules) { vpnStore.applySettingsChange() }
+        .onAppear {
+            if !settings.customRules.isEmpty {
+                showAdvanced = true
+            }
         }
     }
 
@@ -189,13 +180,19 @@ struct MacSplitTunnelView: View {
 
     private func addRule() {
         guard RoutingRules.isValidRule(newRule) else {
-            ruleError = "Enter a valid domain, IP, or CIDR (e.g. example.com or 10.0.0.0/8)."
+            ruleError = "Enter a valid website or IP address, e.g. example.com."
             return
         }
         settings.addCustomRule(newRule)
         newRule = ""
         ruleError = nil
     }
+}
+
+/// App name, with the bundle ID only as a tooltip or when there is no name.
+private func appName(for entry: SplitAppEntry) -> some View {
+    Text(entry.name.isEmpty ? entry.id : entry.name)
+        .help(entry.id)
 }
 
 private struct MacAddInstalledAppSheet: View {
@@ -209,7 +206,7 @@ private struct MacAddInstalledAppSheet: View {
     var body: some View {
         VStack(spacing: 12) {
             HStack {
-                Text(settings.splitMode == .exclude ? "Add Exception App" : "Allow Installed App")
+                Text(settings.splitMode == .exclude ? "Skip VPN for app" : "Protect app")
                     .font(.headline)
                 Spacer()
                 Button("Done") { dismiss() }
@@ -234,21 +231,21 @@ private struct MacAddInstalledAppSheet: View {
                                 .resizable()
                                 .frame(width: 24, height: 24)
                         }
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(entry.name)
-                            Text(entry.id)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
+                        appName(for: entry)
                         Spacer()
                         Image(systemName: selected ? "checkmark.circle.fill" : "plus.circle")
                             .foregroundStyle(selected ? OnePalette.accentGreen(for: colorScheme) : .secondary)
                     }
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
             .listStyle(.inset)
+            .overlay {
+                if filteredApps.isEmpty && !search.isEmpty {
+                    ContentUnavailableView.search(text: search)
+                }
+            }
         }
         .padding(16)
         .frame(width: 460, height: 480)

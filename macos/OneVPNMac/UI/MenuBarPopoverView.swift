@@ -9,7 +9,7 @@ struct MenuBarPopoverView: View {
 
     var body: some View {
         @Bindable var settings = settings
-        let accent = stopAccentColor(for: vpnStore.currentStop, colorScheme: colorScheme)
+        let accent = statusColor(for: vpnStore.state, stop: vpnStore.currentStop, colorScheme: colorScheme)
 
         VStack(spacing: 14) {
             // Live Header with Shield Badge
@@ -20,16 +20,20 @@ struct MenuBarPopoverView: View {
                     .overlay {
                         Image(systemName: vpnStore.menuBarSymbolName)
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(vpnStore.currentStop == .off ? .secondary : accent)
+                            .foregroundStyle(vpnStore.state == .disconnected ? .secondary : accent)
+                            .symbolEffect(.pulse, isActive: vpnStore.state.visualState == .connecting)
                     }
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(vpnStore.statusTitle)
                         .font(.headline)
-                    Text(vpnStore.activeRouteTitle)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Text(vpnStore.statusSubtitle)
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 Spacer()
@@ -47,27 +51,32 @@ struct MenuBarPopoverView: View {
                 .help("Toggle Light / Dark theme")
             }
 
-            // Compact 4-Detent Liquid Glass Master Switch
-            FourStateMacGlassSwitch(
-                currentStop: vpnStore.currentStop,
-                colorScheme: colorScheme,
-                compact: true,
-                onSelect: { stop in
-                    vpnStore.selectMasterStop(stop)
+            if case .error = vpnStore.state {
+                Button("Try again") {
+                    vpnStore.selectMasterStop(vpnStore.lastChosenStop)
                 }
-            )
+                .controlSize(.small)
+            }
+
+            CatsCradleMacSwitch(currentStop: vpnStore.currentStop, compact: true) { stop in
+                guard stop != vpnStore.currentStop || stop == .off else { return }
+                vpnStore.selectMasterStop(stop)
+            }
 
             // Quick Protection Toggles
-            VStack(spacing: 8) {
-                Toggle("Regional Direct Bypass", isOn: $settings.regionalDirectBypass)
-                Toggle("Block Ads & Pop-ups (DNS)", isOn: $settings.blockAds)
-                Toggle("Block Trackers (DNS)", isOn: $settings.blockTrackers)
+            VStack(alignment: .leading, spacing: 8) {
+                Toggle("Local sites skip the VPN", isOn: $settings.regionalDirectBypass)
+                Toggle("Block ads & pop-ups", isOn: $settings.blockAds)
+                Toggle("Block trackers & analytics", isOn: $settings.blockTrackers)
             }
             .toggleStyle(.switch)
             .controlSize(.small)
             .font(.subheadline)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
             .oneGlass(in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .onChange(of: settings.blockAds) { vpnStore.applySettingsChange() }
+            .onChange(of: settings.blockTrackers) { vpnStore.applySettingsChange() }
 
             Divider()
 

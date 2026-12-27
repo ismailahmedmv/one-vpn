@@ -16,7 +16,7 @@ echo "app.onevpn running with PID=$PID"
 
 adb shell uiautomator dump /sdcard/onevpn_ui.xml
 adb pull /sdcard/onevpn_ui.xml /tmp/onevpn_ui.xml
-for label in Off DNS Speed Mask; do
+for label in Off "Safe DNS" Fast Private; do
   if ! grep -q "$label" /tmp/onevpn_ui.xml; then
     echo "::error::Missing 4-state switch label: $label"
     cat /tmp/onevpn_ui.xml

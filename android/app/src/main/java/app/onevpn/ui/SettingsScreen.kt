@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.EnhancedEncryption
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -55,9 +56,6 @@ import app.onevpn.BuildConfig
 import app.onevpn.data.AndroidKeystoreProfileSecretStore
 import app.onevpn.data.FirebaseAnonymousAuthService
 import app.onevpn.data.SettingsSnapshot
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import app.onevpn.model.AppTheme
 import app.onevpn.model.DNSProvider
 import app.onevpn.model.VPNProtocol
@@ -66,6 +64,9 @@ import app.onevpn.ui.theme.GradientIconBadge
 import app.onevpn.ui.theme.OnePalette
 import app.onevpn.ui.theme.OneSegmentedControl
 import app.onevpn.ui.theme.OneSwitch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun SettingsScreen(
@@ -89,6 +90,15 @@ fun SettingsScreen(
     var protocolMenuExpanded by remember { mutableStateOf(false) }
     val fullMaskActive = settings.isFullMaskActive
 
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val firebaseService = remember(context) {
+        FirebaseAnonymousAuthService(AndroidKeystoreProfileSecretStore(context))
+    }
+    var firebaseUid by remember { mutableStateOf(firebaseService.currentSession?.uid) }
+    var firebaseBusy by remember { mutableStateOf(false) }
+    var firebaseError by remember { mutableStateOf<String?>(null) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -105,17 +115,12 @@ fun SettingsScreen(
             modifier = Modifier.padding(top = 4.dp),
         )
 
-        val context = LocalContext.current
-        val coroutineScope = rememberCoroutineScope()
-        val firebaseService = remember(context) {
-            FirebaseAnonymousAuthService(AndroidKeystoreProfileSecretStore(context))
-        }
-        var firebaseUid by remember { mutableStateOf(firebaseService.currentSession?.uid) }
-        var firebaseBusy by remember { mutableStateOf(false) }
-        var firebaseError by remember { mutableStateOf<String?>(null) }
-
-        // Account
-        SettingsSection(title = "ACCOUNT", footer = "Free forever. No email address, phone number, or browsing logs.", isDark = isDark) {
+        // Account (clean; cloud session hidden when Firebase isn't configured)
+        SettingsSection(
+            title = "ACCOUNT",
+            footer = "Free forever. No email, phone number, or browsing logs.",
+            isDark = isDark,
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -143,82 +148,87 @@ fun SettingsScreen(
                         fontWeight = FontWeight.SemiBold,
                         color = OnePalette.primaryText(isDark),
                     )
+                    Text(
+                        text = "A random local ID — no email or account needed.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = OnePalette.secondaryText(isDark),
+                    )
                 }
                 TextButton(onClick = onRegenerateId) {
                     Text("New ID", color = OnePalette.teal(isDark), fontWeight = FontWeight.SemiBold)
                 }
             }
-            HorizontalDivider(
-                color = OnePalette.dividerColor(isDark),
-                modifier = Modifier.padding(start = 60.dp),
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+            if (firebaseService.isConfigured) {
+                HorizontalDivider(
+                    color = OnePalette.dividerColor(isDark),
+                    modifier = Modifier.padding(start = 60.dp),
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = "Optional Cloud Session",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = OnePalette.primaryText(isDark),
-                    )
-                    Text(
-                        text = when {
-                            firebaseUid != null -> "Connected · ${firebaseUid!!.take(8)}…"
-                            firebaseService.isConfigured -> "Anonymous Firebase Auth ready"
-                            else -> "Local-only ID (optional Firebase config not bundled)"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = OnePalette.secondaryText(isDark),
-                    )
-                }
-                if (firebaseUid != null) {
-                    TextButton(onClick = {
-                        firebaseService.signOut()
-                        firebaseUid = null
-                    }) {
-                        Text("Sign Out", color = OnePalette.teal(isDark), fontWeight = FontWeight.SemiBold)
-                    }
-                } else if (firebaseService.isConfigured) {
-                    TextButton(
-                        enabled = !firebaseBusy,
-                        onClick = {
-                            firebaseBusy = true
-                            firebaseError = null
-                            coroutineScope.launch {
-                                val result = withContext(Dispatchers.IO) {
-                                    runCatching { firebaseService.signInAnonymously() }
-                                }
-                                result.onSuccess { firebaseUid = it.uid }
-                                    .onFailure { firebaseError = it.message ?: "Auth failed" }
-                                firebaseBusy = false
-                            }
-                        },
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Text(
-                            if (firebaseBusy) "Connecting…" else "Connect",
-                            color = OnePalette.teal(isDark),
-                            fontWeight = FontWeight.SemiBold,
+                            text = "Optional Cloud Session",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = OnePalette.primaryText(isDark),
                         )
+                        if (firebaseUid != null) {
+                            Text(
+                                text = "Connected · ${firebaseUid!!.take(8)}…",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = OnePalette.secondaryText(isDark),
+                            )
+                        }
+                    }
+                    if (firebaseUid != null) {
+                        TextButton(onClick = {
+                            firebaseService.signOut()
+                            firebaseUid = null
+                        }) {
+                            Text("Sign Out", color = OnePalette.teal(isDark), fontWeight = FontWeight.SemiBold)
+                        }
+                    } else {
+                        TextButton(
+                            enabled = !firebaseBusy,
+                            onClick = {
+                                firebaseBusy = true
+                                firebaseError = null
+                                coroutineScope.launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        runCatching { firebaseService.signInAnonymously() }
+                                    }
+                                    result.onSuccess { firebaseUid = it.uid }
+                                        .onFailure { firebaseError = it.message ?: "Auth failed" }
+                                    firebaseBusy = false
+                                }
+                            },
+                        ) {
+                            Text(
+                                if (firebaseBusy) "Connecting…" else "Connect",
+                                color = OnePalette.teal(isDark),
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
                     }
                 }
-            }
-            firebaseError?.let { err ->
-                Text(
-                    text = err,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = OnePalette.DangerRed,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
-                )
+                firebaseError?.let { err ->
+                    Text(
+                        text = err,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = OnePalette.DangerRed,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+                    )
+                }
             }
         }
 
-        // Appearance
+        // Everyday: Appearance
         SettingsSection(title = "APPEARANCE", isDark = isDark) {
             Row(
                 modifier = Modifier
@@ -242,133 +252,10 @@ fun SettingsScreen(
             }
         }
 
-        // DNS Protection
-        SettingsSection(title = "DNS PROTECTION", isDark = isDark) {
-            DNSProvider.entries.forEachIndexed { index, provider ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSetDnsProvider(provider) }
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            text = provider.displayName,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = OnePalette.primaryText(isDark),
-                        )
-                        Text(
-                            text = provider.subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = OnePalette.secondaryText(isDark),
-                        )
-                    }
-                    if (settings.dnsProvider == provider) {
-                        Icon(
-                            imageVector = Icons.Rounded.Check,
-                            contentDescription = "Selected",
-                            tint = OnePalette.teal(isDark),
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-                if (index < DNSProvider.entries.lastIndex) {
-                    HorizontalDivider(
-                        color = OnePalette.dividerColor(isDark),
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                }
-            }
-        }
-
-        // Connection
-        SettingsSection(title = "CONNECTION", isDark = isDark) {
-            Box {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { protocolMenuExpanded = true }
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "Protocol",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = OnePalette.primaryText(isDark),
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = settings.preferredProtocol.displayName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = OnePalette.secondaryText(isDark),
-                    )
-                    Icon(
-                        imageVector = Icons.Rounded.ExpandMore,
-                        contentDescription = null,
-                        tint = OnePalette.tertiaryText(isDark),
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                DropdownMenu(
-                    expanded = protocolMenuExpanded,
-                    onDismissRequest = { protocolMenuExpanded = false },
-                ) {
-                    VPNProtocol.entries.forEach { proto ->
-                        DropdownMenuItem(
-                            text = { Text(proto.displayName) },
-                            trailingIcon = if (settings.preferredProtocol == proto) {
-                                {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Check,
-                                        contentDescription = null,
-                                        tint = OnePalette.teal(isDark),
-                                    )
-                                }
-                            } else {
-                                null
-                            },
-                            onClick = {
-                                onSetPreferredProtocol(proto)
-                                protocolMenuExpanded = false
-                            },
-                        )
-                    }
-                }
-            }
-            HorizontalDivider(
-                color = OnePalette.dividerColor(isDark),
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            SimpleToggleRow(
-                title = "TLS Fragmentation",
-                checked = settings.tlsFragmentation,
-                isDark = isDark,
-                onCheckedChange = onSetTlsFragmentation,
-            )
-            HorizontalDivider(
-                color = OnePalette.dividerColor(isDark),
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            SimpleToggleRow(
-                title = "Reconnect on Network Change",
-                checked = settings.autoHotSwap,
-                isDark = isDark,
-                onCheckedChange = onSetAutoHotSwap,
-            )
-        }
-
-        // Optional Ad & Tracker Blocking (OFF by default)
-        SettingsSection(
-            title = "AD & TRACKER BLOCKING",
-            footer = "Optional DNS-level filters adapted from One Browser (compact lists for low memory). HTTPS upgrades, pop-up blocking, and link tracker stripping (utm_, fbclid) run at the browser layer in One Browser and the browser extension.",
-            isDark = isDark,
-        ) {
+        // Everyday: Block ads & trackers
+        SettingsSection(title = "BLOCK ADS & TRACKERS", isDark = isDark) {
             IconToggleRow(
-                title = "Block Ads & Pop-up Domains",
+                title = "Block ads & pop-ups",
                 icon = Icons.Rounded.Block,
                 topColor = Color(0xFFFF853D),
                 bottomColor = Color(0xFFE64D24),
@@ -381,7 +268,7 @@ fun SettingsScreen(
                 modifier = Modifier.padding(start = 60.dp),
             )
             IconToggleRow(
-                title = "Block Trackers & Analytics",
+                title = "Block trackers & analytics",
                 icon = Icons.Rounded.VisibilityOff,
                 topColor = Color(0xFF57B8F5),
                 bottomColor = Color(0xFF1F73D9),
@@ -391,18 +278,8 @@ fun SettingsScreen(
             )
         }
 
-        // Privacy & Security
+        // Everyday: Privacy & Security (Kill switch + App lock)
         SettingsSection(title = "PRIVACY & SECURITY", isDark = isDark) {
-            IconToggleRow(
-                title = "Kill Switch",
-                subtitle = "For a true OS-level kill switch, enable Block connections without VPN in Android settings",
-                icon = Icons.Rounded.Lock,
-                topColor = Color(0xFFFF6961),
-                bottomColor = Color(0xFFFF3B30),
-                checked = settings.killSwitch,
-                isDark = isDark,
-                onCheckedChange = onSetKillSwitch,
-            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -413,14 +290,35 @@ fun SettingsScreen(
                             )
                         }
                     }
-                    .padding(start = 60.dp, end = 16.dp, bottom = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(
-                    text = "Open Android Always-on VPN Settings",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = OnePalette.teal(isDark),
+                GradientIconBadge(
+                    icon = Icons.Rounded.Lock,
+                    topColor = Color(0xFFFF6961),
+                    bottomColor = Color(0xFFFF3B30),
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "Block internet if VPN drops",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = OnePalette.primaryText(isDark),
+                    )
+                    Text(
+                        text = "Open Android settings to turn on Always-on VPN",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = OnePalette.teal(isDark),
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = OnePalette.tertiaryText(isDark),
                 )
             }
             HorizontalDivider(
@@ -428,40 +326,7 @@ fun SettingsScreen(
                 modifier = Modifier.padding(start = 60.dp),
             )
             IconToggleRow(
-                title = "Post-Quantum Keys",
-                subtitle = "Applies to Cloudflare WARP MASQUE routes (Tor uses onion encryption)",
-                icon = Icons.Rounded.EnhancedEncryption,
-                topColor = Color(0xFF7D7AFF),
-                bottomColor = Color(0xFF5957D6),
-                checked = settings.postQuantum,
-                isDark = isDark,
-                onCheckedChange = onSetPostQuantum,
-            )
-            HorizontalDivider(
-                color = OnePalette.dividerColor(isDark),
-                modifier = Modifier.padding(start = 60.dp),
-            )
-            IconToggleRow(
-                title = "Traffic Padding",
-                subtitle = if (fullMaskActive) {
-                    "Active automatically in Full Mask (~20–100%+ extra data)"
-                } else {
-                    "Adds dummy packets to hide timing (~20–100%+ extra data)"
-                },
-                icon = Icons.Rounded.GraphicEq,
-                topColor = Color(0xFF57D1E3),
-                bottomColor = Color(0xFF0A858F),
-                checked = if (fullMaskActive) true else settings.trafficPadding,
-                enabled = !fullMaskActive,
-                isDark = isDark,
-                onCheckedChange = onSetTrafficPadding,
-            )
-            HorizontalDivider(
-                color = OnePalette.dividerColor(isDark),
-                modifier = Modifier.padding(start = 60.dp),
-            )
-            IconToggleRow(
-                title = "Biometric App Lock",
+                title = "App lock",
                 icon = Icons.Rounded.Fingerprint,
                 topColor = Color(0xFF5CE37D),
                 bottomColor = Color(0xFF29B54D),
@@ -471,7 +336,7 @@ fun SettingsScreen(
             )
         }
 
-        // Collapsible Advanced Options
+        // Collapsible Advanced Section (all technical controls live here)
         SettingsSection(title = "ADVANCED", isDark = isDark) {
             Row(
                 modifier = Modifier
@@ -481,7 +346,7 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Advanced Options",
+                    text = "Advanced settings",
                     style = MaterialTheme.typography.bodyLarge,
                     color = OnePalette.primaryText(isDark),
                     modifier = Modifier.weight(1f),
@@ -494,6 +359,116 @@ fun SettingsScreen(
             }
             AnimatedVisibility(visible = showAdvanced) {
                 Column {
+                    HorizontalDivider(
+                        color = OnePalette.dividerColor(isDark),
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                    // Protocol picker
+                    Box {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { protocolMenuExpanded = true }
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Protocol",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = OnePalette.primaryText(isDark),
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = settings.preferredProtocol.displayName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = OnePalette.secondaryText(isDark),
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.ExpandMore,
+                                contentDescription = null,
+                                tint = OnePalette.tertiaryText(isDark),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = protocolMenuExpanded,
+                            onDismissRequest = { protocolMenuExpanded = false },
+                        ) {
+                            VPNProtocol.entries.forEach { proto ->
+                                DropdownMenuItem(
+                                    text = { Text(proto.displayName) },
+                                    trailingIcon = if (settings.preferredProtocol == proto) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Check,
+                                                contentDescription = null,
+                                                tint = OnePalette.teal(isDark),
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                    onClick = {
+                                        onSetPreferredProtocol(proto)
+                                        protocolMenuExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider(
+                        color = OnePalette.dividerColor(isDark),
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                    SimpleToggleRow(
+                        title = "Help connect on restricted networks",
+                        checked = settings.tlsFragmentation,
+                        isDark = isDark,
+                        onCheckedChange = onSetTlsFragmentation,
+                    )
+                    HorizontalDivider(
+                        color = OnePalette.dividerColor(isDark),
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                    SimpleToggleRow(
+                        title = "Reconnect on network change",
+                        checked = settings.autoHotSwap,
+                        isDark = isDark,
+                        onCheckedChange = onSetAutoHotSwap,
+                    )
+                    HorizontalDivider(
+                        color = OnePalette.dividerColor(isDark),
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                    IconToggleRow(
+                        title = "Future-proof encryption",
+                        subtitle = "Uses post-quantum keys on Fast routes",
+                        icon = Icons.Rounded.EnhancedEncryption,
+                        topColor = Color(0xFF7D7AFF),
+                        bottomColor = Color(0xFF5957D6),
+                        checked = settings.postQuantum,
+                        isDark = isDark,
+                        onCheckedChange = onSetPostQuantum,
+                    )
+                    HorizontalDivider(
+                        color = OnePalette.dividerColor(isDark),
+                        modifier = Modifier.padding(start = 60.dp),
+                    )
+                    IconToggleRow(
+                        title = "Hide traffic patterns (uses more data)",
+                        subtitle = if (fullMaskActive) {
+                            "Always on in Private mode"
+                        } else {
+                            "Adds padding packets to mask timing"
+                        },
+                        icon = Icons.Rounded.GraphicEq,
+                        topColor = Color(0xFF57D1E3),
+                        bottomColor = Color(0xFF0A858F),
+                        checked = if (fullMaskActive) true else settings.trafficPadding,
+                        enabled = !fullMaskActive,
+                        isDark = isDark,
+                        onCheckedChange = onSetTrafficPadding,
+                    )
                     HorizontalDivider(
                         color = OnePalette.dividerColor(isDark),
                         modifier = Modifier.padding(horizontal = 16.dp),
@@ -520,9 +495,9 @@ fun SettingsScreen(
                             )
                             Text(
                                 text = if (fullMaskActive) {
-                                    "Full Mask relay hardening & PQ padding (2-hop chains run via Desktop Core)"
+                                    "Extra relay protection in Private mode"
                                 } else {
-                                    "Available in Full Mask mode only"
+                                    "Available in Private mode only"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = OnePalette.secondaryText(isDark),
@@ -535,12 +510,72 @@ fun SettingsScreen(
                             onCheckedChange = onSetMultiHop,
                         )
                     }
+                    HorizontalDivider(
+                        color = OnePalette.dividerColor(isDark),
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                    SimpleToggleRow(
+                        title = "App-level kill switch",
+                        checked = settings.killSwitch,
+                        isDark = isDark,
+                        onCheckedChange = onSetKillSwitch,
+                    )
+                    HorizontalDivider(
+                        color = OnePalette.dividerColor(isDark),
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                    Text(
+                        text = "DNS PROVIDER",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = OnePalette.secondaryText(isDark),
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+                    )
+                    DNSProvider.entries.forEachIndexed { index, provider ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSetDnsProvider(provider) }
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = provider.displayName,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = OnePalette.primaryText(isDark),
+                                )
+                                Text(
+                                    text = provider.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = OnePalette.secondaryText(isDark),
+                                )
+                            }
+                            if (settings.dnsProvider == provider) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = "Selected",
+                                    tint = OnePalette.teal(isDark),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                        if (index < DNSProvider.entries.lastIndex) {
+                            HorizontalDivider(
+                                color = OnePalette.dividerColor(isDark),
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                            )
+                        }
+                    }
                 }
             }
         }
 
         Text(
-            text = "One VPN ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · Non-GPL Core · Zero-Server Free",
+            text = "One VPN ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
             style = MaterialTheme.typography.bodySmall,
             color = OnePalette.secondaryText(isDark),
             textAlign = TextAlign.Center,
