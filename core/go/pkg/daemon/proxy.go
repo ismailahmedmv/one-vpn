@@ -143,7 +143,7 @@ func isLoopbackHost(host string) bool {
 
 // dialTarget fails closed. Explicit bypass rules always dial directly. All other
 // traffic uses a usable tunnel, and may go direct only in Off or DNS mode with
-// the kill switch disabled.
+// the kill switch disabled, and never after a tunnel mode failed to start.
 func (d *Daemon) dialTarget(ctx context.Context, targetAddr string, bypass bool) (net.Conn, error) {
 	if bypass {
 		d.bypassedCount.Add(1)
@@ -153,6 +153,7 @@ func (d *Daemon) dialTarget(ctx context.Context, targetAddr string, bypass bool)
 	d.mu.RLock()
 	mode := d.mode
 	killSwitch := d.cfg.KillSwitch
+	tunnelWanted := d.tunnelWanted
 	d.mu.RUnlock()
 
 	sess := d.controller.ActiveSession()
@@ -165,7 +166,7 @@ func (d *Daemon) dialTarget(ctx context.Context, targetAddr string, bypass bool)
 		return adapter.DialContext(ctx, "tcp", targetAddr)
 	}
 
-	if killSwitch || mode == config.ModeSpeed || mode == config.ModeMask {
+	if killSwitch || tunnelWanted || mode == config.ModeSpeed || mode == config.ModeMask {
 		return nil, errNoTunnel
 	}
 	return d.directDialer.DialContext(ctx, "tcp", targetAddr)

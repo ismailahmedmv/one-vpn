@@ -13,6 +13,10 @@ NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
 ProtectHome=read-only
+# Saved settings and profiles (~/.config/onevpn), the only writable folder.
+ConfigurationDirectory=onevpn
+ConfigurationDirectoryMode=0700
+ReadWritePaths=%E/onevpn
 MemoryMax=64M
 
 [Install]
