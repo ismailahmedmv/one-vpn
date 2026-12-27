@@ -1,0 +1,190 @@
+name: Google Play Internal Testing
+
+# Manual workflow ONLY on GitHub's free standard ubuntu-latest runner.
+# Runs unit tests first, checks that versionCode is higher than Google Play's newest bundle,
+# builds a signed .aab with the existing upload key, and uploads ONLY to the internal testing track.
+# Secrets live exclusively in the protected "play-testing" GitHub environment (main branch only):
+#   - PLAY_SERVICE_ACCOUNT_JSON   (existing play-publisher@one-vpn-app-2026 service account)
+#   - ANDROID_KEYSTORE_BASE64     (base64-encoded existing upload keystore)
+#   - ANDROID_KEYSTORE_PASSWORD
+#   - ANDROID_KEY_ALIAS
+#   - ANDROID_KEY_PASSWORD
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play-testing
+  cancel-in-progress: false
+
+jobs:
+  upload-internal:
+    runs-on: ubuntu-latest
+    environment: play-testing
+    if: github.ref == 'refs/heads/main' && github.repository == 'ismailahmedmv/one-vpn'
+    steps:
+      - name: Verify required play-testing environment secrets
+        shell: bash
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          required=(
+            PLAY_SERVICE_ACCOUNT_JSON
+            ANDROID_KEYSTORE_BASE64
+            ANDROID_KEYSTORE_PASSWORD
+            ANDROID_KEY_ALIAS
+            ANDROID_KEY_PASSWORD
+          )
+          missing=()
+          for var in "${required[@]}"; do
+            if [ -z "${!var:-}" ]; then
+              missing+=("$var")
+            fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing ${#missing[@]} required secret(s) in environment 'play-testing': ${missing[*]}"
+            exit 1
+          fi
+          echo "All 5 required secrets are present in environment 'play-testing'."
+
+      - uses: actions/checkout@v4
+
+      - name: Validate shared routing lists
+        run: python3 tools/build_routing_lists.py
+
+      - name: Check versionCode is higher than Google Play
+        shell: bash
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          PACKAGE_NAME: app.onevpn
+        run: |
+          python3 -m pip install --quiet google-auth requests
+          python3 - <<'PY'
+          import json, os, re, sys, requests
+          from google.oauth2 import service_account
+          from google.auth.transport.requests import Request
+
+          with open("android/app/build.gradle.kts", "r", encoding="utf-8") as f:
+              text = f.read()
+          m = re.search(r"versionCode\s*=\s*(\d+)", text)
+          if not m:
+              sys.exit("::error::Could not find versionCode in android/app/build.gradle.kts")
+          local_code = int(m.group(1))
+
+          info = json.loads(os.environ["PLAY_SERVICE_ACCOUNT_JSON"])
+          creds = service_account.Credentials.from_service_account_info(
+              info, scopes=["https://www.googleapis.com/auth/androidpublisher"]
+          )
+          creds.refresh(Request())
+          headers = {"Authorization": f"Bearer {creds.token}"}
+          pkg = os.environ["PACKAGE_NAME"]
+          base = f"https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{pkg}/edits"
+
+          create_resp = requests.post(base, headers=headers, json={}, timeout=30)
+          create_resp.raise_for_status()
+          edit_id = create_resp.json()["id"]
+          try:
+              bundles_resp = requests.get(f"{base}/{edit_id}/bundles", headers=headers, timeout=30)
+              bundles_resp.raise_for_status()
+              bundles = bundles_resp.json().get("bundles", [])
+              max_code = max((int(b["versionCode"]) for b in bundles), default=0)
+          finally:
+              requests.delete(f"{base}/{edit_id}", headers=headers, timeout=30)
+
+          print(f"Local versionCode={local_code}, newest Google Play versionCode={max_code}")
+          if local_code <= max_code:
+              sys.exit(
+                  f"::error::Local versionCode ({local_code}) must be strictly higher than Google Play's newest ({max_code})."
+              )
+          PY
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "stable"
+          cache: false
+
+      - name: Build Android MASQUE engine (onevpn-core.aar)
+        env:
+          GOTOOLCHAIN: auto
+        run: |
+          mkdir -p android/app/libs
+          cd core/mobile
+          go get -tool golang.org/x/mobile/cmd/gobind@latest
+          go mod tidy
+          go test ./...
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          gomobile init
+          gomobile bind -target=android -androidapi 26 -o ../../android/app/libs/onevpn-core.aar .
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core/tor
+          key: android
+
+      - name: Cache cargo-ndk binary
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/cargo-ndk
+          key: cargo-ndk-v1-${{ runner.os }}
+
+      - name: Install cargo-ndk
+        run: command -v cargo-ndk >/dev/null 2>&1 || cargo install cargo-ndk --locked
+
+      - name: Build Android Arti Tor engine (libonevpn_tor.so)
+        working-directory: core/tor
+        run: |
+          mkdir -p ../../android/app/src/main/jniLibs
+          cargo ndk -t arm64-v8a -t x86_64 -o ../../android/app/src/main/jniLibs build --release --lib
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit tests
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:testDebugUnitTest
+
+      - name: Decode existing upload keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo -n "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/onevpn-release.jks"
+          chmod 600 "$RUNNER_TEMP/onevpn-release.jks"
+
+      - name: Build signed AAB
+        working-directory: android
+        env:
+          ONEVPN_KEYSTORE_PATH: ${{ runner.temp }}/onevpn-release.jks
+          ONEVPN_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ONEVPN_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ONEVPN_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon :app:bundleRelease
+
+      - name: Upload AAB to Google Play Internal Testing
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: app.onevpn
+          releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
+          track: internal
+          status: completed
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/onevpn-release.jks"
