@@ -1,0 +1,67 @@
+name: Desktop and extension screen tests
+
+# Opens every screen of the desktop console and the browser extension, checks
+# accessibility and layout, and taps at random. No tunnel engine is installed and
+# only this computer can be reached, so nothing registers with Cloudflare.
+# Uses the standard ubuntu-latest GitHub-hosted runner (free on public repos).
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "core/go/**"
+      - "desktop/ui/**"
+      - "extensions/browser/**"
+      - "tests/web/**"
+      - ".github/workflows/web-screens.yml"
+  pull_request:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "Seed of a failed random tap run, to repeat it"
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web-screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: tests/web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+          cache: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install the pinned test tools
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
+
+      - name: Test every screen
+        env:
+          SEED: ${{ inputs.seed }}
+        run: npm test
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-screenshots
+          retention-days: 7
+          if-no-files-found: ignore
+          path: tests/web/screenshots/*.png

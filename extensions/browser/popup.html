@@ -34,8 +34,9 @@
       </div>
     </header>
 
+    <main class="popup-shell popup-main">
     <!-- Atmospheric Route Stage with Midpoint Shield -->
-    <section class="glass-card hero-card" aria-live="polite">
+    <section class="glass-card hero-card" aria-label="Status">
       <svg class="route-svg" viewBox="0 0 320 96" fill="none" aria-hidden="true">
         <ellipse cx="160" cy="96" rx="142" ry="76" stroke="currentColor" stroke-opacity="0.06" stroke-width="1" />
         <ellipse cx="160" cy="96" rx="98" ry="54" stroke="currentColor" stroke-opacity="0.06" stroke-width="1" />
@@ -59,7 +60,7 @@
         <text id="relayLabel" x="272" y="89" text-anchor="middle" fill="var(--label-2)" font-size="11" font-weight="500">Direct</text>
       </svg>
 
-      <div class="hero-status">
+      <div class="hero-status" role="status">
         <div class="status-title-row">
           <span id="statusLed" class="status-led"></span>
           <h2 id="heroTitle" class="hero-title">Standby</h2>
@@ -88,7 +89,7 @@
         aria-valuemax="3"
         aria-valuenow="0"
         aria-valuetext="Off"
-        aria-label="VPN mode: Off, DNS Only, Full Speed, Full Mask"
+        aria-label="VPN mode"
       >
         <div class="master-stops" aria-hidden="true">
           <span id="stop0" class="master-stop active-off">
@@ -126,7 +127,7 @@
     <!-- Optional One Browser Privacy Shields (ALL OFF by default) -->
     <section class="shields-section">
       <div class="section-header">
-        <span class="section-label">Privacy Shields</span>
+        <h2 class="section-label">Privacy Shields</h2>
         <span id="shieldsActiveCount" class="section-meta">0 of 4 active</span>
       </div>
 
@@ -196,6 +197,8 @@
         </div>
       </div>
     </section>
+
+    </main>
 
     <!-- Honest Browser Scope Notice -->
     <footer class="scope-notice">
