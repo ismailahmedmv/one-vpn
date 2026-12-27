@@ -78,6 +78,10 @@ Then open `http://127.0.0.1:10809/` or launch **One VPN** from your application 
 
 ---
 
+## Without a Tunnel Engine
+
+Full Speed and Full Mask need an engine binary (such as `usque`) in `--engines-dir`, in an `engines` folder next to `onevpn-core`, or on `PATH`. Without one, `onevpn-core` stays running, reports that it is not connected, and refuses proxy traffic while the kill switch is on. It never sends that traffic directly.
+
 ## CLI Reference
 
 ```text

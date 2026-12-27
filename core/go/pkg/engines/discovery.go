@@ -48,8 +48,8 @@ func KnownSpecs() []EngineSpec {
 }
 
 // BuildDefaultRegistry probes engineDir, <executable-dir>/engines, and PATH for
-// approved non-GPL engine binaries, registering every discovered adapter ahead
-// of the zero-dependency DirectFallbackAdapter.
+// approved non-GPL engine binaries and registers every discovered adapter.
+// The registry is empty when no engine is installed, so tunnel modes fail closed.
 func BuildDefaultRegistry(engineDir string) (*failover.Registry, []failover.AdapterInfo) {
 	reg := failover.NewRegistry()
 	searchDirs := buildSearchDirs(engineDir)
@@ -66,7 +66,6 @@ func BuildDefaultRegistry(engineDir string) (*failover.Registry, []failover.Adap
 		_ = reg.Register(adapter)
 	}
 
-	_ = reg.Register(failover.NewDirectFallbackAdapter())
 	return reg, reg.List()
 }
 
