@@ -17,7 +17,7 @@ concurrency:
 env:
   GITLEAKS_VERSION: "8.24.2"
   GOVULNCHECK_VERSION: "v1.1.4"
-  CARGO_AUDIT_VERSION: "0.21.2"
+  CARGO_AUDIT_VERSION: "0.22.0"
   OSV_SCANNER_VERSION: "v2.0.1"
 
 defaults:
@@ -66,16 +66,24 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version-file: ${{ matrix.module }}/go.mod
-          cache-dependency-path: ${{ matrix.module }}/go.sum
+          go-version: "stable"
+          cache: false
 
       - name: Install govulncheck
+        env:
+          GOTOOLCHAIN: auto
         run: go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
 
       # JSON mode exits 0 when findings exist, so a failure here is a real scan error.
       - name: Run govulncheck
         working-directory: ${{ matrix.module }}
-        run: govulncheck -format=json ./... > "$RUNNER_TEMP/govulncheck.json"
+        env:
+          GOTOOLCHAIN: auto
+        run: |
+          if [ "${{ matrix.module }}" = "core/mobile" ]; then
+            go mod tidy
+          fi
+          govulncheck -format=json ./... > "$RUNNER_TEMP/govulncheck.json"
 
       - name: Compare with baseline
         env:
