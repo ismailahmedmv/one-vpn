@@ -2,6 +2,7 @@ package app.onevpn
 
 import android.graphics.Bitmap
 import android.graphics.Point
+import android.graphics.Rect
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ActivityScenario
@@ -27,6 +28,7 @@ import com.google.android.apps.common.testing.accessibility.framework.Accessibil
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResult.AccessibilityCheckResultType
 import com.google.android.apps.common.testing.accessibility.framework.Parameters
 import com.google.android.apps.common.testing.accessibility.framework.uielement.AccessibilityHierarchyAndroid
+import com.google.android.apps.common.testing.accessibility.framework.uielement.ViewHierarchyElement
 import com.google.android.apps.common.testing.accessibility.framework.utils.contrast.BitmapImage
 import java.io.ByteArrayOutputStream
 import java.util.Locale
@@ -285,10 +287,13 @@ class ScreenTest {
         repeat(40) { if (!scroll(down = false)) return }
     }
 
+    private fun scrollArea(): Rect? = device.findObjects(By.scrollable(true))
+        .mapNotNull { runCatching { it.visibleBounds }.getOrNull() } // gone since it was found
+        .maxByOrNull { it.height() * it.width() }
+
     /** Drags half a page, left of the controls. False once the page has stopped moving. */
     private fun scroll(down: Boolean): Boolean {
-        val area = device.findObjects(By.scrollable(true))
-            .maxByOrNull { it.visibleBounds.height() * it.visibleBounds.width() }?.visibleBounds ?: return false
+        val area = scrollArea() ?: return false
         val x = area.left + area.width() / 10
         val low = Point(x, area.top + area.height() * 3 / 4)
         val high = Point(x, area.top + area.height() / 4)
@@ -339,11 +344,13 @@ class ScreenTest {
         val automation = instrumentation.uiAutomation
         val root = automation.rootInActiveWindow ?: return listOf("$name: no window")
         val hierarchy = AccessibilityHierarchyAndroid.newBuilder(root, app).build()
+        val page = scrollArea()
         val parameters = Parameters().apply { putScreenCapture(BitmapImage(automation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false))) }
         return AccessibilityCheckPreset
             .getAccessibilityHierarchyChecksForPreset(AccessibilityCheckPreset.LATEST)
             .flatMap { check -> check.runCheckOnHierarchy(hierarchy, null, parameters) }
             .filter { it.type == AccessibilityCheckResultType.ERROR || it.type == AccessibilityCheckResultType.WARNING }
+            .filterNot { isCutOff(it.element, page) || isDisabled(it.element) }
             .map { result ->
                 val element = result.element
                 val label = element?.contentDescription?.toString() ?: element?.text?.toString()
@@ -351,6 +358,17 @@ class ScreenTest {
                     result.getMessage(Locale.ENGLISH)
             }
     }
+
+    /** Half scrolled away at the edge of the page: it is checked whole on the next one. */
+    private fun isCutOff(element: ViewHierarchyElement?, page: Rect?): Boolean {
+        val bounds = element?.boundsInScreen ?: return false
+        if (page == null || bounds.bottom <= page.top || bounds.top >= page.bottom) return false
+        return bounds.top <= page.top || bounds.bottom >= page.bottom
+    }
+
+    /** Buttons that can't be used yet are meant to look faint, which WCAG allows. */
+    private fun isDisabled(element: ViewHierarchyElement?): Boolean =
+        generateSequence(element) { it.parentView }.any { !it.isEnabled }
 
     private fun publish(state: ConnectionState, stop: MasterStop) =
         instrumentation.runOnMainSync { OneVpnRuntime.publish(state, stop) }

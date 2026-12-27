@@ -49,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.Dispatchers
@@ -282,6 +283,7 @@ fun ServersScreen(
                             Text(
                                 text = countryCodeToFlag(node.countryCode),
                                 style = MaterialTheme.typography.titleLarge,
+                                modifier = Modifier.clearAndSetSemantics {}, // the country is named next to it
                             )
                             Column(
                                 modifier = Modifier.weight(1f),
