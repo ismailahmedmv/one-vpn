@@ -247,7 +247,7 @@ jobs:
       - name: Scan dependencies
         run: |
           rc=0
-          osv-scanner scan source --config .security/osv-scanner.toml --recursive . || rc=$?
+          osv-scanner scan source --config .security/osv-scanner.toml --no-call-analysis=go --recursive . || rc=$?
           case "$rc" in
             0)
               echo "No new vulnerabilities found."
