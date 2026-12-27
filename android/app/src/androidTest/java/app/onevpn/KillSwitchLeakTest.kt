@@ -141,11 +141,14 @@ class KillSwitchLeakTest {
 
     private fun waitUntilOnline(): Boolean = (1..5).any { otherAppIsOnline() }
 
-    /** The shell is a different app, so the VPN and kill switch apply to it. */
+    /**
+     * The shell is a different app, so the VPN and kill switch apply to it.
+     * tools/e2e_android_kill_switch.sh copies the script to the emulator.
+     */
     private fun otherAppIsOnline(): Boolean {
-        val code = shell("curl -s -o /dev/null -m 5 -w %{http_code} http://1.1.1.1/").trim()
-        assertTrue("curl gave no result: '$code'", Regex("\\d{3}").matches(code))
-        return code != "000"
+        val result = shell("sh /data/local/tmp/check_online.sh").trim()
+        assertTrue("No answer from the online check: '$result'", result in setOf("online", "offline"))
+        return result == "online"
     }
 
     /** Android lets an app start its VPN service only while the app is open. */
