@@ -1,0 +1,168 @@
+name: Public release
+
+# Takes a version that is already with the testers to the public: App Store, Google Play and the
+# GitHub downloads. The first job only prepares and checks. Then GitHub asks the owner for one yes
+# (the required reviewer of the "public-release" environment), and a single job does the rest.
+#
+# Set up once by the owner, see docs/releasing.md:
+#   Environment "public-release", main branch only, with the owner as required reviewer
+#   Secrets:   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8
+#   Variables: PLAY_IDENTITY_PROVIDER, PLAY_SERVICE_ACCOUNT (an account that may release to production)
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version the testers already have, such as 1.3.0"
+        required: true
+        type: string
+      whats_new:
+        description: "What is new, for users (up to 500 characters)"
+        required: true
+        type: string
+      where:
+        description: "Where"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - app-store
+          - google-play
+          - downloads
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-release
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ inputs.version }}
+  WHATS_NEW: ${{ inputs.whats_new }}
+
+jobs:
+  prepare:
+    name: Prepare and check
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write # drafts are only visible with write access; this job only reads
+    steps:
+      - name: Check the request
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::The version must look like 1.3.0."; exit 1; }
+          [ "${#WHATS_NEW}" -le 500 ] || { echo "::error::Google Play allows 500 characters for what is new."; exit 1; }
+
+      # GitHub creates a missing environment without any protection, which would skip the owner's yes.
+      - name: Make sure the owner will be asked
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          reviewers=$(gh api "repos/$GITHUB_REPOSITORY/environments/public-release" \
+            --jq '[.protection_rules[]? | select(.type == "required_reviewers") | .reviewers[]?] | length' 2>/dev/null || true)
+          if ! [[ "$reviewers" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::The environment public-release needs a required reviewer first. See docs/releasing.md."
+            exit 1
+          fi
+
+      - name: Check the draft downloads
+        if: inputs.where == 'all' || inputs.where == 'downloads'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view "v$VERSION" --json isDraft,assets > release.json || {
+            echo "::error::There is no GitHub Release v$VERSION. Release it to the testers first."
+            exit 1
+          }
+          mkdir files
+          gh release download "v$VERSION" --dir files
+          (cd files && sha256sum --check --strict SHA256SUMS.txt)
+          jq -r '"Draft: \(.isDraft)", (.assets[].name)' release.json
+
+      - name: Show what the yes will do
+        env:
+          WHERE: ${{ inputs.where }}
+        run: |
+          {
+            echo "## Ready to make One VPN $VERSION public"
+            echo
+            echo "Where: **$WHERE**"
+            echo
+            echo "What is new:"
+            echo
+            printf '%s\n' "$WHATS_NEW" | sed 's/^/> /'
+            echo
+            echo "Approving sends it to the chosen stores and publishes the downloads. The App Store and"
+            echo "Google Play may review it first, and it then goes live by itself."
+            echo
+            echo "Before approving, the release needs a PASS from the separate security review and the"
+            echo "written conditions for going back (AGENTS.md)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # One job, so GitHub asks for one approval.
+  publish:
+    name: Make it public
+    needs: prepare
+    runs-on: ubuntu-latest
+    environment: public-release
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write # lets Google check which repository, branch and environment this runs in
+    env:
+      APPLE: ${{ inputs.where == 'all' || inputs.where == 'app-store' }}
+      GOOGLE: ${{ inputs.where == 'all' || inputs.where == 'google-play' }}
+      DOWNLOADS: ${{ inputs.where == 'all' || inputs.where == 'downloads' }}
+      # Set the repository variable MAC_TESTFLIGHT to true once the Mac app exists in App Store Connect.
+      MAC: ${{ vars.MAC_TESTFLIGHT == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Sign in to Google without a stored key
+        id: google
+        if: env.GOOGLE == 'true'
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.PLAY_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          access_token_lifetime: 1800s
+          create_credentials_file: false
+          export_environment_variables: false
+
+      # Every store is checked before any of them is changed.
+      - name: Check, then release
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          PLAY_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+        run: |
+          stores() {
+            if [ "$APPLE" = "true" ]; then
+              python3 tools/public_release.py apple --bundle-id app.onevpn --platform IOS --version "$VERSION" "$@"
+              if [ "$MAC" = "true" ]; then
+                python3 tools/public_release.py apple --bundle-id app.onevpn.mac --platform MAC_OS --version "$VERSION" "$@"
+              fi
+            fi
+            if [ "$GOOGLE" = "true" ]; then
+              python3 tools/public_release.py google --package app.onevpn --version "$VERSION" "$@"
+            fi
+          }
+          stores --check
+          stores
+
+      - name: Publish the downloads
+        if: env.DOWNLOADS == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release edit "v$VERSION" --draft=false --prerelease=false --latest
+          echo "- The downloads of v$VERSION are public." >> "$GITHUB_STEP_SUMMARY"

@@ -4,7 +4,7 @@ name: Release
 # tests on every platform, version bump on main, signed builds, TestFlight, Google Play Internal
 # testing, and a private draft GitHub Release holding the Android, Windows, Linux and browser files.
 # "Rehearsal" runs the same tests and builds, but signs, uploads and changes nothing.
-# Publishing the draft, or going live in a store, is never done here. See docs/releasing.md.
+# Publishing the draft, or going live in a store, is never done here: that is public-release.yml. See docs/releasing.md.
 on:
   workflow_dispatch:
     inputs:
@@ -29,6 +29,7 @@ on:
         options:
           - all
           - ios
+          - mac
           - android
           - desktop
 
@@ -125,7 +126,7 @@ jobs:
   # The xcode-27 runner takes one job at a time, so the Mac waits for the iPhone.
   test-macos:
     needs: [plan, test-ios]
-    if: inputs.platforms == 'all'
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (inputs.platforms == 'all' || inputs.platforms == 'mac') }}
     uses: ./.github/workflows/macos.yml
 
   desktop:
@@ -232,6 +233,22 @@ jobs:
       rehearsal: ${{ needs.plan.outputs.rehearsal == 'true' }}
     secrets: inherit
 
+  # Uploads only once the repository variable MAC_TESTFLIGHT is true, because the Mac app first has
+  # to exist in App Store Connect. A rehearsal always archives it. It waits for the iPhone build,
+  # as the xcode-27 runner takes one job at a time.
+  mac:
+    needs: [plan, gate, record, ios]
+    if: >-
+      ${{ !cancelled() && needs.gate.result == 'success'
+      && ((needs.record.result == 'success' && vars.MAC_TESTFLIGHT == 'true') || needs.plan.outputs.rehearsal == 'true')
+      && (inputs.platforms == 'all' || inputs.platforms == 'mac') }}
+    uses: ./.github/workflows/testflight-mac.yml
+    with:
+      version: ${{ needs.plan.outputs.version }}
+      build_number: ${{ needs.plan.outputs.build }}
+      rehearsal: ${{ needs.plan.outputs.rehearsal == 'true' }}
+    secrets: inherit
+
   # play-testing.yml only accepts a run started on main itself, so it is started here and watched.
   play-testing:
     name: Send Android to Google Play internal testing
@@ -270,7 +287,7 @@ jobs:
     name: Pack the download files
     needs: [plan, gate, android]
     if: >-
-      ${{ !cancelled() && needs.gate.result == 'success' && inputs.platforms != 'ios'
+      ${{ !cancelled() && needs.gate.result == 'success' && inputs.platforms != 'ios' && inputs.platforms != 'mac'
       && (needs.android.result == 'success' || needs.android.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
@@ -327,7 +344,7 @@ jobs:
 
   report:
     name: Report
-    needs: [plan, gate, record, android, ios, play-testing, package, draft]
+    needs: [plan, gate, record, android, ios, mac, play-testing, package, draft]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -340,6 +357,7 @@ jobs:
           ANDROID: ${{ needs.android.result }}
           PLAY: ${{ needs.play-testing.result }}
           IOS: ${{ needs.ios.result }}
+          MAC: ${{ needs.mac.result }}
           DRAFT: ${{ needs.draft.result }}
           PACKAGE: ${{ needs.package.result }}
         run: |
@@ -356,6 +374,7 @@ jobs:
             echo "| Android build | $ANDROID |"
             echo "| Google Play internal testing | $PLAY |"
             echo "| iPhone and iPad build and TestFlight | $IOS |"
+            echo "| Mac build and TestFlight (skipped until MAC_TESTFLIGHT is set) | $MAC |"
             echo "| Windows, Linux and browser files | $PACKAGE |"
             echo "| Draft GitHub Release (private until published) | $DRAFT |"
             echo

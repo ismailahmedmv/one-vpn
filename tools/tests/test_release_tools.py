@@ -169,8 +169,15 @@ class ReleaseCommandTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("--ref main -f mode=Release to testers -f version= -f platforms=android", calls)
 
+    def test_public_release_only_starts_the_workflow_that_asks(self):
+        result, calls = self.run_command("public", "1.3.0", "--notes", "Faster and safer")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("workflow run public-release.yml", calls)
+        self.assertIn("version=1.3.0 -f whats_new=Faster and safer -f where=all", calls)
+
     def test_mistakes_start_nothing(self):
-        for args in ([], ["android"], ["testers", "v1"], ["testers", "--branch", "x"], ["testers", "--only", "mac"]):
+        for args in ([], ["android"], ["testers", "v1"], ["testers", "--branch", "x"], ["testers", "--only", "windows"],
+                     ["public", "1.3.0"], ["public", "--notes", "x"], ["public", "1.3.0", "--notes", "x", "--only", "ios"]):
             with self.subTest(args=args):
                 result, calls = self.run_command(*args)
                 self.assertNotEqual(result.returncode, 0)

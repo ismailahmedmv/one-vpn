@@ -12,28 +12,54 @@ One button takes a release from a version number to the testers. Everything runs
 1. The version and build number are chosen. The build number is always one above the highest used on any platform.
 2. Every platform is tested, and the security scan runs. If anything fails, nothing is released.
 3. The new version is committed to `main` as `Release vX.Y.Z (build N)`.
-4. iPhone and iPad go to TestFlight. Android goes to Google Play Internal testing.
+4. iPhone and iPad go to TestFlight, and so does the Mac app once it is set up (below). Android goes to Google Play Internal testing.
 5. The Android, Windows, Linux and browser files go into a **draft** GitHub Release, which only maintainers can see.
 
 If a step fails for a passing reason, use **Re-run failed jobs** on the same run. If the problem is in the code, fix it and start a new release.
 
-`--only ios`, `--only android` and `--only desktop` limit a release to some platforms. `desktop` means Windows, Linux and the browser extension.
+`--only ios`, `--only mac`, `--only android` and `--only desktop` limit a release to some platforms. `desktop` means Windows, Linux and the browser extension.
 
-## What Still Needs a Person
+## Public Release
 
-| Step | Why | How to remove it |
-|---|---|---|
-| Approve each TestFlight upload | The `testflight` environment has a required reviewer | Settings → Environments → `testflight` → remove the required reviewer |
-| Answer Apple's encryption question for each build | The app does not declare an answer yet | Merge the encryption declaration once the owner has confirmed the answer |
-| Publish the draft GitHub Release | It makes the files public | Stays: it is a public release |
-| App Store and Google Play production | Public releases need the owner's yes | Not automated yet |
-| New store terms, legal forms, keys and passwords | Only the owner can give them | Stays |
+Once the testers are happy with a version, start **Public release** in GitHub Actions, or run:
+
+```bash
+./tools/release.sh public 1.3.0 --notes "What is new, in the users' words"
+```
+
+1. It checks the version, the draft downloads and their checksums, and shows what will happen.
+2. GitHub asks the owner for **one yes**. Nothing has changed until then.
+3. After the yes, every chosen store is checked first. Then the build the testers have goes to App Store review and to Google Play, and the downloads become public. Once Apple and Google approve, it goes live by itself.
+
+`--only app-store`, `--only google-play` and `--only downloads` limit it. Running it again is safe: a version that was already sent is left alone.
+
+## Set Up Once
+
+Only the owner can do these, because they need the owner's accounts, keys or legal answers.
+
+| Step | Needed for |
+|---|---|
+| Settings → Environments → `testflight`: remove the required reviewer | iPhone and Mac test releases that run without a person |
+| Confirm Apple's encryption answer. The iPhone app now says "no", and the Mac app says nothing, so Apple asks again for each Mac build | Mac test releases without a person, and public Apple releases |
+| App Store Connect: add an app with the bundle ID `app.onevpn.mac`, then set the repository variable `MAC_TESTFLIGHT` to `true` | Mac test releases |
+| Settings → Environments: add `public-release`, for `main` only, with yourself as required reviewer. Leave "Prevent self-review" off | Every public release. The workflow refuses to run without it |
+| Add the secrets `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` to `public-release` | App Store |
+| Google: a service account that may release to production, trusted for this repository, `main` and the environment `public-release`. Put its names in the variables `PLAY_IDENTITY_PROVIDER` and `PLAY_SERVICE_ACCOUNT` of `public-release` | Google Play |
+| Store pages, screenshots, privacy answers, and Google's VPN declaration with its videos | The first public release in each store |
+| Organization accounts. [Apple](https://developer.apple.com/app-store/review/guidelines/#5.4) and [Google](https://support.google.com/googleplay/android-developer/answer/10788890) only accept VPN apps from developers registered as an organization. Apple also asks for a VPN licence in places that require one | Public releases |
+
+The production account for Google Play is separate on purpose: the one that uploads test builds may only release to testers.
+
+## What Always Needs the Owner
+
+- The yes for a public release.
+- New store terms, legal forms, keys and passwords.
 
 ## Not Covered
 
-- **Mac app:** built and tested, but not sent to testers. It has no distribution signing yet.
-- **Browser stores:** the extension zip is in the draft release. Uploading it to the Chrome, Edge and Firefox stores is not automated.
+- **Browser stores:** the extension zip is in the GitHub Release. Uploading it to the Chrome, Edge and Firefox stores is not automated.
 - **Windows and Linux files are not code-signed**, so Windows can show a warning when they are opened.
+- **Mac app outside TestFlight and the App Store**, such as a direct download.
 
 ## Google Play Upload
 

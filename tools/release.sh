@@ -10,12 +10,14 @@ WORKFLOW="release-all.yml"
 usage() {
   cat <<'EOF'
 Usage:
-  ./tools/release.sh rehearse [X.Y.Z] [--only ios|android|desktop] [--branch NAME] [--watch]
-  ./tools/release.sh testers  [X.Y.Z] [--only ios|android|desktop] [--watch]
+  ./tools/release.sh rehearse [X.Y.Z] [--only ios|mac|android|desktop] [--branch NAME] [--watch]
+  ./tools/release.sh testers  [X.Y.Z] [--only ios|mac|android|desktop] [--watch]
+  ./tools/release.sh public   X.Y.Z --notes "What is new" [--only app-store|google-play|downloads]
   ./tools/release.sh status
 
   rehearse   Run every test and build. Signs, uploads and changes nothing.
   testers    Test, build, sign and send a new version to the testers.
+  public     Prepare a version the testers have for everyone, then wait for the owner's yes on GitHub.
   status     Show recent releases and release runs.
 
 Without a version, the next small update is used (1.2.0 becomes 1.2.1).
@@ -35,6 +37,7 @@ case "$COMMAND" in
   -h|--help|help) usage; exit 0 ;;
   rehearse) MODE="Rehearsal (uploads nothing)" ;;
   testers) MODE="Release to testers" ;;
+  public) WORKFLOW="public-release.yml" ;;
   status) ;;
   *) usage >&2; die "unknown command '$COMMAND'" ;;
 esac
@@ -43,11 +46,23 @@ VERSION=""
 PLATFORMS="all"
 BRANCH="main"
 WATCH="false"
+NOTES=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --only)
       PLATFORMS="${2:-}"
-      case "$PLATFORMS" in ios|android|desktop) ;; *) die "--only needs ios, android or desktop" ;; esac
+      case "$COMMAND/$PLATFORMS" in
+        public/app-store|public/google-play|public/downloads) ;;
+        public/*) die "--only needs app-store, google-play or downloads" ;;
+        */ios|*/mac|*/android|*/desktop) ;;
+        *) die "--only needs ios, mac, android or desktop" ;;
+      esac
+      shift 2
+      ;;
+    --notes)
+      [ "$COMMAND" = "public" ] || die "--notes is for a public release"
+      NOTES="${2:-}"
+      [ -n "$NOTES" ] || die "--notes needs a text"
       shift 2
       ;;
     --branch)
@@ -64,8 +79,12 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-if [ "$COMMAND" = "testers" ] && [ "$BRANCH" != "main" ]; then
-  die "a release to testers can only start from main"
+if [ "$COMMAND" != "rehearse" ] && [ "$BRANCH" != "main" ]; then
+  die "a release can only start from main"
+fi
+if [ "$COMMAND" = "public" ]; then
+  [ -n "$VERSION" ] || die "a public release needs the version the testers have"
+  [ -n "$NOTES" ] || die "a public release needs --notes, the text users see"
 fi
 
 command -v gh >/dev/null 2>&1 || die "GitHub CLI (gh) is not installed"
@@ -85,8 +104,12 @@ latest_run() {
 }
 
 BEFORE="$(latest_run)"
-gh workflow run "$WORKFLOW" --repo "$REPO" --ref "$BRANCH" \
-  -f "mode=$MODE" -f "version=$VERSION" -f "platforms=$PLATFORMS"
+if [ "$COMMAND" = "public" ]; then
+  FIELDS=(-f "version=$VERSION" -f "whats_new=$NOTES" -f "where=$PLATFORMS")
+else
+  FIELDS=(-f "mode=$MODE" -f "version=$VERSION" -f "platforms=$PLATFORMS")
+fi
+gh workflow run "$WORKFLOW" --repo "$REPO" --ref "$BRANCH" "${FIELDS[@]}"
 
 RUN_ID=""
 for _ in $(seq 15); do
