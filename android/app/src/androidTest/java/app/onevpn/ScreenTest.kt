@@ -1,6 +1,7 @@
 package app.onevpn
 
 import android.graphics.Bitmap
+import android.graphics.Point
 import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -15,7 +16,9 @@ import app.onevpn.model.AppTheme
 import app.onevpn.model.ConnectionState
 import app.onevpn.model.DNSProvider
 import app.onevpn.model.MasterStop
+import app.onevpn.model.RoutingProfile
 import app.onevpn.model.SplitTunnelMode
+import app.onevpn.model.TunnelMode
 import app.onevpn.model.VPNProtocol
 import app.onevpn.vpn.OneVpnRuntime
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckPreset
@@ -46,6 +49,7 @@ class ScreenTest {
     private val app = instrumentation.targetContext.applicationContext as OneVpnApp
     private val settings get() = app.appSettings
     private var scenario: ActivityScenario<MainActivity>? = null
+    private val scrolls = mutableListOf<String>()
 
     @Before
     fun setUp() {
@@ -56,6 +60,8 @@ class ScreenTest {
         shell("appops set ${app.packageName} ACTIVATE_VPN allow")
         shell("pm grant ${app.packageName} android.permission.POST_NOTIFICATIONS")
         settings.setTheme(AppTheme.LIGHT)
+        settings.setTunnelMode(TunnelMode.FULL_TUNNEL)
+        settings.setRoutingProfile(RoutingProfile.FULL_SPEED)
         settings.setHasSeenTrustCard(true)
         settings.setBiometricLock(false)
     }
@@ -275,17 +281,24 @@ class ScreenTest {
         repeat(40) { if (!scroll(down = false)) return }
     }
 
-    /** Drags without a fling, near the edge where no control catches it. False at the end of the page. */
+    /** Drags half a page, left of the controls. False once the page has stopped moving. */
     private fun scroll(down: Boolean): Boolean {
         val area = device.findObjects(By.scrollable(true))
             .maxByOrNull { it.visibleBounds.height() * it.visibleBounds.width() }?.visibleBounds ?: return false
+        val x = area.left + area.width() / 10
+        val low = Point(x, area.top + area.height() * 3 / 4)
+        val high = Point(x, area.top + area.height() / 4)
+        val (from, to) = if (down) low to high else high to low
         val before = screenContents()
-        val x = area.left + area.width() / 25
-        val low = area.top + area.height() * 3 / 4
-        val high = area.top + area.height() / 4
-        device.swipe(x, if (down) low else high, x, if (down) high else low, 60)
-        settle()
-        return screenContents() != before
+        // A second try, because a drag can be lost while the page is still settling.
+        repeat(2) {
+            // Resting on the last point keeps the page from flying on.
+            device.swipe(arrayOf(from, to, to), 25)
+            settle()
+            scrolls += "${if (down) "down" else "up"} $from"
+            if (screenContents() != before) return true
+        }
+        return false
     }
 
     private fun screenContents(): String =
@@ -294,7 +307,7 @@ class ScreenTest {
     private fun notFound(selector: BySelector): AssertionError {
         val texts = device.findObjects(By.pkg(app.packageName)).mapNotNull { it.text ?: it.contentDescription }
         shell("screencap -p $SCREENSHOTS/not-found-${System.currentTimeMillis()}.png")
-        return AssertionError("Not found: $selector. On the screen (${device.currentPackageName}): $texts")
+        return AssertionError("Not found: $selector. On the screen (${device.currentPackageName}): $texts. Last drags: ${scrolls.takeLast(12)}")
     }
 
     private fun checkWhileScrolling(name: String): List<String> {
