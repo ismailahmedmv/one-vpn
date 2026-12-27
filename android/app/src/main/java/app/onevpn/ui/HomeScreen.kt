@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.absoluteOffset
@@ -62,9 +64,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -88,6 +93,7 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     settings: SettingsSnapshot,
@@ -175,7 +181,7 @@ fun HomeScreen(
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
                 color = OnePalette.primaryText(isDark),
-                modifier = Modifier.padding(top = 4.dp),
+                modifier = Modifier.padding(top = 4.dp).semantics { heading() },
             )
 
             // Unified Hero Glass Card: Cat's Cradle Loop + Status Readout
@@ -201,6 +207,7 @@ fun HomeScreen(
                     )
 
                     Column(
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
@@ -220,8 +227,6 @@ fun HomeScreen(
                                 fontWeight = FontWeight.SemiBold,
                                 color = OnePalette.primaryText(isDark),
                                 textAlign = TextAlign.Center,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         Text(
@@ -292,19 +297,23 @@ fun HomeScreen(
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = "Apps & exceptions",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = OnePalette.primaryText(isDark),
-                        )
-                        Spacer(modifier = Modifier.weight(1f))
-                        Text(
-                            text = splitSummary,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = OnePalette.secondaryText(isDark),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        // Large text puts the summary on its own line instead of cutting it off.
+                        FlowRow(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = "Apps & exceptions",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = OnePalette.primaryText(isDark),
+                                modifier = Modifier.padding(end = 12.dp),
+                            )
+                            Text(
+                                text = splitSummary,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = OnePalette.secondaryText(isDark),
+                            )
+                        }
                         Spacer(modifier = Modifier.width(6.dp))
                         Icon(
                             imageVector = Icons.Rounded.ChevronRight,

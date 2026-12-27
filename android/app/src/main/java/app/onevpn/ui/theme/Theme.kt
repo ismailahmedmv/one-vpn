@@ -4,14 +4,20 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,14 +35,16 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.onevpn.model.AppTheme
 import app.onevpn.model.ConnectionVisualState
 
 object OnePalette {
-    val TealLight = Color(0xFF0A858F)
+    val TealLight = Color(0xFF07707A)
     val TealDark = Color(0xFF40C7E0)
     val AccentGreenLight = Color(0xFF33C759)
     val AccentGreenDark = Color(0xFF30D158)
@@ -46,17 +54,21 @@ object OnePalette {
     val DnsAmber = Color(0xFFFF9500)
     val DnsAmberDeep = Color(0xFFE07A0A)
     val DangerRed = Color(0xFFFF3B30)
+    private val DangerTextLight = Color(0xFFC4160C)
+    private val DangerTextDark = Color(0xFFFF8078)
 
     val LightGroupedBackground = Color(0xFFF2F4F7)
     val DarkBackground = Color(0xFF000000)
 
     fun teal(isDark: Boolean): Color = if (isDark) TealDark else TealLight
 
+    fun dangerText(isDark: Boolean): Color = if (isDark) DangerTextDark else DangerTextLight
+
     fun accentGreen(isDark: Boolean): Color = if (isDark) AccentGreenDark else AccentGreenLight
 
     fun primaryText(isDark: Boolean): Color = if (isDark) Color(0xFFF5F7FA) else Color(0xFF101820)
 
-    fun secondaryText(isDark: Boolean): Color = if (isDark) Color(0xFFA0AEB8) else Color(0xFF5D6B78)
+    fun secondaryText(isDark: Boolean): Color = if (isDark) Color(0xFFA0AEB8) else Color(0xFF52606C)
 
     fun tertiaryText(isDark: Boolean): Color = if (isDark) Color(0xFF6B7885) else Color(0xFF8C9AA6)
 
@@ -127,7 +139,7 @@ private val LightColorScheme = lightColorScheme(
     surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF101820),
     surfaceVariant = Color(0xFFE9EFF4),
-    onSurfaceVariant = Color(0xFF5D6B78),
+    onSurfaceVariant = Color(0xFF52606C),
     outline = Color(0xFFD0DCE4),
 )
 
@@ -222,7 +234,9 @@ fun OneSegmentedControl(
             .fillMaxWidth()
             .clip(outerShape)
             .background(OnePalette.subtleSurface(isDark))
-            .padding(3.dp),
+            .padding(3.dp)
+            .height(IntrinsicSize.Min)
+            .selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         options.forEachIndexed { index, label ->
@@ -239,14 +253,17 @@ fun OneSegmentedControl(
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .fillMaxHeight()
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(11.dp))
                     .background(bg)
-                    .clickable { onSelect(index) }
+                    .selectable(selected = selected, role = Role.RadioButton) { onSelect(index) }
                     .padding(vertical = 8.dp, horizontal = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = label,
+                    textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     color = if (selected) {
@@ -260,17 +277,21 @@ fun OneSegmentedControl(
     }
 }
 
+/** The row around it handles taps, so a screen reader reads the title and the state together. */
+fun Modifier.toggleRow(checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit): Modifier =
+    toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+
+/** Only shows the state: put [toggleRow] on the row that holds it. */
 @Composable
 fun OneSwitch(
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
     isDark: Boolean,
     enabled: Boolean = true,
 ) {
     val activeGreen = OnePalette.accentGreen(isDark)
     Switch(
         checked = checked,
-        onCheckedChange = onCheckedChange,
+        onCheckedChange = null,
         enabled = enabled,
         colors = SwitchDefaults.colors(
             checkedThumbColor = Color.White,

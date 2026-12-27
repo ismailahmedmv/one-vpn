@@ -1,0 +1,332 @@
+package app.onevpn
+
+import android.graphics.Bitmap
+import android.os.ParcelFileDescriptor
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import app.onevpn.model.AppTheme
+import app.onevpn.model.ConnectionState
+import app.onevpn.model.DNSProvider
+import app.onevpn.model.MasterStop
+import app.onevpn.model.SplitTunnelMode
+import app.onevpn.model.VPNProtocol
+import app.onevpn.vpn.OneVpnRuntime
+import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckPreset
+import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResult.AccessibilityCheckResultType
+import com.google.android.apps.common.testing.accessibility.framework.Parameters
+import com.google.android.apps.common.testing.accessibility.framework.uielement.AccessibilityHierarchyAndroid
+import com.google.android.apps.common.testing.accessibility.framework.utils.contrast.BitmapImage
+import java.util.Locale
+import org.junit.After
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Opens every screen, checks it with Google's accessibility checks and takes a
+ * screenshot, then uses the controls. Run by tools/e2e_android_screens.sh, on a
+ * build without the Cloudflare engine, so no test can register a device.
+ */
+@RunWith(AndroidJUnit4::class)
+class ScreenTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val device = UiDevice.getInstance(instrumentation)
+    private val app = instrumentation.targetContext.applicationContext as OneVpnApp
+    private val settings get() = app.appSettings
+    private var scenario: ActivityScenario<MainActivity>? = null
+
+    @Before
+    fun setUp() {
+        assertNull(
+            "These tests must run on a build without the Cloudflare engine",
+            runCatching { Class.forName("onevpncore.Onevpncore") }.getOrNull(),
+        )
+        shell("appops set ${app.packageName} ACTIVATE_VPN allow")
+        shell("pm grant ${app.packageName} android.permission.POST_NOTIFICATIONS")
+        settings.setTheme(AppTheme.LIGHT)
+        settings.setHasSeenTrustCard(true)
+        settings.setBiometricLock(false)
+    }
+
+    @After
+    fun tearDown() {
+        scenario?.close()
+        publish(ConnectionState.Disconnected, MasterStop.OFF)
+        settings.setBiometricLock(false)
+        shell("settings put system font_scale 1.0")
+    }
+
+    @Test
+    fun everyScreenIsAccessible() {
+        val problems = mutableListOf<String>()
+        for (fontScale in listOf("1.0", "2.0")) {
+            shell("settings put system font_scale $fontScale")
+            for (theme in AppTheme.entries) {
+                settings.setTheme(theme)
+                openApp()
+                val look = "${theme.name.lowercase()}-font$fontScale"
+                problems += checkWhileScrolling("home-$look")
+
+                openTab("Servers")
+                expand("Trouble connecting?")
+                expand("My own server")
+                scrollToTop()
+                problems += checkWhileScrolling("servers-$look")
+                scrollToTop()
+                find(By.desc("Import config")).click()
+                find(By.textStartsWith("Paste text instead")).click()
+                problems += check("import-$look")
+                device.pressBack()
+                device.wait(Until.gone(By.text("Import server config")), WAIT)
+
+                openTab("Apps")
+                expand("Advanced")
+                scrollToTop()
+                problems += checkWhileScrolling("apps-$look")
+                scrollToTop()
+                scrollTo(By.textStartsWith("Add App")).click()
+                find(By.text("Done"))
+                problems += check("app-picker-$look")
+                find(By.text("Done")).click()
+
+                openTab("Settings")
+                expand("Advanced settings")
+                scrollToTop()
+                problems += checkWhileScrolling("settings-$look")
+                scenario?.close()
+            }
+        }
+        assertTrue(problems.distinct().joinToString("\n", "\n"), problems.isEmpty())
+    }
+
+    @Test
+    fun everyConnectionStateIsAccessible() {
+        val states = listOf(
+            Triple("connecting", ConnectionState.Connecting(1, VPNProtocol.MASQUE, "Starting encrypted tunnel…"), MasterStop.FULL_SPEED),
+            Triple("dns", connected("Cloudflare", MasterStop.DNS_ONLY), MasterStop.DNS_ONLY),
+            Triple("speed", connected("Automatic", MasterStop.FULL_SPEED), MasterStop.FULL_SPEED),
+            Triple("mask", connected("United Kingdom", MasterStop.FULL_MASK), MasterStop.FULL_MASK),
+            Triple("error", ConnectionState.Error("The network did not answer."), MasterStop.OFF),
+        )
+        val problems = mutableListOf<String>()
+        for (theme in AppTheme.entries) {
+            settings.setTheme(theme)
+            openApp()
+            for ((name, state, stop) in states) {
+                publish(state, stop)
+                problems += check("state-$name-${theme.name.lowercase()}")
+            }
+            scenario?.close()
+        }
+        assertTrue(problems.distinct().joinToString("\n", "\n"), problems.isEmpty())
+    }
+
+    @Test
+    fun firstConnectionExplainsModesAndNeverLooksProtectedWhenItFails() {
+        settings.setHasSeenTrustCard(false)
+        openApp()
+        mode(MasterStop.FULL_SPEED).click()
+        find(By.text("Before you connect"))
+        check("intro")
+        find(By.text("Cancel")).click()
+        find(By.text("Not protected"))
+        assertFalse(settings.current.hasSeenTrustCard)
+
+        // Tor needs an engine too, and it never asks for Cloudflare's terms.
+        settings.setSelectedRouteId("tor-exit-de")
+        mode(MasterStop.FULL_MASK).click()
+        find(By.text("Continue")).click()
+        find(By.text("Couldn't connect"), 30_000)
+        assertNull(device.findObject(By.textStartsWith("Protected")))
+        settings.setSelectedRouteId("auto-stealth-cn")
+    }
+
+    @Test
+    fun everySettingCanBeChanged() {
+        openApp()
+        openTab("Settings")
+        expand("Advanced settings")
+        val before = settings.current
+        for (title in listOf(
+            "Block ads & pop-ups", "Block trackers & analytics", "Help connect on restricted networks",
+            "Reconnect on network change", "Future-proof encryption", "Hide traffic patterns", "App-level kill switch",
+        )) {
+            scrollTo(By.textStartsWith(title)).click()
+        }
+        scrollTo(By.textStartsWith(DNSProvider.QUAD9.displayName)).click()
+        waitUntil("every setting changed") {
+            val now = settings.current
+            now.blockAds != before.blockAds && now.blockTrackers != before.blockTrackers &&
+                now.tlsFragmentation != before.tlsFragmentation && now.autoHotSwap != before.autoHotSwap &&
+                now.postQuantum != before.postQuantum && now.trafficPadding != before.trafficPadding &&
+                now.killSwitch != before.killSwitch && now.dnsProvider == DNSProvider.QUAD9
+        }
+        scrollToTop()
+        scrollTo(By.text("New ID")).click()
+        waitUntil("a new ID") { settings.current.anonymousId != before.anonymousId }
+        scrollTo(By.text(AppTheme.DARK.displayName)).click()
+        waitUntil("dark theme") { settings.current.theme == AppTheme.DARK }
+    }
+
+    @Test
+    fun rulesAndServersCanBeAddedAndRemoved() {
+        openApp()
+        openTab("Apps")
+        settings.setSplitMode(SplitTunnelMode.EXCLUDE)
+        expand("Advanced")
+        scrollTo(By.clazz("android.widget.EditText")).text = "not a site"
+        scrollTo(By.text("Add")).click()
+        scrollTo(By.textStartsWith("Enter a valid website"))
+        scrollTo(By.clazz("android.widget.EditText")).text = "nas.example"
+        scrollTo(By.text("Add")).click()
+        waitUntil("the rule") { "nas.example" in settings.current.customRules }
+        scrollTo(By.desc("Remove nas.example")).click()
+        waitUntil("no rule") { "nas.example" !in settings.current.customRules }
+
+        openTab("Servers")
+        find(By.desc("Import config")).click()
+        find(By.textStartsWith("Paste text instead")).click()
+        find(By.clazz("android.widget.EditText")).text = "hy2://made-up@hy.example:8443#Test server"
+        scrollTo(By.text("Add")).click()
+        waitUntil("the server") { settings.current.customProfiles.any { it.name == "Test server" } }
+        openTab("Servers")
+        scrollTo(By.desc("Remove Test server")).click()
+        find(By.text("Remove")).click()
+        waitUntil("no server") { settings.current.customProfiles.isEmpty() }
+    }
+
+    @Test
+    fun appLockHidesTheAppUntilUnlocked() {
+        shell("locksettings set-pin 1234")
+        try {
+            settings.setBiometricLock(true)
+            scenario = ActivityScenario.launch(MainActivity::class.java)
+            // Android's own unlock prompt is in front of the app.
+            Thread.sleep(2_000)
+            device.pressBack()
+            find(By.text("One VPN Locked"))
+            check("locked")
+            assertNull("The locked app must not take taps", device.findObject(By.textStartsWith("Servers")))
+            assertNull(device.findObject(By.desc(MasterStop.OFF.displayName)))
+        } finally {
+            shell("locksettings clear --old 1234")
+        }
+    }
+
+    // Helpers
+
+    private fun connected(route: String, stop: MasterStop) =
+        ConnectionState.Connected(System.currentTimeMillis(), route, VPNProtocol.MASQUE, stop)
+
+    private fun openApp() {
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        assertNotNull("The home screen did not open", device.wait(Until.findObject(By.desc(MasterStop.OFF.displayName)), WAIT))
+    }
+
+    private fun openTab(label: String) {
+        // Other text can match too, and the tab bar is the lowest thing on the screen.
+        val tab = device.wait(Until.findObjects(By.text(label)), WAIT)?.maxByOrNull { it.visibleBounds.top }
+            ?: throw AssertionError("No $label tab")
+        tab.click()
+        device.waitForIdle()
+    }
+
+    private fun mode(stop: MasterStop): UiObject2 = find(By.desc(stop.displayName))
+
+    private fun expand(title: String) {
+        scrollTo(By.textStartsWith(title)).click()
+        settle()
+    }
+
+    private fun find(selector: BySelector, wait: Long = WAIT): UiObject2 =
+        device.wait(Until.findObject(selector), wait) ?: throw AssertionError("Not on the screen: $selector")
+
+    private fun scrollTo(selector: BySelector): UiObject2 {
+        settle()
+        for (direction in listOf(Direction.DOWN, Direction.UP)) {
+            repeat(25) {
+                device.findObject(selector)?.let { return it }
+                val area = scrollArea() ?: return@repeat
+                area.scroll(direction, 0.5f)
+            }
+        }
+        throw AssertionError("Not found by scrolling: $selector")
+    }
+
+    private fun scrollToTop() {
+        repeat(25) { if (scrollArea()?.scroll(Direction.UP, 0.9f) != true) return }
+    }
+
+    private fun scrollArea(): UiObject2? =
+        device.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() * it.visibleBounds.width() }
+            ?.apply { setGestureMarginPercentage(0.15f) }
+
+    private fun checkWhileScrolling(name: String): List<String> {
+        val problems = mutableListOf<String>()
+        for (page in 1..12) {
+            problems += check("$name-$page")
+            if (scrollArea()?.scroll(Direction.DOWN, 0.8f) != true) {
+                problems += check("$name-end")
+                break
+            }
+        }
+        return problems
+    }
+
+    /** Screenshot plus the checks behind Google's Accessibility Scanner. */
+    private fun check(name: String): List<String> {
+        settle()
+        shell("screencap -p $SCREENSHOTS/$name.png")
+        val automation = instrumentation.uiAutomation
+        val root = automation.rootInActiveWindow ?: return listOf("$name: no window")
+        val hierarchy = AccessibilityHierarchyAndroid.newBuilder(root, app).build()
+        val parameters = Parameters().apply { putScreenCapture(BitmapImage(automation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false))) }
+        return AccessibilityCheckPreset
+            .getAccessibilityHierarchyChecksForPreset(AccessibilityCheckPreset.LATEST)
+            .flatMap { check -> check.runCheckOnHierarchy(hierarchy, null, parameters) }
+            .filter { it.type == AccessibilityCheckResultType.ERROR || it.type == AccessibilityCheckResultType.WARNING }
+            .map { result ->
+                val element = result.element
+                val label = element?.contentDescription?.toString() ?: element?.text?.toString()
+                "$name: ${result.sourceCheckClass.simpleName} \"$label\" ${element?.boundsInScreen}: " +
+                    result.getMessage(Locale.ENGLISH)
+            }
+    }
+
+    private fun publish(state: ConnectionState, stop: MasterStop) =
+        instrumentation.runOnMainSync { OneVpnRuntime.publish(state, stop) }
+
+    private fun waitUntil(what: String, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + WAIT
+        while (!condition()) {
+            assertTrue("Timed out waiting for $what", System.currentTimeMillis() < deadline)
+            Thread.sleep(50)
+        }
+        settle()
+    }
+
+    private fun settle() {
+        device.waitForIdle()
+        Thread.sleep(400)
+    }
+
+    private fun shell(command: String): String = ParcelFileDescriptor.AutoCloseInputStream(
+        instrumentation.uiAutomation.executeShellCommand(command),
+    ).bufferedReader().use { it.readText() }
+
+    private companion object {
+        const val WAIT = 10_000L
+        const val SCREENSHOTS = "/data/local/tmp/onevpn-screens"
+    }
+}

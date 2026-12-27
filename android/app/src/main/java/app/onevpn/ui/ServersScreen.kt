@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -47,6 +48,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -149,6 +153,7 @@ fun ServersScreen(
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
                 color = OnePalette.primaryText(isDark),
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
             IconButton(onClick = { showingImport = true }) {
                 Icon(
@@ -202,7 +207,7 @@ fun ServersScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onSelectRoute(node.id) }
+                                .selectable(settings.selectedRouteId == node.id, role = Role.RadioButton) { onSelectRoute(node.id) }
                                 .padding(horizontal = 16.dp, vertical = 13.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -231,7 +236,7 @@ fun ServersScreen(
                             if (settings.selectedRouteId == node.id) {
                                 Icon(
                                     imageVector = Icons.Rounded.Check,
-                                    contentDescription = "Selected",
+                                    contentDescription = null,
                                     tint = OnePalette.teal(isDark),
                                     modifier = Modifier.size(20.dp),
                                 )
@@ -269,7 +274,7 @@ fun ServersScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onSelectRoute(node.id) }
+                                .selectable(settings.selectedRouteId == node.id, role = Role.RadioButton) { onSelectRoute(node.id) }
                                 .padding(horizontal = 16.dp, vertical = 13.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -301,7 +306,7 @@ fun ServersScreen(
                             if (settings.selectedRouteId == node.id) {
                                 Icon(
                                     imageVector = Icons.Rounded.Check,
-                                    contentDescription = "Selected",
+                                    contentDescription = null,
                                     tint = OnePalette.teal(isDark),
                                     modifier = Modifier.size(20.dp),
                                 )
@@ -358,7 +363,7 @@ fun ServersScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onSelectRoute(node.id) }
+                                    .selectable(settings.selectedRouteId == node.id, role = Role.RadioButton) { onSelectRoute(node.id) }
                                     .padding(horizontal = 16.dp, vertical = 13.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -387,7 +392,7 @@ fun ServersScreen(
                                 if (settings.selectedRouteId == node.id) {
                                     Icon(
                                         imageVector = Icons.Rounded.Check,
-                                        contentDescription = "Selected",
+                                        contentDescription = null,
                                         tint = OnePalette.teal(isDark),
                                         modifier = Modifier.size(20.dp),
                                     )
@@ -455,7 +460,7 @@ fun ServersScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable { onSelectRoute(profile.id) }
+                                        .selectable(settings.selectedRouteId == profile.id, role = Role.RadioButton) { onSelectRoute(profile.id) }
                                         .padding(horizontal = 16.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -489,7 +494,7 @@ fun ServersScreen(
                                     if (settings.selectedRouteId == profile.id) {
                                         Icon(
                                             imageVector = Icons.Rounded.Check,
-                                            contentDescription = "Selected",
+                                            contentDescription = null,
                                             tint = OnePalette.teal(isDark),
                                             modifier = Modifier.size(20.dp),
                                         )
@@ -531,7 +536,7 @@ fun ServersScreen(
                         profilePendingDelete = null
                     },
                 ) {
-                    Text("Remove", color = OnePalette.DangerRed)
+                    Text("Remove", color = OnePalette.dangerText(isDark))
                 }
             },
             dismissButton = {
@@ -601,6 +606,7 @@ private fun ImportProfileModalSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -663,7 +669,7 @@ private fun ImportProfileModalSheet(
                 Text(
                     text = errorMessage.orEmpty(),
                     style = MaterialTheme.typography.bodySmall,
-                    color = OnePalette.DangerRed,
+                    color = OnePalette.dangerText(isDark),
                 )
             }
 

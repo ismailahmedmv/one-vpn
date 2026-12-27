@@ -96,4 +96,9 @@ dependencies {
 
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    // Apache-2.0: drives the real screens, and the checks behind Google's Accessibility Scanner.
+    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
+    androidTestImplementation(
+        "com.google.android.apps.common.testing.accessibility.framework:accessibility-test-framework:4.1.1",
+    )
 }

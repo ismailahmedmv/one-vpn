@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,6 +81,7 @@ class MainActivity : FragmentActivity() {
         setContent {
             val settings by app.appSettings.state.collectAsStateWithLifecycle()
             val isDark = settings.theme == AppTheme.DARK
+            val savedState = rememberSaveableStateHolder()
 
             LaunchedEffect(isDark) {
                 enableEdgeToEdge(
@@ -104,14 +106,17 @@ class MainActivity : FragmentActivity() {
             }
 
             Box(modifier = Modifier.fillMaxSize()) {
-                OneVpnRoot(
-                    appSettings = app.appSettings,
-                    catalog = app.serverCatalog,
-                    routingRules = app.routingRules,
-                    onSelectMasterStop = { stop -> handleMasterStopSelection(app, stop) },
-                )
-
-                if (settings.biometricLock && appLocked) {
+                // Leave the app out while locked: under the lock screen it would still take taps.
+                if (!settings.biometricLock || !appLocked) {
+                    savedState.SaveableStateProvider("app") {
+                        OneVpnRoot(
+                            appSettings = app.appSettings,
+                            catalog = app.serverCatalog,
+                            routingRules = app.routingRules,
+                            onSelectMasterStop = { stop -> handleMasterStopSelection(app, stop) },
+                        )
+                    }
+                } else {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -144,7 +149,7 @@ class MainActivity : FragmentActivity() {
                             Text(
                                 text = err,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = OnePalette.DangerRed,
+                                color = OnePalette.dangerText(isDark),
                                 textAlign = TextAlign.Center,
                             )
                         }
