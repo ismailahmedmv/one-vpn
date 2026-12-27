@@ -81,8 +81,9 @@ jobs:
           if-no-files-found: error
           path: core/tor/out/jniLibs
 
+  # Only builds, so it uses an Intel Mac, which GitHub hands out sooner.
   build-tor-apple:
-    runs-on: macos-15
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
 

@@ -33,9 +33,10 @@ jobs:
             ext: ".exe"
             test_flags: ""
             artifact: onevpn-core-windows
-          - os: macos-15
+          # GitHub hands out Intel Macs sooner. The tests run on Intel, and both Mac programs are built here.
+          - os: macos-26-intel
             goos: darwin
-            goarch: arm64
+            goarch: amd64
             ext: ""
             test_flags: "-race"
             artifact: onevpn-core-macos
@@ -68,9 +69,9 @@ jobs:
               ./cmd/onevpn-core
           fi
           if [ "${{ matrix.goos }}" = "darwin" ]; then
-            CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 \
+            CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 \
               go build -trimpath -ldflags="-s -w" \
-              -o "dist/onevpn-core-darwin-amd64" \
+              -o "dist/onevpn-core-darwin-arm64" \
               ./cmd/onevpn-core
           fi
           "./dist/onevpn-core-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}" --version
