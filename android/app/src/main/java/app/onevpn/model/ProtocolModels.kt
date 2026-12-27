@@ -278,6 +278,8 @@ sealed interface ConnectionState {
 
     data class Error(
         val message: String,
+        /** The kill switch is holding traffic back until the VPN reconnects or is turned off. */
+        val blocksInternet: Boolean = false,
     ) : ConnectionState {
         override val visualState: ConnectionVisualState = ConnectionVisualState.DISCONNECTED
     }

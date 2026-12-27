@@ -125,7 +125,11 @@ fun HomeScreen(
         } else {
             "Protected · ${connectionState.routeName}"
         }
-        is ConnectionState.Error -> "Couldn't connect"
+        is ConnectionState.Error -> if (connectionState.blocksInternet) {
+            "Internet blocked"
+        } else {
+            "Couldn't connect"
+        }
     }
 
     val stopHintText = when (currentStop) {
