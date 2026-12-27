@@ -1,7 +1,8 @@
 import Foundation
 
 /// A user-added split tunneling entry shared across iOS and macOS.
-/// Stored with zero prefilled defaults under the `splitApps` preference key.
+/// Stored with zero prefilled defaults under the `excludedSplitApps` and
+/// `includedSplitApps` preference keys.
 struct SplitAppEntry: Codable, Identifiable, Hashable, Sendable {
     enum Kind: String, Codable, Sendable {
         case macApp

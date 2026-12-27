@@ -1,0 +1,108 @@
+name: Android update test
+
+# Installs released versions on an emulator, saves made-up data in them, updates to
+# this commit, and checks that profiles, rules and settings are kept.
+# Uses the standard ubuntu-latest GitHub-hosted runner (free on public repos).
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "android/app/src/main/java/app/onevpn/data/**"
+      - "android/app/src/main/java/app/onevpn/model/**"
+      - "android/app/src/androidTest/**"
+      - "android/app/src/main/AndroidManifest.xml"
+      - "android/app/build.gradle.kts"
+      - "tools/e2e_android_update.sh"
+      - ".github/workflows/android-update.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # 1.0.9 is the last version with a single app list. Put the newest release last.
+  OLD_VERSIONS: "v1.0.9 v1.2.0"
+
+jobs:
+  update-from-released-versions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "stable"
+          cache: false
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the old and new debug APKs
+        env:
+          GOTOOLCHAIN: auto
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          gomobile init
+
+          # build SOURCE_DIR GRADLE_TASK... (x86_64 engine only, for the emulator)
+          build() {
+            local src="$1"
+            shift
+            mkdir -p "$src/android/app/libs"
+            (
+              cd "$src/core/mobile"
+              go get -tool golang.org/x/mobile/cmd/gobind@latest
+              go mod tidy
+              gomobile bind -target=android/amd64 -androidapi 26 -o ../../android/app/libs/onevpn-core.aar .
+            )
+            (cd "$src/android" && bash gradlew --no-daemon "$@")
+          }
+
+          mkdir -p "$RUNNER_TEMP/apks"
+          for tag in $OLD_VERSIONS; do
+            git worktree add "$RUNNER_TEMP/src-$tag" "$tag"
+            build "$RUNNER_TEMP/src-$tag" :app:assembleDebug
+            cp "$RUNNER_TEMP/src-$tag/android/app/build/outputs/apk/debug/app-debug.apk" "$RUNNER_TEMP/apks/$tag.apk"
+          done
+          build "$GITHUB_WORKSPACE" :app:assembleDebug :app:assembleDebugAndroidTest
+
+      - name: Enable KVM group permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Update on the emulator and check the saved data
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          profile: pixel_6
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: >-
+            bash tools/e2e_android_update.sh
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            $(printf "$RUNNER_TEMP/apks/%s.apk " $OLD_VERSIONS)
+
+      - name: Upload screenshots taken after each update
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-update-screenshots
+          retention-days: 7
+          if-no-files-found: ignore
+          path: onevpn_after_update_from_*.png
