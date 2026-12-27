@@ -2,12 +2,14 @@ package app.onevpn
 
 import android.graphics.Bitmap
 import android.graphics.Point
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -114,6 +116,8 @@ class ScreenTest {
                     problems += checkWhileScrolling("settings-$look")
                 } catch (e: AssertionError) {
                     problems += "$look: ${e.message}"
+                } catch (e: StaleObjectException) {
+                    problems += "$look: ${e.stackTraceToString().take(1500)}"
                 }
                 scenario?.close()
             }
@@ -294,18 +298,27 @@ class ScreenTest {
         repeat(2) {
             // Resting on the last point keeps the page from flying on.
             device.swipe(arrayOf(from, to, to), 25)
-            settle()
             scrolls += "${if (down) "down" else "up"} $from"
-            if (screenContents() != before) return true
+            // The emulator can take a second or more to draw the move and report it.
+            val deadline = System.currentTimeMillis() + 2_500
+            while (System.currentTimeMillis() < deadline) {
+                settle()
+                if (screenContents() != before) return true
+            }
         }
         return false
     }
 
-    private fun screenContents(): String =
-        ByteArrayOutputStream().also { device.dumpWindowHierarchy(it) }.toString()
+    private fun screenContents(): String {
+        // Without this, positions from before a scroll can be reported again.
+        if (Build.VERSION.SDK_INT >= 34) instrumentation.uiAutomation.clearCache()
+        return ByteArrayOutputStream().also { device.dumpWindowHierarchy(it) }.toString()
+    }
 
     private fun notFound(selector: BySelector): AssertionError {
-        val texts = device.findObjects(By.pkg(app.packageName)).mapNotNull { it.text ?: it.contentDescription }
+        val texts = device.findObjects(By.pkg(app.packageName)).mapNotNull {
+            runCatching { it.text ?: it.contentDescription }.getOrNull()
+        }
         shell("screencap -p $SCREENSHOTS/not-found-${System.currentTimeMillis()}.png")
         return AssertionError("Not found: $selector. On the screen (${device.currentPackageName}): $texts. Last drags: ${scrolls.takeLast(12)}")
     }
