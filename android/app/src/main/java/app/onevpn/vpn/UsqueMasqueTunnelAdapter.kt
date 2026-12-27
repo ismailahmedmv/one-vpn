@@ -2,6 +2,7 @@ package app.onevpn.vpn
 
 import android.util.Log
 import app.onevpn.data.RoutingRules
+import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -127,7 +128,12 @@ class UsqueMasqueTunnelAdapter(
             }
         }
 
-        fun ensureRegistered(configPath: String, deviceName: String): Result<UsqueTunnelInfo> =
+        /** Fails for a device that is not registered yet when the user has not accepted Cloudflare's terms. */
+        fun ensureRegistered(
+            configPath: String,
+            deviceName: String,
+            termsAccepted: Boolean,
+        ): Result<UsqueTunnelInfo> =
             runCatching {
                 val bridgeClass = loadBridgeClass()
                     ?: throw IllegalStateException("OneVPNCore engine (onevpn-core.aar) is not bundled.")
@@ -135,9 +141,14 @@ class UsqueMasqueTunnelAdapter(
                     "ensureRegistered",
                     String::class.java,
                     String::class.java,
+                    Boolean::class.javaPrimitiveType,
                 )
-                val info = method.invoke(null, configPath, deviceName)
-                    ?: throw IllegalStateException("usque EnsureRegistered returned null.")
+                val info = try {
+                    method.invoke(null, configPath, deviceName, termsAccepted)
+                } catch (e: InvocationTargetException) {
+                    // The cause holds the message to show.
+                    throw e.targetException
+                } ?: throw IllegalStateException("usque EnsureRegistered returned null.")
                 val cls = info.javaClass
                 UsqueTunnelInfo(
                     ipv4 = (cls.getMethod("getIPv4").invoke(info) as? String).orEmpty().ifBlank { "172.16.0.2" },

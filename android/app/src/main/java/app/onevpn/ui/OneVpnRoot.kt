@@ -36,6 +36,7 @@ import app.onevpn.ui.theme.OnePalette
 import app.onevpn.ui.theme.OneVpnTheme
 import app.onevpn.vpn.OneVpnRuntime
 import app.onevpn.vpn.OneVpnService
+import app.onevpn.vpn.VpnSessionController
 
 enum class OneTab(
     val label: String,
@@ -60,6 +61,10 @@ fun OneVpnRoot(
     val context = LocalContext.current
     var selectedTab by rememberSaveable { mutableStateOf(OneTab.HOME) }
     var pendingTrustStop by remember { mutableStateOf<MasterStop?>(null) }
+    var pendingTermsStop by remember { mutableStateOf<MasterStop?>(null) }
+    val controller = remember(appSettings, catalog, routingRules) {
+        VpnSessionController(appSettings, catalog, routingRules)
+    }
     var lastNonOffStop by remember { mutableStateOf(MasterStop.FULL_SPEED) }
     val isDark = settings.theme == AppTheme.DARK
 
@@ -70,8 +75,10 @@ fun OneVpnRoot(
     }
 
     fun requestStop(stop: MasterStop) {
-        if (stop != MasterStop.OFF && !settings.hasSeenTrustCard) {
+        if (stop != MasterStop.OFF && !appSettings.current.hasSeenTrustCard) {
             pendingTrustStop = stop
+        } else if (controller.needsCloudflareTerms(stop)) {
+            pendingTermsStop = stop
         } else {
             onSelectMasterStop(stop)
         }
@@ -223,7 +230,7 @@ fun OneVpnRoot(
                         onClick = {
                             appSettings.setHasSeenTrustCard(true)
                             pendingTrustStop = null
-                            onSelectMasterStop(stop)
+                            requestStop(stop)
                         },
                     ) {
                         Text("Continue")
@@ -234,6 +241,16 @@ fun OneVpnRoot(
                         Text("Cancel")
                     }
                 },
+            )
+        }
+        pendingTermsStop?.let { stop ->
+            CloudflareTermsDialog(
+                onAccept = {
+                    appSettings.acceptCloudflareTerms()
+                    pendingTermsStop = null
+                    onSelectMasterStop(stop)
+                },
+                onDecline = { pendingTermsStop = null },
             )
         }
     }

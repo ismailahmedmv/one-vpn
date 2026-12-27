@@ -234,7 +234,10 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
                 try FileManager.default.createDirectory(at: appSupport, withIntermediateDirectories: true)
                 let configPath = appSupport.appendingPathComponent("usque-config.json").path
-                let info = try UsqueMasqueTunnelAdapter.ensureRegistered(configPath: configPath)
+                let info = try UsqueMasqueTunnelAdapter.ensureRegistered(
+                    configPath: configPath,
+                    termsAccepted: coreConfig.cloudflareTermsAccepted
+                )
                 tunnelLog.info("WARP registered; starting MASQUE (profile=\(coreConfig.routingProfile, privacy: .public))")
                 let adapter = UsqueMasqueTunnelAdapter(configPath: configPath, packetFlow: self.packetFlow)
                 let remote = (coreConfig.routingProfile == "full-mask" && !info.endpointH2V4.isEmpty)

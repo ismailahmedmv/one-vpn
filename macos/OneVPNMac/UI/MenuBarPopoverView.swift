@@ -101,6 +101,13 @@ struct MenuBarPopoverView: View {
             }
         }
         .padding(16)
+        .onChange(of: vpnStore.isAskingForCloudflareTerms) { _, isAsking in
+            // The main window shows the terms.
+            if isAsking {
+                openWindow(id: "main")
+                NSApplication.shared.activate()
+            }
+        }
         .frame(width: 332)
         .background(
             OnePalette.ambientGradient(for: colorScheme, state: vpnStore.state.visualState)

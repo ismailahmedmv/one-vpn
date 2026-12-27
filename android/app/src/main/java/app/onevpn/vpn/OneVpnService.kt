@@ -214,7 +214,11 @@ class OneVpnService : VpnService() {
                     val activeDnsCsv = readActiveNetworkDnsCsv()
                     UsqueMasqueTunnelAdapter.configureAndroidNet(activeDnsCsv)
                     Log.i(TAG, "Registering WARP device (dns=${activeDnsCsv.ifBlank { "default" }})")
-                    UsqueMasqueTunnelAdapter.ensureRegistered(usqueConfigPath, "One VPN Android").getOrThrow()
+                    UsqueMasqueTunnelAdapter.ensureRegistered(
+                        usqueConfigPath,
+                        "One VPN Android",
+                        termsAccepted = snap.hasAcceptedCloudflareTerms,
+                    ).getOrThrow()
                 } else {
                     null
                 }

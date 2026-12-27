@@ -53,9 +53,14 @@ type MasqueTunnel struct {
 
 var configMu sync.Mutex
 
+var errTermsNotAccepted = errors.New("open One VPN and connect from there to accept Cloudflare's terms first")
+
 // EnsureRegistered loads an existing usque config JSON or registers a free
 // Cloudflare WARP device key and saves it with mode 0600.
-func EnsureRegistered(configPath string, deviceName string) (*TunnelInfo, error) {
+//
+// Registering accepts Cloudflare's terms, so termsAccepted must be true only
+// when the user has read and accepted them. A registered device needs no answer.
+func EnsureRegistered(configPath string, deviceName string, termsAccepted bool) (*TunnelInfo, error) {
 	if strings.TrimSpace(configPath) == "" {
 		return nil, errors.New("configPath is required")
 	}
@@ -76,6 +81,10 @@ func EnsureRegistered(configPath string, deviceName string) (*TunnelInfo, error)
 		}
 	}
 
+	if !termsAccepted {
+		return nil, errTermsNotAccepted
+	}
+
 	privKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return nil, fmt.Errorf("generate P-256 keypair: %w", err)
@@ -89,7 +98,7 @@ func EnsureRegistered(configPath string, deviceName string) (*TunnelInfo, error)
 		return nil, fmt.Errorf("marshal EC public key: %w", err)
 	}
 
-	accountData, err := api.Register("Android", "en_US", "", true)
+	accountData, err := api.Register("Android", "en_US", "", termsAccepted)
 	if err != nil {
 		return nil, fmt.Errorf("register WARP device: %w", err)
 	}
