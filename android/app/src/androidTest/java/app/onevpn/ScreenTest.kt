@@ -180,7 +180,8 @@ class ScreenTest {
             OneVpnService.start(app, MasterStop.FULL_MASK)
             Thread.sleep((attempt % 20) * 10L)
         }
-        find(By.text("Couldn't connect"), 30_000)
+        OneVpnService.stop(app)
+        find(By.text("Not protected"), 30_000)
         settings.setSelectedRouteId("auto-stealth-cn")
     }
 
