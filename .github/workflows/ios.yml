@@ -1,35 +1,31 @@
 name: iOS build
 
-# Uses the standard xcode-27 GitHub-hosted runner (Xcode 27+ / iOS 27 SDK, free and unlimited on public repos).
+# Uses two standard GitHub-hosted runners, free and unlimited on public repos: xcode-27 has the
+# iOS 27 SDK that releases are built with, and an Intel Mac with Xcode 26 usually starts hours sooner.
+# Runs from builds.yml on every change, or by hand.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "ios/**"
-      - "core/mobile/**"
-      - "core/tor/**"
-      - "tools/**"
-      - ".github/workflows/ios.yml"
-  pull_request:
-    branches: [main]
-    paths:
-      - "ios/**"
-      - "core/mobile/**"
-      - "core/tor/**"
-      - "tools/**"
-      - ".github/workflows/ios.yml"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A called workflow gets its caller's name, so the prefix keeps each group separate.
+  group: ios-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build-and-test:
-    runs-on: xcode-27
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-26-intel
+            simulator_target: x86_64-apple-ios
+          - os: xcode-27
+            simulator_target: aarch64-apple-ios-sim
     steps:
       - uses: actions/checkout@v4
 
@@ -54,7 +50,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-ios-sim
+          targets: ${{ matrix.simulator_target }}
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -64,10 +60,10 @@ jobs:
       - name: Build iOS Simulator Arti Tor engine (OneVPNTor.xcframework)
         run: |
           cd core/tor
-          IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo build --release --lib --target aarch64-apple-ios-sim
+          IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo build --release --lib --target ${{ matrix.simulator_target }}
           rm -rf ../../ios/Frameworks/OneVPNTor.xcframework
           xcodebuild -create-xcframework \
-            -library target/aarch64-apple-ios-sim/release/libonevpn_tor.a -headers include \
+            -library target/${{ matrix.simulator_target }}/release/libonevpn_tor.a -headers include \
             -output ../../ios/Frameworks/OneVPNTor.xcframework
           cd ../..
           python3 tools/attach_ios_engine.py
