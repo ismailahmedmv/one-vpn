@@ -568,8 +568,6 @@ mod tests {
     #[test]
     #[ignore = "requires live Tor network bootstrap"]
     fn test_live_tor_exit_country() {
-        use std::io::{Read, Write};
-
         let base = std::env::temp_dir().join("onevpn-tor-live-test");
         let state = base.join("state");
         let cache = base.join("cache");
@@ -579,35 +577,18 @@ mod tests {
         let port = srv.port();
         assert!(port > 0);
 
-        let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
-        let mut stream = std::net::TcpStream::connect_timeout(&addr, Duration::from_secs(10))
-            .expect("connect to local Tor SOCKS5");
-        stream
-            .set_read_timeout(Some(Duration::from_secs(45)))
-            .expect("set read timeout");
-        stream
-            .set_write_timeout(Some(Duration::from_secs(45)))
-            .expect("set write timeout");
-
-        // RFC 1928 no-auth greeting
-        stream.write_all(&[0x05, 0x01, 0x00]).expect("write greeting");
-        let mut greet_resp = [0u8; 2];
-        stream.read_exact(&mut greet_resp).expect("read greeting reply");
-        assert_eq!(greet_resp, [0x05, 0x00], "unexpected SOCKS5 greeting reply");
-
-        // CONNECT 1.1.1.1:80
-        let connect_req = [0x05u8, 0x01, 0x00, 0x01, 1, 1, 1, 1, 0x00, 0x50];
-        stream.write_all(&connect_req).expect("write CONNECT");
-        let mut reply = [0u8; 10];
-        stream.read_exact(&mut reply).expect("read CONNECT reply");
-        assert_eq!(reply[0], 0x05, "unexpected SOCKS version in reply");
-        assert_eq!(reply[1], 0x00, "SOCKS5 CONNECT failed with code {}", reply[1]);
-
-        stream
-            .write_all(b"GET /cdn-cgi/trace HTTP/1.1\r\nHost: 1.1.1.1\r\nConnection: close\r\n\r\n")
-            .expect("write HTTP request");
-        let mut body = String::new();
-        stream.read_to_string(&mut body).expect("read HTTP response");
+        // Cloudflare answers this page only over HTTPS.
+        let output = std::process::Command::new("curl")
+            .args(["--silent", "--show-error", "--max-time", "90", "--socks5"])
+            .arg(format!("127.0.0.1:{port}"))
+            .arg("https://1.1.1.1/cdn-cgi/trace")
+            .output()
+            .expect("run curl");
+        let body = format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
         println!("=== LIVE TOR DE TRACE ===\n{body}");
 
         srv.stop();
