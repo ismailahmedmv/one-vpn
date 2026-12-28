@@ -27,6 +27,9 @@ jobs:
       - name: Test the release tools
         run: python3 -m unittest discover -s tools/tests -v
 
+      - name: Test the check scripts
+        run: python3 -m unittest discover -s checks/tests -v
+
       - name: Validate workflow YAML syntax
         run: |
           if python3 -c "import yaml" 2>/dev/null; then

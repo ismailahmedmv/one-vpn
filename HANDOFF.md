@@ -14,13 +14,13 @@ Quick orientation for any AI coding assistant or developer continuing work in th
 
 ## Mandatory Pre-Push Checks
 
-Run these before every push:
+Run this before every push. It runs the three required checks (`tools/check_guardrails.py`, `tools/build_routing_lists.py --check`, and that both desktop `index.html` files are the same) and the tests your changes need, and prints one line for each:
 
 ```bash
-python3 tools/check_guardrails.py
-python3 tools/build_routing_lists.py --check
-cmp -s desktop/ui/index.html core/go/pkg/daemon/ui/index.html
+python3 checks/before_push.py
 ```
+
+After the push, read the tests on GitHub with `python3 checks/ci_report.py --pr <number>` (or `--branch main`, `--run <id>`) instead of opening logs. It prints details only for failures. `--rerun-dropped` starts Mac jobs again that never got a machine. `checks/README.md` lists what is scripted and what is not.
 
 - `check_guardrails.py` enforces wording rules, non-GPL license compliance, no committed secrets/local paths, routing list parity, and free-tier GitHub-hosted CI runners.
 - Keep `desktop/ui/index.html` and `core/go/pkg/daemon/ui/index.html` byte-identical whenever editing Desktop UI.
