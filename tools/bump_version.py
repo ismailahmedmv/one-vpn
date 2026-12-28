@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Bump app version and build number across iOS, Android, macOS, and browser extension."""
+"""Bump app version and build number across iOS, Android, macOS, desktop, and browser extension."""
 
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
@@ -13,6 +14,8 @@ ROOT = Path(__file__).resolve().parent.parent
 IOS_PROJECT_YML = ROOT / "ios" / "project.yml"
 ANDROID_GRADLE = ROOT / "android" / "app" / "build.gradle.kts"
 BROWSER_MANIFEST = ROOT / "extensions" / "browser" / "manifest.json"
+MACOS_PROJECT_YML = ROOT / "macos" / "project.yml"
+DESKTOP_DAEMON = ROOT / "core" / "go" / "pkg" / "daemon" / "daemon.go"
 MACOS_PBXPROJ = ROOT / "macos" / "OneVPNMac.xcodeproj" / "project.pbxproj"
 
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
@@ -23,6 +26,36 @@ def read_current_android_version_code(text: str) -> int:
     if not match:
         raise ValueError(f"Could not find versionCode in {ANDROID_GRADLE.relative_to(ROOT)}")
     return int(match.group(1))
+
+
+def read_current_version(text: str) -> str:
+    match = re.search(r'^\s*versionName\s*=\s*"(\d+\.\d+\.\d+)"\s*$', text, re.MULTILINE)
+    if not match:
+        raise ValueError(f"Could not find versionName in {ANDROID_GRADLE.relative_to(ROOT)}")
+    return match.group(1)
+
+
+def highest_build_number(android_text: str) -> int:
+    """The stores refuse a build number they have already seen, so count from the highest one."""
+    builds = [read_current_android_version_code(android_text)]
+    for path in (IOS_PROJECT_YML, MACOS_PROJECT_YML):
+        if path.exists():
+            found = re.findall(
+                r'^\s*CURRENT_PROJECT_VERSION:\s*"?(\d+)"?\s*$',
+                path.read_text(encoding="utf-8"),
+                re.MULTILINE,
+            )
+            builds.extend(int(value) for value in found)
+    return max(builds)
+
+
+def version_key(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
+
+
+def next_patch(version: str) -> str:
+    major, minor, patch = version_key(version)
+    return f"{major}.{minor}.{patch + 1}"
 
 
 def replace_required(
@@ -44,14 +77,14 @@ def main() -> int:
     )
     parser.add_argument(
         "--version",
-        required=True,
-        help="Semantic version string (e.g. 1.0.1 or 1.2.0)",
+        default="",
+        help="Semantic version string (e.g. 1.0.1). Defaults to the next patch version",
     )
     parser.add_argument(
         "--build",
         type=int,
         default=None,
-        help="Integer build number / versionCode (defaults to current Android versionCode + 1)",
+        help="Integer build number / versionCode (defaults to the highest current build + 1)",
     )
     parser.add_argument(
         "--dry-run",
@@ -60,20 +93,24 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    version = args.version.strip()
-    if not SEMVER_RE.match(version):
-        print(f"error: --version must match X.Y.Z (got {version!r})", file=sys.stderr)
-        return 2
-
     if not ANDROID_GRADLE.exists():
         print(f"error: missing {ANDROID_GRADLE}", file=sys.stderr)
         return 1
 
     android_text = ANDROID_GRADLE.read_text(encoding="utf-8")
-    current_build = read_current_android_version_code(android_text)
+    current_version = read_current_version(android_text)
+    version = args.version.strip() or next_patch(current_version)
+    if not SEMVER_RE.fullmatch(version):
+        print(f"error: --version must match X.Y.Z (got {version!r})", file=sys.stderr)
+        return 2
+    if version_key(version) < version_key(current_version):
+        print(f"error: {version} is lower than the current version {current_version}", file=sys.stderr)
+        return 2
+
+    current_build = highest_build_number(android_text)
     next_build = args.build if args.build is not None else current_build + 1
-    if next_build < 1:
-        print(f"error: --build must be >= 1 (got {next_build})", file=sys.stderr)
+    if next_build <= current_build:
+        print(f"error: --build must be higher than {current_build} (got {next_build})", file=sys.stderr)
         return 2
 
     updates: list[tuple[Path, str, str]] = []
@@ -148,13 +185,50 @@ def main() -> int:
             c_mb = 0
         updates.append((MACOS_PBXPROJ, new_mac, f"MARKETING_VERSION={version} ({c_mm}), CURRENT_PROJECT_VERSION={next_build} ({c_mb})"))
 
+    # 5. macOS source project (project.pbxproj is generated from it)
+    if not MACOS_PROJECT_YML.exists():
+        print(f"error: missing {MACOS_PROJECT_YML}", file=sys.stderr)
+        return 1
+    new_mac_yml, c_ym = replace_required(
+        MACOS_PROJECT_YML.read_text(encoding="utf-8"),
+        r'^(\s*MARKETING_VERSION:\s*)"[^"]*"(\s*)$',
+        rf'\g<1>"{version}"\g<2>',
+        "macOS project.yml MARKETING_VERSION",
+    )
+    new_mac_yml, c_yb = replace_required(
+        new_mac_yml,
+        r'^(\s*CURRENT_PROJECT_VERSION:\s*)"[^"]*"(\s*)$',
+        rf'\g<1>"{next_build}"\g<2>',
+        "macOS project.yml CURRENT_PROJECT_VERSION",
+    )
+    updates.append((MACOS_PROJECT_YML, new_mac_yml, f"MARKETING_VERSION={version} ({c_ym}), CURRENT_PROJECT_VERSION={next_build} ({c_yb})"))
+
+    # 6. Desktop core (Windows and Linux)
+    if not DESKTOP_DAEMON.exists():
+        print(f"error: missing {DESKTOP_DAEMON}", file=sys.stderr)
+        return 1
+    new_daemon, c_dv = replace_required(
+        DESKTOP_DAEMON.read_text(encoding="utf-8"),
+        r'^(\s*Version\s*=\s*)"[^"]*"(\s*)$',
+        rf'\g<1>"{version}"\g<2>',
+        "desktop core Version",
+    )
+    updates.append((DESKTOP_DAEMON, new_daemon, f'Version="{version}" ({c_dv})'))
+
     mode = "DRY RUN" if args.dry_run else "UPDATED"
-    print(f"[{mode}] Target version: {version} (build {next_build}, previous Android versionCode: {current_build})")
+    print(f"[{mode}] Target version: {version} (build {next_build}, previous {current_version} build {current_build})")
     for path, content, summary in updates:
         rel = path.relative_to(ROOT).as_posix()
         if not args.dry_run:
-            path.write_text(content, encoding="utf-8")
+            with path.open("w", encoding="utf-8", newline="\n") as handle:
+                handle.write(content)
         print(f"  - {rel}: {summary}")
+
+    # Lets a GitHub Actions step read the chosen numbers.
+    github_output = os.environ.get("GITHUB_OUTPUT")
+    if github_output:
+        with open(github_output, "a", encoding="utf-8") as handle:
+            handle.write(f"version={version}\nbuild={next_build}\n")
 
     return 0
 

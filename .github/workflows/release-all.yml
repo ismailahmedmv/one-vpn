@@ -1,94 +1,396 @@
-name: Release All (iOS + Android)
+name: Release
 
-# One-tap Mac-free cloud release workflow (usable from GitHub Mobile, web, or a Remote Agent).
-# Runs guardrails, bumps version numbers across all client targets, pushes the bump commit
-# to main, and dispatches TestFlight (iOS) and/or Android Release workflows on free runners.
+# The one release button. Pick "Release to testers" and it goes from a version number to the testers:
+# tests on every platform, version bump on main, signed builds, TestFlight, Google Play Internal
+# testing, and a private draft GitHub Release holding the Android, Windows, Linux and browser files.
+# "Rehearsal" runs the same tests and builds, but signs, uploads and changes nothing.
+# Publishing the draft, or going live in a store, is never done here: that is public-release.yml. See docs/releasing.md.
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: "Semantic version (e.g. 1.0.1)"
+      mode:
+        description: "What to do"
         required: true
-        type: string
-      release_tag:
-        description: "Optional Android GitHub Release tag (defaults to v<version>-beta)"
+        default: "Rehearsal (uploads nothing)"
+        type: choice
+        options:
+          - "Rehearsal (uploads nothing)"
+          - "Release to testers"
+      version:
+        description: "Version, such as 1.3.0 (leave empty for the next small update)"
         required: false
         default: ""
         type: string
       platforms:
-        description: "Platforms to release"
+        description: "Platforms"
         required: true
         default: "all"
         type: choice
         options:
           - all
           - ios
+          - mac
           - android
+          - desktop
 
 permissions:
-  contents: write
-  actions: write
+  contents: read
 
 concurrency:
-  group: release-all
+  group: release-${{ inputs.mode }}
   cancel-in-progress: false
 
 jobs:
-  bump-and-dispatch:
+  plan:
+    name: Check the version
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.bump.outputs.version }}
+      build: ${{ steps.bump.outputs.build }}
+      usque_ref: ${{ steps.engine.outputs.ref }}
+      rehearsal: ${{ steps.mode.outputs.rehearsal }}
+    steps:
+      - name: Read the mode
+        id: mode
+        env:
+          MODE: ${{ inputs.mode }}
+        run: |
+          if [ "$MODE" = "Release to testers" ]; then
+            if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+              echo "::error::A release to testers can only start from main. Use a rehearsal on other branches."
+              exit 1
+            fi
+            echo "rehearsal=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "rehearsal=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Work out the version and build number
+        id: bump
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          python3 tools/bump_version.py --version "$VERSION"
+          python3 tools/check_guardrails.py
+
+      - name: Refuse a version that is already public
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.bump.outputs.version }}
+        run: |
+          # Drafts are not visible to this read-only token, so a found tag is a published release.
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::v$VERSION is already published. Choose a higher version."
+            exit 1
+          fi
+
+      - name: Read the pinned desktop engine version
+        id: engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ref=$(sed -nE 's#^[[:space:]]*(require[[:space:]]+)?github.com/Diniboy1123/usque[[:space:]]+([^[:space:]]+).*#\2#p' core/mobile/go.mod | head -n1)
+          # A Go pseudo-version ends in the commit; a plain commit or tag is used as it is.
+          ref=$(printf '%s' "$ref" | sed -E 's/^v[0-9].*-([0-9a-f]{12})$/\1/')
+          test -n "$ref"
+          # Checking out another repository needs the full commit.
+          sha=$(gh api "repos/Diniboy1123/usque/commits/$ref" --jq .sha)
+          echo "ref=$sha" >> "$GITHUB_OUTPUT"
+
+  # Tests. Nothing is released unless every one that applies passes.
+  guardrails:
+    needs: plan
+    uses: ./.github/workflows/guardrails.yml
+
+  security:
+    needs: plan
+    uses: ./.github/workflows/security-scan.yml
+
+  test-android:
+    needs: plan
+    if: inputs.platforms == 'all' || inputs.platforms == 'android'
+    uses: ./.github/workflows/android.yml
+
+  # Installs released versions and updates them, to show that users keep their data.
+  test-android-update:
+    needs: plan
+    if: inputs.platforms == 'all' || inputs.platforms == 'android'
+    uses: ./.github/workflows/android-update.yml
+
+  test-ios:
+    needs: plan
+    if: inputs.platforms == 'all' || inputs.platforms == 'ios'
+    uses: ./.github/workflows/ios.yml
+
+  # The other systems start once the phones are done, as in builds.yml: GitHub has few Mac machines.
+  # "!cancelled()" lets them run when the phones failed or were not chosen.
+  tor:
+    needs: [plan, test-ios, test-android]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.platforms != 'desktop' }}
+    uses: ./.github/workflows/tor-core.yml
+
+  test-macos:
+    needs: [plan, test-ios, test-android]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (inputs.platforms == 'all' || inputs.platforms == 'mac') }}
+    uses: ./.github/workflows/macos.yml
+
+  desktop:
+    needs: [plan, test-ios, test-android]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (inputs.platforms == 'all' || inputs.platforms == 'desktop') }}
+    uses: ./.github/workflows/desktop-core.yml
+    with:
+      version: ${{ needs.plan.outputs.version }}
+      build_number: ${{ needs.plan.outputs.build }}
+
+  desktop-engine:
+    needs: [plan, test-ios, test-android]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (inputs.platforms == 'all' || inputs.platforms == 'desktop') }}
+    uses: ./.github/workflows/build-engines.yml
+    with:
+      usque_ref: ${{ needs.plan.outputs.usque_ref }}
+
+  browser:
+    needs: [plan, test-ios, test-android]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (inputs.platforms == 'all' || inputs.platforms == 'desktop') }}
+    uses: ./.github/workflows/browser-ext.yml
+    with:
+      version: ${{ needs.plan.outputs.version }}
+      build_number: ${{ needs.plan.outputs.build }}
+
+  gate:
+    name: All tests passed
+    needs: [plan, guardrails, security, tor, test-android, test-android-update, test-ios, test-macos, desktop, desktop-engine, browser]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      # Only "success" counts. GitHub has other results than "failure", such as "abandoned" for a
+      # test that never got a machine. Skipped tests are fine only when a single platform is released.
+      - name: Stop unless every test passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+          PLATFORMS: ${{ inputs.platforms }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" = "success" ]; then
+              continue
+            fi
+            if [ "$result" = "skipped" ] && [ "$PLATFORMS" != "all" ]; then
+              continue
+            fi
+            echo "::error::A test did not pass (result: $result), so nothing was released."
+            exit 1
+          done
+
+  record:
+    name: Save the new version on main
+    needs: [plan, gate]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.plan.outputs.rehearsal == 'false' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.push.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
           fetch-depth: 0
 
-      - name: Run preflight guardrails and routing parity checks
-        run: |
-          python3 tools/build_routing_lists.py --check
-          python3 tools/check_guardrails.py
-
-      - name: Bump version across all client targets
+      - name: Commit the version bump and push it to main
+        id: push
         env:
-          TARGET_VERSION: ${{ inputs.version }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          BUILD_NUMBER: ${{ needs.plan.outputs.build }}
         run: |
-          python3 tools/bump_version.py --version "$TARGET_VERSION"
-          python3 tools/check_guardrails.py
-
-      - name: Commit and push version bump to main
-        env:
-          TARGET_VERSION: ${{ inputs.version }}
-        run: |
+          python3 tools/bump_version.py --version "$VERSION" --build "$BUILD_NUMBER"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add ios/project.yml android/app/build.gradle.kts extensions/browser/manifest.json
-          if [ -f macos/OneVPNMac.xcodeproj/project.pbxproj ]; then
-            git add macos/OneVPNMac.xcodeproj/project.pbxproj
-          fi
-          if git diff --cached --quiet; then
-            echo "Version files already match $TARGET_VERSION; skipping commit."
-          else
-            git commit -m "Release v${TARGET_VERSION}"
-            git push origin main
-          fi
+          git commit -am "Release v$VERSION (build $BUILD_NUMBER)"
+          # This commit is exactly the tested code plus the version numbers.
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git merge --no-edit origin/main
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "main moved during attempt $attempt, trying again."
+          done
+          echo "::error::Could not save the version on main."
+          exit 1
 
-      - name: Dispatch platform release workflows
+  android:
+    needs: [plan, gate, record]
+    if: >-
+      ${{ !cancelled() && needs.gate.result == 'success'
+      && (needs.record.result == 'success' || needs.plan.outputs.rehearsal == 'true')
+      && (inputs.platforms == 'all' || inputs.platforms == 'android') }}
+    uses: ./.github/workflows/android-release.yml
+    with:
+      version: ${{ needs.plan.outputs.version }}
+      build_number: ${{ needs.plan.outputs.build }}
+      rehearsal: ${{ needs.plan.outputs.rehearsal == 'true' }}
+    secrets: inherit
+
+  ios:
+    needs: [plan, gate, record]
+    if: >-
+      ${{ !cancelled() && needs.gate.result == 'success'
+      && (needs.record.result == 'success' || needs.plan.outputs.rehearsal == 'true')
+      && (inputs.platforms == 'all' || inputs.platforms == 'ios') }}
+    uses: ./.github/workflows/testflight.yml
+    with:
+      version: ${{ needs.plan.outputs.version }}
+      build_number: ${{ needs.plan.outputs.build }}
+      rehearsal: ${{ needs.plan.outputs.rehearsal == 'true' }}
+    secrets: inherit
+
+  # Uploads only once the repository variable MAC_TESTFLIGHT is true, because the Mac app first has
+  # to exist in App Store Connect. A rehearsal always archives it. It waits for the iPhone build,
+  # as the xcode-27 runner takes one job at a time.
+  mac:
+    needs: [plan, gate, record, ios]
+    if: >-
+      ${{ !cancelled() && needs.gate.result == 'success'
+      && ((needs.record.result == 'success' && vars.MAC_TESTFLIGHT == 'true') || needs.plan.outputs.rehearsal == 'true')
+      && (inputs.platforms == 'all' || inputs.platforms == 'mac') }}
+    uses: ./.github/workflows/testflight-mac.yml
+    with:
+      version: ${{ needs.plan.outputs.version }}
+      build_number: ${{ needs.plan.outputs.build }}
+      rehearsal: ${{ needs.plan.outputs.rehearsal == 'true' }}
+    secrets: inherit
+
+  # play-testing.yml only accepts a run started on main itself, so it is started here and watched.
+  play-testing:
+    name: Send Android to Google Play internal testing
+    needs: [plan, record, android]
+    if: ${{ !cancelled() && needs.record.result == 'success' && needs.android.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Start play-testing.yml and wait for it
         env:
           GH_TOKEN: ${{ github.token }}
-          PLATFORMS: ${{ inputs.platforms }}
-          TARGET_VERSION: ${{ inputs.version }}
-          INPUT_TAG: ${{ inputs.release_tag }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          TAG="$INPUT_TAG"
-          if [ -z "$TAG" ]; then
-            TAG="v${TARGET_VERSION}-beta"
+          latest() {
+            gh run list --workflow play-testing.yml --event workflow_dispatch --limit 1 \
+              --json databaseId --jq '.[0].databaseId // ""'
+          }
+          before=$(latest)
+          gh workflow run play-testing.yml --ref main
+          for _ in $(seq 30); do
+            sleep 5
+            run=$(latest)
+            if [ -n "$run" ] && [ "$run" != "$before" ]; then
+              echo "Google Play run: $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$run"
+              gh run watch "$run" --interval 30 --exit-status > /dev/null
+              exit 0
+            fi
+          done
+          echo "::error::The Google Play run did not start."
+          exit 1
+
+  package:
+    name: Pack the download files
+    needs: [plan, gate, android]
+    if: >-
+      ${{ !cancelled() && needs.gate.result == 'success' && inputs.platforms != 'ios' && inputs.platforms != 'mac'
+      && (needs.android.result == 'success' || needs.android.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/in
+
+      - name: Pack Windows, Linux and browser files, and write checksums
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: bash tools/package_release.sh "$VERSION" "$RUNNER_TEMP/in" "$RUNNER_TEMP/out"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          retention-days: 7
+          if-no-files-found: error
+          path: ${{ runner.temp }}/out/*
+
+  draft:
+    name: Draft the GitHub Release
+    needs: [plan, record, package]
+    if: ${{ !cancelled() && needs.record.result == 'success' && needs.package.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: ${{ runner.temp }}/out
+
+      - name: Create or update the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v${{ needs.plan.outputs.version }}
+          TARGET: ${{ needs.record.outputs.sha }}
+        run: |
+          is_draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || true)
+          if [ "$is_draft" = "false" ]; then
+            echo "::error::$TAG was published while this release ran. Nothing was replaced."
+            exit 1
+          fi
+          if [ "$is_draft" = "true" ]; then
+            gh release edit "$TAG" --draft --target "$TARGET"
+            gh release upload "$TAG" "$RUNNER_TEMP"/out/* --clobber
+          else
+            gh release create "$TAG" "$RUNNER_TEMP"/out/* \
+              --draft --prerelease --target "$TARGET" --title "One VPN $TAG" --generate-notes
           fi
 
-          if [ "$PLATFORMS" = "all" ] || [ "$PLATFORMS" = "ios" ]; then
-            echo "Dispatching testflight.yml..."
-            gh workflow run testflight.yml --ref main
-          fi
-
-          if [ "$PLATFORMS" = "all" ] || [ "$PLATFORMS" = "android" ]; then
-            echo "Dispatching android-release.yml (tag: $TAG)..."
-            gh workflow run android-release.yml --ref main -f "release_tag=$TAG"
-          fi
+  report:
+    name: Report
+    needs: [plan, gate, record, android, ios, mac, play-testing, package, draft]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write the summary
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          BUILD_NUMBER: ${{ needs.plan.outputs.build }}
+          REHEARSAL: ${{ needs.plan.outputs.rehearsal }}
+          TESTS: ${{ needs.gate.result }}
+          ANDROID: ${{ needs.android.result }}
+          PLAY: ${{ needs.play-testing.result }}
+          IOS: ${{ needs.ios.result }}
+          MAC: ${{ needs.mac.result }}
+          DRAFT: ${{ needs.draft.result }}
+          PACKAGE: ${{ needs.package.result }}
+        run: |
+          {
+            if [ "$REHEARSAL" = "false" ]; then
+              echo "## One VPN $VERSION (build $BUILD_NUMBER), release to testers"
+            else
+              echo "## One VPN $VERSION (build $BUILD_NUMBER), rehearsal: nothing was signed or uploaded"
+            fi
+            echo
+            echo "| Step | Result |"
+            echo "|---|---|"
+            echo "| Tests | $TESTS |"
+            echo "| Android build | $ANDROID |"
+            echo "| Google Play internal testing | $PLAY |"
+            echo "| iPhone and iPad build and TestFlight | $IOS |"
+            echo "| Mac build and TestFlight (skipped until MAC_TESTFLIGHT is set) | $MAC |"
+            echo "| Windows, Linux and browser files | $PACKAGE |"
+            echo "| Draft GitHub Release (private until published) | $DRAFT |"
+            echo
+            echo "If a step failed for a passing reason, use **Re-run failed jobs**. The version number is kept."
+          } >> "$GITHUB_STEP_SUMMARY"

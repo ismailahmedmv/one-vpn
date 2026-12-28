@@ -9,12 +9,17 @@ on:
         description: "Git ref or tag for Diniboy1123/usque (MIT)"
         required: false
         default: "main"
+  workflow_call:
+    inputs:
+      usque_ref:
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: build-engines-${{ github.ref }}
+  group: build-engines-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -35,7 +40,8 @@ jobs:
             goarch: amd64
             target: windows-amd64
             ext: ".exe"
-          - runner: macos-15
+          # Built without cgo, so it needs no Mac.
+          - runner: ubuntu-latest
             goos: darwin
             goarch: arm64
             target: darwin-arm64
@@ -64,7 +70,7 @@ jobs:
         run: |
           mkdir -p ../dist
           go build -trimpath -ldflags="-s -w" -o "../dist/usque${{ matrix.ext }}" .
-          cp LICENSE ../dist/usque-LICENSE.txt
+          cp LICENSE.md ../dist/usque-LICENSE.txt
 
       - name: Upload engine artifact
         uses: actions/upload-artifact@v4

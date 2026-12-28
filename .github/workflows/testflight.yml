@@ -8,23 +8,38 @@ name: TestFlight Release
 #   - ASC_KEY_ID
 #   - ASC_ISSUER_ID
 #   - ASC_KEY_P8   (full contents of the .p8 file)
+#
+# Normally called by release-all.yml. A rehearsal archives the app but never signs or uploads it,
+# so it skips the protected environment and reads no secrets.
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        default: ""
+      build_number:
+        type: string
+        default: ""
+      rehearsal:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: testflight-release
+  group: testflight-release-${{ inputs.rehearsal && 'rehearsal' || 'upload' }}
   cancel-in-progress: false
 
 jobs:
   upload-testflight:
     runs-on: xcode-27
-    environment: testflight
+    environment: ${{ !inputs.rehearsal && 'testflight' || '' }}
     steps:
       - name: Verify required TestFlight secrets
         id: secrets
+        if: ${{ !inputs.rehearsal }}
         shell: bash
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -51,6 +66,13 @@ jobs:
           echo "All 4 App Store Connect environment secrets are configured; using pure cloud-managed signing."
 
       - uses: actions/checkout@v4
+
+      - name: Stamp the release version
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: python3 tools/bump_version.py --version "$VERSION" --build "$BUILD_NUMBER"
 
       - name: Show Xcode and SDK versions
         run: |
@@ -106,6 +128,7 @@ jobs:
           xcodegen generate
 
       - name: Write App Store Connect API key
+        if: ${{ !inputs.rehearsal }}
         env:
           ASC_PRIVATE_KEY: ${{ secrets.ASC_KEY_P8 }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -132,6 +155,7 @@ jobs:
             "$APP_BUNDLE"
 
       - name: Export and upload to TestFlight
+        if: ${{ !inputs.rehearsal }}
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
