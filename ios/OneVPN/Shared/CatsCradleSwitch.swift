@@ -164,6 +164,7 @@ struct CatsCradleSwitch: View {
         }
         .buttonStyle(.plain)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .accessibilityShowsLargeContentViewer { Text(stop.shortLabel) }
         .help(stop.hint)
         .accessibilityAddTraits(stop == currentStop ? .isSelected : [])
         .accessibilityIdentifier(identifierPrefix + stop.testID)

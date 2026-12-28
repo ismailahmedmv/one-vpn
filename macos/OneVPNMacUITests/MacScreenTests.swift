@@ -27,10 +27,15 @@ final class MacScreenTests: XCTestCase {
             open("Servers")
             check("\(theme)-servers")
             app.buttons["Import config"].firstMatch.click()
-            XCTAssertTrue(app.sheets.firstMatch.waitForExistence(timeout: 5))
-            app.sheets.buttons["Paste text instead"].click()
+            // Found by name anywhere, because macOS doesn't always report the sheet around it.
+            let paste = app.descendants(matching: .any)["Paste text instead"].firstMatch
+            guard paste.waitForExistence(timeout: 10) else {
+                saveScreenshot("\(theme)-import-missing")
+                return XCTFail("The import sheet did not open:\n\(app.debugDescription)\n" + problems.joined(separator: "\n"))
+            }
+            paste.click()
             check("\(theme)-import")
-            app.sheets.buttons["Cancel"].click()
+            app.buttons["Cancel"].firstMatch.click()
 
             open("Apps & exceptions")
             check("\(theme)-apps")
@@ -59,15 +64,20 @@ final class MacScreenTests: XCTestCase {
         XCTAssertTrue(app.windows[section].waitForExistence(timeout: 5), "\(section) did not open")
     }
 
+    private func saveScreenshot(_ name: String) {
+        guard let folder = ProcessInfo.processInfo.environment["SCREENSHOTS"] else { return }
+        let file = URL(fileURLWithPath: folder).appendingPathComponent("\(name).png")
+        try? app.windows.firstMatch.screenshot().pngRepresentation.write(to: file)
+    }
+
     private func check(_ name: String) {
-        if let folder = ProcessInfo.processInfo.environment["SCREENSHOTS"] {
-            let file = URL(fileURLWithPath: folder).appendingPathComponent("\(name).png")
-            try? app.windows.firstMatch.screenshot().pngRepresentation.write(to: file)
-        }
+        saveScreenshot(name)
         do {
             try app.performAccessibilityAudit(for: .sufficientElementDescription) { issue in
                 let element = issue.element.map { "\($0.elementType.rawValue) \"\($0.label)\" \($0.frame)" } ?? "?"
-                self.problems.append("\(name): \(issue.compactDescription) \(element)")
+                let problem = "\(name): \(issue.compactDescription) \(element)"
+                print("Accessibility problem: \(problem)") // kept even if a later step stops the test
+                self.problems.append(problem)
                 return true
             }
         } catch {

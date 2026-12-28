@@ -49,7 +49,6 @@ final class ScreenTests: XCTestCase {
         config.typeText("hy2://made-up@hy.example:8443#Test")
         app.buttons["Add"].tap()
         let removeServer = app.buttons["Remove Test"]
-        XCTAssertTrue(removeServer.waitForExistence(timeout: 5))
         scrollTo(removeServer).tap()
         app.alerts.buttons["Remove"].tap()
         XCTAssertTrue(removeServer.waitForNonExistence(timeout: 5))
@@ -62,7 +61,7 @@ final class ScreenTests: XCTestCase {
         app.launchArguments = ["-faceIDLock", "YES", "-hasSeenTrustCard", "YES"]
         app.launch()
         XCTAssertTrue(app.staticTexts["One VPN Locked"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.tabBars.firstMatch.exists)
+        XCTAssertFalse(app.descendants(matching: .any)["Servers"].exists)
         XCTAssertFalse(app.buttons["stop_speed"].exists)
         saveScreenshot("locked")
     }
@@ -117,35 +116,71 @@ final class ScreenTests: XCTestCase {
     }
 
     private func openTab(_ name: String) {
-        app.tabBars.buttons[name].tap()
+        app.tab(name).tap()
         XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 5))
     }
 
     private func checkWhileScrolling(_ name: String) {
         for page in 1...12 {
             check("\(name)-\(page)")
-            let before = app.screenshot().pngRepresentation
+            let before = textPositions()
             app.swipeUp(velocity: .slow)
-            if app.screenshot().pngRepresentation == before { break }
+            if textPositions() == before { break }
         }
+    }
+
+    /// Stays the same at the end of a page, even while something on it is animating.
+    private func textPositions() -> [String] {
+        func list(_ element: XCUIElementSnapshot) -> [String] {
+            let isText = element.elementType == .staticText || element.elementType == .button
+            return (isText ? ["\(element.label) \(element.frame)"] : []) + element.children.flatMap { list($0) }
+        }
+        guard let screen = try? app.snapshot() else {
+            XCTFail("Could not read the screen")
+            return []
+        }
+        return list(screen)
     }
 
     private func check(_ name: String) {
         let screen = "\(look)-\(name)"
         saveScreenshot(screen)
+        // GitHub's Intel Mac is too slow to finish an audit, so ios.yml runs them on its other Mac.
+        if ProcessInfo.processInfo.environment["SKIP_AUDIT"] == "1" { return }
         // No contrast check: the app's gray is Apple's own, which gets darker with
         // Increase Contrast. The colors we chose are checked in OneVPNTests.
         var types: XCUIAccessibilityAuditType = .all
         types.remove(.contrast)
         do {
-            try app.performAccessibilityAudit(for: types) { issue in
-                let element = issue.element.map { "\($0.elementType.rawValue) \"\($0.label)\" \($0.frame)" } ?? "?"
-                self.problems.append("\(screen): \(issue.compactDescription) \(element)")
-                return true
-            }
+            try audit(types, on: screen)
         } catch {
-            problems.append("\(screen): \(error)")
+            // Usually out of time, so check one thing at a time.
+            print("\(screen): \(error)")
+            for type: XCUIAccessibilityAuditType in [
+                .elementDetection, .hitRegion, .sufficientElementDescription, .dynamicType, .textClipped, .trait
+            ] {
+                do { try audit(type, on: screen) } catch { problems.append("\(screen): \(type) \(error)") }
+            }
         }
+    }
+
+    private func audit(_ types: XCUIAccessibilityAuditType, on screen: String) throws {
+        try app.performAccessibilityAudit(for: types) { issue in
+            if self.isExpected(issue) { return true }
+            let element = issue.element.map { "\($0.elementType.rawValue) \"\($0.label)\" \($0.frame)" } ?? "?"
+            let problem = "\(screen): \(issue.compactDescription) \(element)"
+            print("Accessibility problem: \(problem)") // kept even if a later step stops the test
+            self.problems.append(problem)
+            return true
+        }
+    }
+
+    private func isExpected(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
+        guard let element = issue.element else { return false }
+        // The mode names stop growing so they don't cover each other. Holding one shows it large.
+        if issue.auditType == .dynamicType { return element.identifier.hasPrefix("stop_") }
+        // Apple's own search field cuts off its hint at the largest text sizes.
+        return issue.auditType == .textClipped && element.elementType == .searchField
     }
 
     private func report() {

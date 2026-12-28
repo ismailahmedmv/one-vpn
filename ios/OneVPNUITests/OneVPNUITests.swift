@@ -28,16 +28,13 @@ final class OneVPNUITests: XCTestCase {
             assertSelected(stop)
         }
 
-        let tabBar = app.tabBars.firstMatch
-        XCTAssertTrue(tabBar.waitForExistence(timeout: 5))
-
-        tabBar.buttons["Servers"].tap()
+        app.tab("Servers").tap()
         XCTAssertTrue(app.navigationBars["Servers"].waitForExistence(timeout: 5))
 
-        tabBar.buttons["Apps"].tap()
+        app.tab("Apps").tap()
         XCTAssertTrue(app.navigationBars["Apps & exceptions"].waitForExistence(timeout: 5))
 
-        tabBar.buttons["Settings"].tap()
+        app.tab("Settings").tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Appearance"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["System"].exists)
@@ -89,7 +86,7 @@ final class OneVPNUITests: XCTestCase {
         let app = launchApp()
         XCTAssertTrue(app.buttons["stop_off"].waitForExistence(timeout: 5))
 
-        app.tabBars.buttons["Servers"].tap()
+        app.tab("Servers").tap()
         let country = app.staticTexts["Germany"]
         XCTAssertTrue(country.waitForExistence(timeout: 5))
         country.tap()
@@ -98,7 +95,7 @@ final class OneVPNUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Protected · Germany"].waitForExistence(timeout: 10))
 
         app.buttons["stop_off"].tap()
-        app.tabBars.buttons["Servers"].tap()
+        app.tab("Servers").tap()
         app.staticTexts["Automatic (recommended)"].tap()
         XCTAssertTrue(app.staticTexts["Not protected"].waitForExistence(timeout: 5))
     }
@@ -129,5 +126,19 @@ final class OneVPNUITests: XCTestCase {
             app.swipeUp()
         }
         XCTAssertTrue(element.isHittable, "\(element) should be on screen", file: file, line: line)
+    }
+}
+
+extension XCUIApplication {
+    /// A button in the tab bar. iOS 27 no longer reports the bar itself, so there it is the lowest match.
+    func tab(_ name: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let old = tabBars.buttons[name]
+        if old.exists { return old }
+        let matches = descendants(matching: .any).matching(NSPredicate(format: "label == %@", name))
+        guard let lowest = matches.allElementsBoundByIndex.max(by: { $0.frame.midY < $1.frame.midY }) else {
+            XCTFail("No \(name) tab on the screen:\n\(debugDescription)", file: file, line: line)
+            return old
+        }
+        return lowest
     }
 }

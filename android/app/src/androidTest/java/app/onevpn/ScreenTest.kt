@@ -296,17 +296,17 @@ class ScreenTest {
     private fun scroll(down: Boolean): Boolean {
         val area = scrollArea() ?: return false
         val x = area.left + area.width() / 10
-        val low = Point(x, area.top + area.height() * 3 / 4)
-        val high = Point(x, area.top + area.height() / 4)
-        val (from, to) = if (down) low to high else high to low
         val before = screenContents()
-        // A second try, because a drag can be lost while the page is still settling.
-        repeat(2) {
+        // The slow emulator loses some drags, so try again, a little higher each time.
+        repeat(4) { attempt ->
+            val low = Point(x, area.top + area.height() * (76 - 4 * attempt) / 100)
+            val high = Point(x, area.top + area.height() * (26 - 4 * attempt) / 100)
+            val (from, to) = if (down) low to high else high to low
             // Resting on the last point keeps the page from flying on.
             device.swipe(arrayOf(from, to, to), 25)
             scrolls += "${if (down) "down" else "up"} $from"
             // The emulator can take a second or more to draw the move and report it.
-            val deadline = System.currentTimeMillis() + 2_500
+            val deadline = System.currentTimeMillis() + 1_500
             while (System.currentTimeMillis() < deadline) {
                 settle()
                 if (screenContents() != before) return true

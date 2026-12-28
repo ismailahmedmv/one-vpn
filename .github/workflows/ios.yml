@@ -24,6 +24,7 @@ jobs:
         include:
           - os: macos-26-intel
             simulator_target: x86_64-apple-ios
+            skip_audit: "1" # too slow to finish an accessibility audit
           - os: xcode-27
             simulator_target: aarch64-apple-ios-sim
     steps:
@@ -109,6 +110,7 @@ jobs:
         env:
           TEST_RUNNER_SCREENSHOTS: ${{ runner.temp }}/screens
           TEST_RUNNER_FACE_ID_ENROLLED: "1"
+          TEST_RUNNER_SKIP_AUDIT: ${{ matrix.skip_audit }}
         run: |
           mkdir -p "$TEST_RUNNER_SCREENSHOTS"
           xcrun simctl bootstatus "$SIM_ID" -b
