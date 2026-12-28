@@ -275,7 +275,7 @@ class ScreenTest {
 
     private fun scrollTo(selector: BySelector): UiObject2 {
         settle()
-        for (down in listOf(true, false)) {
+        for (down in listOf(true, false, true)) {
             for (page in 1..40) {
                 device.findObject(selector)?.let { return it }
                 if (!scroll(down)) break
@@ -294,6 +294,11 @@ class ScreenTest {
 
     /** Drags half a page, left of the controls. False once the page has stopped moving. */
     private fun scroll(down: Boolean): Boolean {
+        if (scrollArea() == null) {
+            // For a moment after a move, the slow emulator can report a page without its scrolling part.
+            clearCache()
+            device.wait(Until.hasObject(By.scrollable(true)), 3_000)
+        }
         val area = scrollArea() ?: return false
         val x = area.left + area.width() / 10
         val before = screenContents()
@@ -315,9 +320,13 @@ class ScreenTest {
         return false
     }
 
-    private fun screenContents(): String {
-        // Without this, positions from before a scroll can be reported again.
+    /** Without this, positions from before a scroll can be reported again. */
+    private fun clearCache() {
         if (Build.VERSION.SDK_INT >= 34) instrumentation.uiAutomation.clearCache()
+    }
+
+    private fun screenContents(): String {
+        clearCache()
         return ByteArrayOutputStream().also { device.dumpWindowHierarchy(it) }.toString()
     }
 

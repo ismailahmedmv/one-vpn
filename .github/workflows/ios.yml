@@ -116,13 +116,18 @@ jobs:
           xcrun simctl bootstatus "$SIM_ID" -b
           xcrun simctl spawn "$SIM_ID" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
           xcrun simctl spawn "$SIM_ID" notifyutil -p com.apple.BiometricKit.enrollmentChanged
-          xcodebuild test \
-            -project OneVPN.xcodeproj \
-            -scheme OneVPN \
-            -destination "platform=iOS Simulator,id=$SIM_ID" \
-            -parallel-testing-enabled NO \
-            -only-testing:OneVPNUITests \
-            CODE_SIGNING_ALLOWED=NO
+          set -o pipefail
+          run_tests() {
+            xcodebuild test \
+              -project OneVPN.xcodeproj \
+              -scheme OneVPN \
+              -destination "platform=iOS Simulator,id=$SIM_ID" \
+              -parallel-testing-enabled NO \
+              -only-testing:OneVPNUITests \
+              CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/ui-tests.log"
+          }
+          # Start again only when the slow Mac timed out before any test began, never after a failed test.
+          run_tests || { grep -q "failed to initialize for UI testing" "$RUNNER_TEMP/ui-tests.log" && run_tests; }
 
       - uses: actions/upload-artifact@v4
         if: always()
