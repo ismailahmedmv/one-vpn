@@ -147,8 +147,6 @@ final class ScreenTests: XCTestCase {
         let screen = "\(look)-\(name)"
         saveScreenshot(screen)
         recordTextHeights()
-        // GitHub's Intel Mac is too slow to finish an audit, so ios.yml runs them on its other Mac.
-        if ProcessInfo.processInfo.environment["SKIP_AUDIT"] == "1" { return }
         // No contrast check: the app's gray is Apple's own, which gets darker with
         // Increase Contrast. The colors we chose are checked in OneVPNTests.
         // No text size or cut-off checks: they change the text size while lists are on screen,

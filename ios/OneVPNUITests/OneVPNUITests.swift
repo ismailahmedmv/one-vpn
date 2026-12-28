@@ -1,6 +1,8 @@
 import XCTest
 
 final class OneVPNUITests: XCTestCase {
+    nonisolated(unsafe) private static var hasLaunched = false
+
     override func setUp() {
         continueAfterFailure = false
     }
@@ -103,13 +105,18 @@ final class OneVPNUITests: XCTestCase {
     private func launchApp(seenIntro: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-hasSeenTrustCard", seenIntro ? "YES" : "NO"]
+        if !Self.hasLaunched {
+            // The first launch on a new Simulator can start without these arguments.
+            app.launch()
+            Self.hasLaunched = true
+        }
         app.launch()
         return app
     }
 
     private func assertSelected(_ stop: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(
-            stop.wait(for: \.isSelected, toEqual: true, timeout: 20), // the Intel Mac is slow just after it starts
+            stop.wait(for: \.isSelected, toEqual: true, timeout: 20), // GitHub's Macs are slow just after they start
             "\(stop) should be selected:\n\(XCUIApplication().debugDescription)",
             file: file,
             line: line

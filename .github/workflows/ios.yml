@@ -110,36 +110,32 @@ jobs:
             -only-testing:OneVPNTests \
             CODE_SIGNING_ALLOWED=NO
 
+      # Only with Xcode 27, so before every release or by hand. The Simulator on the Intel Mac is so
+      # slow that these time out at random there. It still builds them, with the unit tests above.
       # The Simulator only pretends to connect, so these never reach Cloudflare.
       - name: Check every screen, accessibility and random taps
+        if: inputs.os == 'xcode-27'
         working-directory: ios
         env:
           TEST_RUNNER_SCREENSHOTS: ${{ runner.temp }}/screens
           TEST_RUNNER_FACE_ID_ENROLLED: "1"
-          # The Intel Mac is too slow to finish an accessibility audit.
-          TEST_RUNNER_SKIP_AUDIT: ${{ inputs.os == 'macos-26-intel' && '1' || '' }}
         run: |
           mkdir -p "$TEST_RUNNER_SCREENSHOTS"
           xcrun simctl bootstatus "$SIM_ID" -b
           xcrun simctl spawn "$SIM_ID" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
           xcrun simctl spawn "$SIM_ID" notifyutil -p com.apple.BiometricKit.enrollmentChanged
-          set -o pipefail
-          run_tests() {
-            xcodebuild test \
-              -project OneVPN.xcodeproj \
-              -scheme OneVPN \
-              -destination "platform=iOS Simulator,id=$SIM_ID" \
-              -parallel-testing-enabled NO \
-              -only-testing:OneVPNUITests \
-              CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/ui-tests.log"
-          }
-          # Start again only when the slow Mac timed out before any test began, never after a failed test.
-          run_tests || { grep -q "failed to initialize for UI testing" "$RUNNER_TEMP/ui-tests.log" && run_tests; }
+          xcodebuild test \
+            -project OneVPN.xcodeproj \
+            -scheme OneVPN \
+            -destination "platform=iOS Simulator,id=$SIM_ID" \
+            -parallel-testing-enabled NO \
+            -only-testing:OneVPNUITests \
+            CODE_SIGNING_ALLOWED=NO
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && inputs.os == 'xcode-27'
         with:
-          name: ios-screenshots-${{ inputs.os }}
+          name: ios-screenshots
           retention-days: 7
           if-no-files-found: ignore
           path: ${{ runner.temp }}/screens

@@ -61,7 +61,7 @@ After the push, read the tests on GitHub with `python3 checks/ci_report.py --pr 
 - **Screen tests (every screen in light and dark, accessibility, random taps):**
   - Desktop UI and browser extension: `cd tests/web && npm ci && npm test` (Chromium), run by `web-screens.yml` from `builds.yml`.
   - Android: `ScreenTest.kt` and `tools/e2e_android_screens.sh`, run on an emulator by `android-screens.yml`.
-  - iOS: `ios/OneVPNUITests/ScreenTests.swift`, run by `ios.yml` (accessibility audits only on `xcode-27`; the Intel Mac is too slow to finish them). macOS: `macos/OneVPNMacUITests/`, run by `macos.yml`.
+  - iOS: `ios/OneVPNUITests/ScreenTests.swift`, run by `ios.yml` on `xcode-27` only: before every release, or by hand (Actions > iOS build > `xcode-27`) after a change to iPhone screens. The Simulator on the Intel Mac is too slow and times out. macOS: `macos/OneVPNMacUITests/`, run by `macos.yml`.
   - A failed random tap run prints its `SEED`; set it to repeat the same taps. Each job uploads its screenshots.
   - These builds must never contain a working Cloudflare engine: the first connection registers a device and accepts Cloudflare's terms.
 
