@@ -109,8 +109,8 @@ final class OneVPNUITests: XCTestCase {
 
     private func assertSelected(_ stop: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(
-            stop.wait(for: \.isSelected, toEqual: true, timeout: 5),
-            "\(stop) should be selected",
+            stop.wait(for: \.isSelected, toEqual: true, timeout: 20), // the Intel Mac is slow just after it starts
+            "\(stop) should be selected:\n\(XCUIApplication().debugDescription)",
             file: file,
             line: line
         )

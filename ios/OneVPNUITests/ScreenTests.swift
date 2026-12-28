@@ -68,6 +68,7 @@ final class ScreenTests: XCTestCase {
 
     // MARK: - Helpers
 
+    private static let tabs = ["Home", "Servers", "Apps", "Settings"]
     private var look = ""
 
     private func launch(_ look: String, _ arguments: [String]) {
@@ -83,7 +84,7 @@ final class ScreenTests: XCTestCase {
         scrollToTop()
         for stop in ["dns", "speed", "mask"] {
             app.buttons["stop_\(stop)"].tap()
-            XCTAssertTrue(app.buttons["stop_\(stop)"].wait(for: \.isSelected, toEqual: true, timeout: 5))
+            XCTAssertTrue(app.buttons["stop_\(stop)"].wait(for: \.isSelected, toEqual: true, timeout: 20))
             sleep(3)
             check("home-\(stop)")
         }
@@ -145,28 +146,27 @@ final class ScreenTests: XCTestCase {
     private func check(_ name: String) {
         let screen = "\(look)-\(name)"
         saveScreenshot(screen)
+        recordTextHeights()
         // GitHub's Intel Mac is too slow to finish an audit, so ios.yml runs them on its other Mac.
         if ProcessInfo.processInfo.environment["SKIP_AUDIT"] == "1" { return }
         // No contrast check: the app's gray is Apple's own, which gets darker with
         // Increase Contrast. The colors we chose are checked in OneVPNTests.
-        var types: XCUIAccessibilityAuditType = .all
-        types.remove(.contrast)
+        // No text size or cut-off checks: they change the text size while lists are on screen,
+        // and then report lines that do grow and fit. checkTextGrew() measures growth instead.
+        let kinds: [XCUIAccessibilityAuditType] = [.elementDetection, .hitRegion, .sufficientElementDescription, .trait]
         do {
-            try audit(types, on: screen)
+            try audit(XCUIAccessibilityAuditType(kinds), on: screen)
         } catch {
-            // Usually out of time, so check one thing at a time.
+            // Usually out of time, so check one kind at a time.
             print("\(screen): \(error)")
-            for type: XCUIAccessibilityAuditType in [
-                .elementDetection, .hitRegion, .sufficientElementDescription, .dynamicType, .textClipped, .trait
-            ] {
-                do { try audit(type, on: screen) } catch { problems.append("\(screen): \(type) \(error)") }
+            for kind in kinds {
+                do { try audit(kind, on: screen) } catch { problems.append("\(screen): \(kind) \(error)") }
             }
         }
     }
 
-    private func audit(_ types: XCUIAccessibilityAuditType, on screen: String) throws {
-        try app.performAccessibilityAudit(for: types) { issue in
-            if self.isExpected(issue) { return true }
+    private func audit(_ kinds: XCUIAccessibilityAuditType, on screen: String) throws {
+        try app.performAccessibilityAudit(for: kinds) { issue in
             let element = issue.element.map { "\($0.elementType.rawValue) \"\($0.label)\" \($0.frame)" } ?? "?"
             let problem = "\(screen): \(issue.compactDescription) \(element)"
             print("Accessibility problem: \(problem)") // kept even if a later step stops the test
@@ -175,15 +175,35 @@ final class ScreenTests: XCTestCase {
         }
     }
 
-    private func isExpected(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-        guard let element = issue.element else { return false }
-        // The mode names stop growing so they don't cover each other. Holding one shows it large.
-        if issue.auditType == .dynamicType { return element.identifier.hasPrefix("stop_") }
-        // Apple's own search field cuts off its hint at the largest text sizes.
-        return issue.auditType == .textClipped && element.elementType == .searchField
+    /// Tallest height of each text, for each look.
+    nonisolated(unsafe) private static var textHeights: [String: [String: CGFloat]] = [:]
+
+    private func recordTextHeights() {
+        func record(_ element: XCUIElementSnapshot) {
+            // Apple keeps bar text small, and our mode names stop growing so they don't cover each other.
+            if element.elementType == .navigationBar || element.elementType == .tabBar { return }
+            if element.identifier.hasPrefix("stop_") || Self.tabs.contains(element.label) { return }
+            if element.elementType == .staticText {
+                let tallest = Self.textHeights[look]?[element.label] ?? 0
+                Self.textHeights[look, default: [:]][element.label] = max(tallest, element.frame.height)
+            }
+            element.children.forEach { record($0) }
+        }
+        if let screen = try? app.snapshot() { record(screen) }
+    }
+
+    /// Runs after both looks, in whichever test comes second.
+    private func checkTextGrew() {
+        guard let normal = Self.textHeights["light"], let large = Self.textHeights["dark-large"] else { return }
+        let shared = normal.filter { large[$0.key] != nil }
+        XCTAssertGreaterThan(shared.count, 20, "Too few texts to compare")
+        for (text, height) in shared where large[text]! < height * 1.2 {
+            problems.append("\"\(text)\" does not grow with the text size: \(height) then \(large[text]!)")
+        }
     }
 
     private func report() {
+        checkTextGrew()
         XCTAssertTrue(problems.isEmpty, "\n" + problems.joined(separator: "\n"))
     }
 
