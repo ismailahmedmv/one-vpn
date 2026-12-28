@@ -30,6 +30,7 @@ import app.onevpn.data.AppSettings
 import app.onevpn.data.RoutingRules
 import app.onevpn.data.ServerCatalog
 import app.onevpn.model.AppTheme
+import app.onevpn.model.ConnectionState
 import app.onevpn.model.MasterStop
 import app.onevpn.ui.theme.OnePalette
 import app.onevpn.ui.theme.OneVpnTheme
@@ -191,7 +192,13 @@ fun OneVpnRoot(
                         onSetAutoHotSwap = appSettings::setAutoHotSwap,
                         onSetBlockAds = appSettings::setBlockAds,
                         onSetBlockTrackers = appSettings::setBlockTrackers,
-                        onSetKillSwitch = appSettings::setKillSwitch,
+                        onSetKillSwitch = { enabled ->
+                            appSettings.setKillSwitch(enabled)
+                            // Turning it off while it blocks internet must take effect now.
+                            if ((connectionState as? ConnectionState.Error)?.blocksInternet == true) {
+                                OneVpnService.reconfigureIfActive(context)
+                            }
+                        },
                         onSetPostQuantum = appSettings::setPostQuantum,
                         onSetTrafficPadding = appSettings::setTrafficPadding,
                         onSetBiometricLock = appSettings::setBiometricLock,

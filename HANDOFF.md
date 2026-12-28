@@ -43,14 +43,18 @@ cmp -s desktop/ui/index.html core/go/pkg/daemon/ui/index.html
   - Commit `01152c5` disabled **Regional Direct** bypass by default across all platforms (include in the next iOS build bump).
 - **Releases:** `.github/workflows/release-all.yml` (**Release**) or `./tools/release.sh testers` does the whole test release, and `public-release.yml` takes a tested version to the public after one yes from the owner. Read `docs/releasing.md` first. It calls the CI workflows, so a new test workflow needs a `workflow_call` trigger, its own concurrency prefix, and a job listed under `gate`.
 - **CI & On-Demand E2E Workflows:**
-  - Use free GitHub-hosted runners only (`ubuntu-latest`, `windows-latest`, `macos-15`, `xcode-27`). Note that `xcode-27` handles one job smoothly at a time; concurrent Apple jobs can hit the 15-minute queue timeout.
+  - Use free GitHub-hosted runners only (`ubuntu-latest`, `windows-latest`, `macos-15`, `macos-26-intel`, `xcode-27`). Note that `xcode-27` handles one job smoothly at a time; concurrent Apple jobs can hit the 15-minute queue timeout.
+  - `.github/workflows/builds.yml` runs on every pull request and push to `main`. iPhone and Android build first; Mac, Windows, Linux, Tor and the browser extension start when both have finished, even if one failed. `tools/changed_builds.py` holds the paths that decide which builds a change needs, so add new paths there and not in the called workflows.
+  - GitHub drops a Mac job that waits too long for a machine (after 1 to 6 hours on 27 December 2026) ("not acquired by Runner"). It shows as cancelled and its run as failed: re-run it. Every push to a pull request restarts its place in the Mac queue, so push fixes together.
   - `.github/workflows/e2e-emulator.yml` (`workflow_dispatch`):
     1. `live-vpn-core-e2e` (`ubuntu-latest`): `go mod tidy && go test -tags=livevpn -v -run TestLive .` in `core/mobile`.
     2. `android-emulator-e2e` (`ubuntu-latest`, KVM): builds `onevpn-core.aar` + debug APK, boots Android 14 (`pixel_6`), checks launch & 4-state switch labels (`Off`, `DNS`, `Speed`, `Mask`), uploads screenshot artifact.
     3. `ios-simulator-ui-e2e` (`xcode-27`): runs `OneVPNUITests` on iOS Simulator (note: Apple does not run `NEPacketTunnelProvider` in Simulator).
 
+- **Leak and kill switch tests:** `core/go/pkg/daemon/leak_test.go` (desktop), `core/mobile/leak_test.go` (Tor/SOCKS tunnel) and `.github/workflows/android-kill-switch.yml` (`KillSwitchLeakTest.kt` on an emulator, with a made-up WireGuard profile).
+
 - **Update tests (profiles, rules and settings survive an update):**
-  - `UpdateKeepsDataTest.kt` (Android), `UpdateKeepsDataTests.swift` (iOS and macOS) and `extensions/browser/tests/` load data written exactly as released versions saved it.
+  - `UpdateKeepsDataTest.kt` (Android), `UpdateKeepsDataTests.swift` (iOS and macOS), `core/go/pkg/daemon/store_test.go` (desktop) and `extensions/browser/tests/` load data written exactly as released versions saved it.
   - `.github/workflows/android-update.yml` installs v1.0.9 and v1.2.0 on an emulator and updates them to the current commit. Add each new release to `OLD_VERSIONS`.
   - When you rename or restructure a saved key, migrate the old one and add a fixture. Never edit an existing fixture to make a test pass.
 

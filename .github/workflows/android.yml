@@ -1,23 +1,8 @@
 name: Android build
 
 # Uses the standard ubuntu-latest GitHub-hosted runner (free and unlimited on public repos).
+# Runs from builds.yml on every change, or by hand.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "android/**"
-      - "core/mobile/**"
-      - "core/tor/**"
-      - "tools/**"
-      - ".github/workflows/android.yml"
-  pull_request:
-    branches: [main]
-    paths:
-      - "android/**"
-      - "core/mobile/**"
-      - "core/tor/**"
-      - "tools/**"
-      - ".github/workflows/android.yml"
   workflow_dispatch:
   workflow_call:
 

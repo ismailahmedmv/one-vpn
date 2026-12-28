@@ -27,6 +27,7 @@ func main() {
 		modeFlag    = flag.String("mode", string(config.ModeOff), "Initial VPN mode: off, dns, speed, or mask")
 		proxyAddr   = flag.String("proxy-addr", daemon.DefaultProxyAddr, "Loopback HTTP CONNECT and SOCKS5 proxy listen address")
 		controlAddr = flag.String("control-addr", daemon.DefaultControlAddr, "Loopback control HTTP API listen address")
+		stateDir    = flag.String("state-dir", "", "Folder for saved settings and profiles (default: onevpn in the user's configuration folder)")
 		showVersion = flag.Bool("version", false, "Print version information and exit")
 	)
 	flag.Parse()
@@ -42,6 +43,12 @@ func main() {
 		os.Exit(2)
 	}
 
+	if *stateDir == "" {
+		if *stateDir, err = daemon.DefaultStateDir(); err != nil {
+			fmt.Fprintf(os.Stderr, "onevpn-core: settings will not be saved: %v\n", err)
+		}
+	}
+
 	registry, discovered := engines.BuildDefaultRegistry(*enginesDir)
 
 	d, err := daemon.New(daemon.Options{
@@ -50,6 +57,9 @@ func main() {
 		ServeUI:     *showUI,
 		UIDir:       *uiDir,
 		Registry:    registry,
+		StateDir:    *stateDir,
+		// Set before the proxy listens, so nothing goes out directly while connecting.
+		RequireTunnel: initialMode == config.ModeSpeed || initialMode == config.ModeMask,
 	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "onevpn-core: %v\n", err)
@@ -72,7 +82,7 @@ func main() {
 		if _, err := d.SetMode(ctx, initialMode); err != nil {
 			activeMode = config.ModeOff
 			fmt.Fprintf(os.Stderr, "onevpn-core: could not start %s mode: %v\n", initialMode, err)
-			fmt.Fprintln(os.Stderr, "onevpn-core: not connected; proxy traffic is blocked while the kill switch is on")
+			fmt.Fprintln(os.Stderr, "onevpn-core: not connected; proxy traffic is blocked until you select Off or DNS Only")
 		}
 	}
 
@@ -82,6 +92,9 @@ func main() {
 	}
 	if len(engineNames) == 0 {
 		engineNames = append(engineNames, "none installed (Full Speed and Full Mask need one)")
+	}
+	if warning := d.Status().StorageWarning; warning != "" {
+		fmt.Fprintf(os.Stderr, "onevpn-core: %s\n", warning)
 	}
 	fmt.Printf("One VPN Core %s started\n", daemon.Version)
 	fmt.Printf("  Mode:        %s\n", activeMode)

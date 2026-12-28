@@ -40,7 +40,8 @@ jobs:
             goarch: amd64
             target: windows-amd64
             ext: ".exe"
-          - runner: macos-15
+          # Built without cgo, so it needs no Mac.
+          - runner: ubuntu-latest
             goos: darwin
             goarch: arm64
             target: darwin-arm64

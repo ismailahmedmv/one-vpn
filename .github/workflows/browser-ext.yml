@@ -1,21 +1,8 @@
 name: Browser Extension build
 
 # Uses the standard ubuntu-latest GitHub-hosted runner (free and unlimited on public repos).
+# Runs from builds.yml on every change, or by hand.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "extensions/browser/**"
-      - "tools/routing/ad-domains.txt"
-      - "tools/routing/tracker-domains.txt"
-      - ".github/workflows/browser-ext.yml"
-  pull_request:
-    branches: [main]
-    paths:
-      - "extensions/browser/**"
-      - "tools/routing/ad-domains.txt"
-      - "tools/routing/tracker-domains.txt"
-      - ".github/workflows/browser-ext.yml"
   workflow_dispatch:
   workflow_call:
     inputs:

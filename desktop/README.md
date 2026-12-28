@@ -11,6 +11,10 @@ One VPN Desktop pairs the zero-dependency, strictly **non-GPL** Go core (`core/g
 - **Loopback Dual-Protocol Proxy (`127.0.0.1:10808`)**
   - Multiplexes **HTTP / HTTP CONNECT** and **SOCKS5** on a single local port for desktop apps and the One VPN MV3 browser extension.
   - Enforces optional One Browser ad & tracker filters (`blockAds`, `blockTrackers`, both **off by default**) and split-tunnel / Regional Direct / LAN bypass rules with zero destination logging.
+- **Saved Settings & Profiles (`state.json`)**
+  - Kept between runs in `%AppData%\onevpn` (Windows), `~/.config/onevpn` (Linux) or `~/Library/Application Support/onevpn` (macOS). Change the folder with `--state-dir`.
+  - Imported profiles hold private keys. Windows encrypts them with DPAPI for your Windows account. Linux and macOS store them in a file that only your user account can read (`0600`), without extra encryption.
+  - The selected mode is not saved. Each start uses `--mode`.
 - **Pluggable Non-GPL Tunnel Engines (`pkg/failover.TunnelAdapter`)**
   - Ready for `usque` (`MIT` — Cloudflare WARP MASQUE), `Leaf` (`Apache-2.0`), `IPtProxy` (`MIT` — Tor WebTunnel/Snowflake), `Arti` (`MIT/Apache-2.0`), `Xray-core` (`MPL-2.0`), `Hysteria 2` (`MIT`), and `wireguard-go` (`MIT`).
 

@@ -108,11 +108,6 @@ jobs:
     needs: plan
     uses: ./.github/workflows/security-scan.yml
 
-  tor:
-    needs: plan
-    if: inputs.platforms != 'desktop'
-    uses: ./.github/workflows/tor-core.yml
-
   test-android:
     needs: plan
     if: inputs.platforms == 'all' || inputs.platforms == 'android'
@@ -129,30 +124,36 @@ jobs:
     if: inputs.platforms == 'all' || inputs.platforms == 'ios'
     uses: ./.github/workflows/ios.yml
 
-  # The xcode-27 runner takes one job at a time, so the Mac waits for the iPhone.
+  # The other systems start once the phones are done, as in builds.yml: GitHub has few Mac machines.
+  # "!cancelled()" lets them run when the phones failed or were not chosen.
+  tor:
+    needs: [plan, test-ios, test-android]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.platforms != 'desktop' }}
+    uses: ./.github/workflows/tor-core.yml
+
   test-macos:
-    needs: [plan, test-ios]
+    needs: [plan, test-ios, test-android]
     if: ${{ !cancelled() && needs.plan.result == 'success' && (inputs.platforms == 'all' || inputs.platforms == 'mac') }}
     uses: ./.github/workflows/macos.yml
 
   desktop:
-    needs: plan
-    if: inputs.platforms == 'all' || inputs.platforms == 'desktop'
+    needs: [plan, test-ios, test-android]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (inputs.platforms == 'all' || inputs.platforms == 'desktop') }}
     uses: ./.github/workflows/desktop-core.yml
     with:
       version: ${{ needs.plan.outputs.version }}
       build_number: ${{ needs.plan.outputs.build }}
 
   desktop-engine:
-    needs: plan
-    if: inputs.platforms == 'all' || inputs.platforms == 'desktop'
+    needs: [plan, test-ios, test-android]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (inputs.platforms == 'all' || inputs.platforms == 'desktop') }}
     uses: ./.github/workflows/build-engines.yml
     with:
       usque_ref: ${{ needs.plan.outputs.usque_ref }}
 
   browser:
-    needs: plan
-    if: inputs.platforms == 'all' || inputs.platforms == 'desktop'
+    needs: [plan, test-ios, test-android]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (inputs.platforms == 'all' || inputs.platforms == 'desktop') }}
     uses: ./.github/workflows/browser-ext.yml
     with:
       version: ${{ needs.plan.outputs.version }}

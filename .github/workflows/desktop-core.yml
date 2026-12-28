@@ -1,21 +1,8 @@
 name: Desktop Core build
 
 # Uses standard free GitHub-hosted runners across Linux, Windows, and macOS.
+# Runs from builds.yml on every change, or by hand.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "core/**"
-      - "desktop/**"
-      - "tools/**"
-      - ".github/workflows/desktop-core.yml"
-  pull_request:
-    branches: [main]
-    paths:
-      - "core/**"
-      - "desktop/**"
-      - "tools/**"
-      - ".github/workflows/desktop-core.yml"
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -47,18 +34,23 @@ jobs:
             goarch: amd64
             ext: ""
             test_flags: "-race"
+            cgo: "1"
             artifact: onevpn-core-linux
           - os: windows-latest
             goos: windows
             goarch: amd64
             ext: ".exe"
             test_flags: ""
+            cgo: "1"
             artifact: onevpn-core-windows
-          - os: macos-15
+          # GitHub hands out Intel Macs sooner. The tests run on Intel, and both Mac programs are built here.
+          - os: macos-26-intel
             goos: darwin
-            goarch: arm64
+            goarch: amd64
             ext: ""
             test_flags: "-race"
+            # Like the released programs. With cgo, Go 1.22 makes tests that macOS 26 refuses to start.
+            cgo: "0"
             artifact: onevpn-core-macos
     defaults:
       run:
@@ -81,6 +73,8 @@ jobs:
           cache: false
 
       - name: Run Go unit tests
+        env:
+          CGO_ENABLED: ${{ matrix.cgo }}
         run: go test ${{ matrix.test_flags }} -v ./...
 
       - name: Build onevpn-core release binaries
@@ -97,9 +91,9 @@ jobs:
               ./cmd/onevpn-core
           fi
           if [ "${{ matrix.goos }}" = "darwin" ]; then
-            CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 \
+            CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 \
               go build -trimpath -ldflags="-s -w" \
-              -o "dist/onevpn-core-darwin-amd64" \
+              -o "dist/onevpn-core-darwin-arm64" \
               ./cmd/onevpn-core
           fi
           "./dist/onevpn-core-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}" --version
