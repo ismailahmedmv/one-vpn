@@ -1,36 +1,17 @@
 name: macOS build
 
 # Uses the standard xcode-27 GitHub-hosted runner (Xcode 27+ / macOS 27 SDK, free and unlimited on public repos).
+# Runs from builds.yml on every change, or by hand.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "macos/**"
-      - "tools/*mac_icon*"
-      - "ios/OneVPN/Shared/**"
-      - "ios/OneVPN/Settings/**"
-      - "ios/OneVPN/VPN/ServerCatalog.swift"
-      - "ios/OneVPN/Resources/**"
-      - "core/tor/**"
-      - ".github/workflows/macos.yml"
-  pull_request:
-    branches: [main]
-    paths:
-      - "macos/**"
-      - "tools/*mac_icon*"
-      - "ios/OneVPN/Shared/**"
-      - "ios/OneVPN/Settings/**"
-      - "ios/OneVPN/VPN/ServerCatalog.swift"
-      - "ios/OneVPN/Resources/**"
-      - "core/tor/**"
-      - ".github/workflows/macos.yml"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A called workflow gets its caller's name, so the prefix keeps each group separate.
+  group: macos-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

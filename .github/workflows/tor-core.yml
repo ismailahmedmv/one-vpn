@@ -2,28 +2,17 @@ name: Tor Core (Arti)
 
 # Builds and tests the MIT/Apache-2.0 embedded Arti Tor Rust engine (core/tor/)
 # and the gVisor TUN-to-SOCKS5 Go bridge (core/mobile/) on standard free runners.
+# Runs from builds.yml on every change, or by hand.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "core/tor/**"
-      - "core/mobile/socks_tun*.go"
-      - "core/mobile/go.mod"
-      - ".github/workflows/tor-core.yml"
-  pull_request:
-    branches: [main]
-    paths:
-      - "core/tor/**"
-      - "core/mobile/socks_tun*.go"
-      - "core/mobile/go.mod"
-      - ".github/workflows/tor-core.yml"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A called workflow gets its caller's name, so the prefix keeps each group separate.
+  group: tor-core-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -92,8 +81,9 @@ jobs:
           if-no-files-found: error
           path: core/tor/out/jniLibs
 
+  # Only builds, so it uses an Intel Mac, which GitHub hands out sooner.
   build-tor-apple:
-    runs-on: macos-15
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
 

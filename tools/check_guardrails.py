@@ -92,6 +92,7 @@ ALLOWED_RUNNERS = {
     "ubuntu-latest",
     "macos-15",
     "macos-26",
+    "macos-26-intel",
     "xcode-27",
     "windows-latest",
 }
