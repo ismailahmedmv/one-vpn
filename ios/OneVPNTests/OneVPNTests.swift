@@ -322,11 +322,13 @@ final class RoutingAndCatalogTests: XCTestCase {
         }
     }
 
-    func testCloudflareTermsAreAcceptedBeforeConnecting() {
+    func testCloudflareTermsAreAcceptedBeforeConnecting() async {
         let defaults = freshDefaults()
         let settings = AppSettings(defaults: defaults)
         let store = VPNStore(settings: settings, catalog: ServerCatalog(), routingRules: RoutingRules())
         store.selectMasterStop(.dnsOnly)
+        // The simulator's stand-in connection starts on the next turn of the main actor.
+        try? await Task.sleep(for: .milliseconds(50))
         XCTAssertFalse(store.isAskingForCloudflareTerms)
 
         store.selectMasterStop(.fullSpeed)
