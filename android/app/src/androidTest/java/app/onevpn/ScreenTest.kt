@@ -24,6 +24,7 @@ import app.onevpn.model.SplitTunnelMode
 import app.onevpn.model.TunnelMode
 import app.onevpn.model.VPNProtocol
 import app.onevpn.vpn.OneVpnRuntime
+import app.onevpn.vpn.OneVpnService
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckPreset
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResult.AccessibilityCheckResultType
 import com.google.android.apps.common.testing.accessibility.framework.Parameters
@@ -167,6 +168,19 @@ class ScreenTest {
         find(By.text("Continue")).click()
         find(By.text("Couldn't connect"), 30_000)
         assertNull(device.findObject(By.textStartsWith("Protected")))
+        settings.setSelectedRouteId("auto-stealth-cn")
+    }
+
+    /** Stopping after a failure used to crash the app when the next start was already on its way. */
+    @Test
+    fun startingAgainWhileAConnectionFailsNeverCrashes() {
+        settings.setSelectedRouteId("tor-exit-de") // fails at once, because this build has no Tor engine
+        openApp()
+        repeat(60) { attempt ->
+            OneVpnService.start(app, MasterStop.FULL_MASK)
+            Thread.sleep((attempt % 20) * 10L)
+        }
+        find(By.text("Couldn't connect"), 30_000)
         settings.setSelectedRouteId("auto-stealth-cn")
     }
 

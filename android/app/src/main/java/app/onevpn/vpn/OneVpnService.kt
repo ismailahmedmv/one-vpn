@@ -56,13 +56,22 @@ class OneVpnService : VpnService() {
     private val startGeneration = AtomicInteger(0)
     private val reconfigureHandler = Handler(Looper.getMainLooper())
     private val reconfigureRunnable = Runnable {
-        activeStop?.let { startTunnel(it) }
+        val stop = activeStop
+        if (stop != null) startTunnel(stop) else stopSelf(lastStartId)
     }
 
     @Volatile
     private var lastErrorMessage: String? = null
 
+    /**
+     * Always passed to [stopSelf], which then does nothing if a newer start is on its way.
+     * Stopping anyway crashes the app, because Android still expects that start to go foreground.
+     */
+    @Volatile
+    private var lastStartId = -1
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
         when (intent?.action) {
             ACTION_STOP -> {
                 stopTunnel()
@@ -119,6 +128,7 @@ class OneVpnService : VpnService() {
         lastErrorMessage = null
         activeStop = stop
         val gen = startGeneration.incrementAndGet()
+        val startId = lastStartId
         val settings = AppSettings.fromContext(this)
         val catalog = ServerCatalog.fromAssets(assets)
         val rules = RoutingRules.fromAssets(assets)
@@ -174,7 +184,7 @@ class OneVpnService : VpnService() {
                         lastErrorMessage = msg
                         OneVpnRuntime.publish(ConnectionState.Error(msg), MasterStop.OFF)
                         stopForegroundCompat()
-                        stopSelf()
+                        stopSelf(startId)
                         OneVpnTileService.requestRefresh(this@OneVpnService)
                     } else {
                         OneVpnRuntime.publish(ConnectionState.Error(msg), stop)
@@ -350,7 +360,7 @@ class OneVpnService : VpnService() {
                         stop = MasterStop.OFF,
                     )
                     stopForegroundCompat()
-                    stopSelf()
+                    stopSelf(startId)
                     OneVpnTileService.requestRefresh(this)
                 }
             }
@@ -555,7 +565,7 @@ class OneVpnService : VpnService() {
             OneVpnRuntime.publish(ConnectionState.Disconnected, MasterStop.OFF)
         }
         stopForegroundCompat()
-        stopSelf()
+        stopSelf(lastStartId)
         OneVpnTileService.requestRefresh(this)
     }
 
