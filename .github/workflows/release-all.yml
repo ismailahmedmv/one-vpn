@@ -124,10 +124,19 @@ jobs:
     if: inputs.platforms == 'all' || inputs.platforms == 'android'
     uses: ./.github/workflows/android-kill-switch.yml
 
+  test-android-screens:
+    needs: plan
+    if: inputs.platforms == 'all' || inputs.platforms == 'android'
+    uses: ./.github/workflows/android-screens.yml
+
+  # Changes merge after tests on Intel Macs with Xcode 26. A release is built with Xcode 27, so the
+  # iPhone and Mac apps must pass their tests with it here.
   test-ios:
     needs: plan
     if: inputs.platforms == 'all' || inputs.platforms == 'ios'
     uses: ./.github/workflows/ios.yml
+    with:
+      os: xcode-27
 
   # The other systems start once the phones are done, as in builds.yml: GitHub has few Mac machines.
   # "!cancelled()" lets them run when the phones failed or were not chosen.
@@ -140,6 +149,8 @@ jobs:
     needs: [plan, test-ios, test-android]
     if: ${{ !cancelled() && needs.plan.result == 'success' && (inputs.platforms == 'all' || inputs.platforms == 'mac') }}
     uses: ./.github/workflows/macos.yml
+    with:
+      os: xcode-27
 
   desktop:
     needs: [plan, test-ios, test-android]
@@ -164,9 +175,14 @@ jobs:
       version: ${{ needs.plan.outputs.version }}
       build_number: ${{ needs.plan.outputs.build }}
 
+  test-web-screens:
+    needs: [plan, test-ios, test-android]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (inputs.platforms == 'all' || inputs.platforms == 'desktop') }}
+    uses: ./.github/workflows/web-screens.yml
+
   gate:
     name: All tests passed
-    needs: [plan, guardrails, security, tor, test-android, test-android-update, test-android-kill-switch, test-ios, test-macos, desktop, desktop-engine, browser]
+    needs: [plan, guardrails, security, tor, test-android, test-android-update, test-android-kill-switch, test-android-screens, test-ios, test-macos, desktop, desktop-engine, browser, test-web-screens]
     if: always()
     runs-on: ubuntu-latest
     steps:

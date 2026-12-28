@@ -1,6 +1,6 @@
 name: TestFlight Release
 
-# Manual release workflow on the standard xcode-27 runner (Xcode 27+ / iOS 27 SDK, free on public repos).
+# Uploads the iPhone app, on the standard xcode-27 runner (Xcode 27+ / iOS 27 SDK, free on public repos).
 # Uses protected GitHub environment "testflight" (required reviewer, no admin bypass, main branch only)
 # with pure App Store Connect cloud signing — never creates new Apple Development certificates in CI.
 # Required environment secrets in "testflight":
@@ -9,10 +9,9 @@ name: TestFlight Release
 #   - ASC_ISSUER_ID
 #   - ASC_KEY_P8   (full contents of the .p8 file)
 #
-# Normally called by release-all.yml. A rehearsal archives the app but never signs or uploads it,
+# Only release-all.yml can start it, after the Xcode 27 tests passed. A rehearsal archives the app but never signs or uploads it,
 # so it skips the protected environment and reads no secrets.
 on:
-  workflow_dispatch:
   workflow_call:
     inputs:
       version:

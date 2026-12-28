@@ -11,6 +11,7 @@ on:
       - "android/**"
       - "tools/e2e_android_screens.sh"
       - ".github/workflows/android-screens.yml"
+  workflow_call:
   workflow_dispatch:
     inputs:
       seed:
@@ -21,7 +22,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A called workflow gets its caller's name, so the prefix keeps each group separate.
+  group: android-screens-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

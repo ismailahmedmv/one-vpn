@@ -23,7 +23,7 @@ Licensed under a [Source-Available (All Rights Reserved)](LICENSE) license: publ
 - **Browser Extension (MV3 — Chrome, Edge, Brave, Firefox)**: Load unpacked `extensions/browser/` (validate with `python3 extensions/browser/validate_extension.py`).
 - **Screen, accessibility and random tap tests**: `cd tests/web && npm ci && npm test` for the desktop UI and browser extension. The phone and Mac ones run in GitHub Actions.
 - **Release**: GitHub → Actions → **Release**, or `./tools/release.sh testers` ([how it works](docs/releasing.md)).
-- **GitHub Actions (free standard runners only)**: `builds.yml` runs `ios.yml` and `android.yml` first, then `macos.yml`, `desktop-core.yml`, `tor-core.yml`, `browser-ext.yml` and `web-screens.yml`. Also `guardrails.yml`, the emulator tests `android-screens.yml`, `android-update.yml` and `android-kill-switch.yml`, and manual `testflight.yml` (`macos-15`, `ubuntu-latest`, `windows-latest`, all artifacts `retention-days: 7`).
+- **GitHub Actions (free standard runners only)**: `builds.yml` runs `ios.yml` and `android.yml` first, then `macos.yml`, `desktop-core.yml`, `tor-core.yml`, `browser-ext.yml` and `web-screens.yml`. Also `guardrails.yml`, the emulator tests `android-screens.yml`, `android-update.yml` and `android-kill-switch.yml`, and the manual `release-all.yml` (`macos-15`, `ubuntu-latest`, `windows-latest`, all artifacts `retention-days: 7`).
 
 ## Shared Routing Lists & Zero-Server Catalog
 
