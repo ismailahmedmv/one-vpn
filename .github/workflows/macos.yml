@@ -1,10 +1,24 @@
 name: macOS build
 
-# Uses the standard xcode-27 GitHub-hosted runner (Xcode 27+ / macOS 27 SDK, free and unlimited on public repos).
-# Runs from builds.yml on every change, or by hand.
+# Runs on one of two standard GitHub-hosted runners, free and unlimited on public repos:
+# builds.yml tests every change on an Intel Mac with Xcode 26, which usually starts hours sooner, and
+# release-all.yml tests every release on xcode-27, which has the macOS 27 SDK that releases are built with.
 on:
   workflow_dispatch:
+    inputs:
+      os:
+        description: "Mac to test on"
+        required: true
+        default: macos-26-intel
+        type: choice
+        options:
+          - macos-26-intel
+          - xcode-27
   workflow_call:
+    inputs:
+      os:
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -16,7 +30,9 @@ concurrency:
 
 jobs:
   build-and-test:
-    runs-on: xcode-27
+    runs-on: ${{ inputs.os }}
+    env:
+      MAC_TARGET: ${{ inputs.os == 'xcode-27' && 'aarch64-apple-darwin' || 'x86_64-apple-darwin' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -44,20 +60,20 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-darwin
+          targets: ${{ env.MAC_TARGET }}
 
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: core/tor
-          key: macos-arm64
+          key: macos-${{ inputs.os }}
 
       - name: Build macOS Arti Tor engine (OneVPNTor.xcframework)
         run: |
           cd core/tor
-          MACOSX_DEPLOYMENT_TARGET=14.0 cargo build --release --lib --target aarch64-apple-darwin
+          MACOSX_DEPLOYMENT_TARGET=14.0 cargo build --release --lib --target "$MAC_TARGET"
           rm -rf ../../macos/Frameworks/OneVPNTor.xcframework
           xcodebuild -create-xcframework \
-            -library target/aarch64-apple-darwin/release/libonevpn_tor.a -headers include \
+            -library "target/$MAC_TARGET/release/libonevpn_tor.a" -headers include \
             -output ../../macos/Frameworks/OneVPNTor.xcframework
           cd ../..
           python3 tools/attach_ios_engine.py --macos

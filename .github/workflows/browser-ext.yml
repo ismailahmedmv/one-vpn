@@ -5,6 +5,14 @@ name: Browser Extension build
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      version:
+        description: "Release version to stamp before building"
+        type: string
+        default: ""
+      build_number:
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -19,6 +27,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Stamp the release version
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: python3 tools/bump_version.py --version "$VERSION" --build "$BUILD_NUMBER"
 
       - name: Validate MV3 extension manifest, rulesets, and assets
         run: python3 extensions/browser/validate_extension.py

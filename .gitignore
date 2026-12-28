@@ -27,3 +27,4 @@ ios/Frameworks/*.xcframework/
 .firebaserc
 ios/OneVPN/Resources/GoogleService-Info.plist
 android/app/google-services.json
+__pycache__/

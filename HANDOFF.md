@@ -16,13 +16,13 @@ Quick orientation for any AI coding assistant or developer continuing work in th
 
 ## Mandatory Pre-Push Checks
 
-Run these before every push:
+Run this before every push. It runs the three required checks (`tools/check_guardrails.py`, `tools/build_routing_lists.py --check`, and that both desktop `index.html` files are the same) and the tests your changes need, and prints one line for each:
 
 ```bash
-python3 tools/check_guardrails.py
-python3 tools/build_routing_lists.py --check
-cmp -s desktop/ui/index.html core/go/pkg/daemon/ui/index.html
+python3 checks/before_push.py
 ```
+
+After the push, read the tests on GitHub with `python3 checks/ci_report.py --pr <number>` (or `--branch main`, `--run <id>`) instead of opening logs. It prints details only for failures. `--rerun-dropped` starts Mac jobs again that never got a machine. `checks/README.md` lists what is scripted and what is not.
 
 - `check_guardrails.py` enforces wording rules, non-GPL license compliance, no committed secrets/local paths, routing list parity, and free-tier GitHub-hosted CI runners.
 - Keep `desktop/ui/index.html` and `core/go/pkg/daemon/ui/index.html` byte-identical whenever editing Desktop UI.
@@ -43,9 +43,11 @@ cmp -s desktop/ui/index.html core/go/pkg/daemon/ui/index.html
     - **Settings → Verify Connection** trace checker (`https://1.1.1.1/cdn-cgi/trace`).
     - Default **System** appearance (`ce32dc9`).
   - Commit `01152c5` disabled **Regional Direct** bypass by default across all platforms (include in the next iOS build bump).
+- **Releases:** `.github/workflows/release-all.yml` (**Release**) or `./tools/release.sh testers` does the whole test release, and `public-release.yml` takes a tested version to the public after one yes from the owner. Read `docs/releasing.md` first. It calls the CI workflows, so a new test workflow needs a `workflow_call` trigger, its own concurrency prefix, and a job listed under `gate`.
 - **CI & On-Demand E2E Workflows:**
   - Use free GitHub-hosted runners only (`ubuntu-latest`, `windows-latest`, `macos-15`, `macos-26-intel`, `xcode-27`). Note that `xcode-27` handles one job smoothly at a time; concurrent Apple jobs can hit the 15-minute queue timeout.
   - `.github/workflows/builds.yml` runs on every pull request and push to `main`. iPhone and Android build first; Mac, Windows, Linux, Tor and the browser extension start when both have finished, even if one failed. `tools/changed_builds.py` holds the paths that decide which builds a change needs, so add new paths there and not in the called workflows.
+  - The iPhone and Mac app tests must pass on `macos-26-intel` (Xcode 26) to merge, and on `xcode-27` before every release: `release-all.yml` runs them there and stops if they don't pass. `testflight.yml` can only be started by `release-all.yml`.
   - GitHub drops a Mac job that waits too long for a machine (after 1 to 6 hours on 27 December 2026) ("not acquired by Runner"). It shows as cancelled and its run as failed: re-run it. Every push to a pull request restarts its place in the Mac queue, so push fixes together.
   - `.github/workflows/e2e-emulator.yml` (`workflow_dispatch`):
     1. `live-vpn-core-e2e` (`ubuntu-latest`): `go mod tidy && go test -tags=livevpn -v -run TestLive .` in `core/mobile`.

@@ -5,12 +5,14 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A called workflow gets its caller's name, so the prefix keeps each group separate.
+  group: guardrails-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -21,6 +23,12 @@ jobs:
 
       - name: Run repository guardrails
         run: python3 tools/check_guardrails.py
+
+      - name: Test the release tools
+        run: python3 -m unittest discover -s tools/tests -v
+
+      - name: Test the check scripts
+        run: python3 -m unittest discover -s checks/tests -v
 
       - name: Validate workflow YAML syntax
         run: |
