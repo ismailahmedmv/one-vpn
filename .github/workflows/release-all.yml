@@ -119,6 +119,11 @@ jobs:
     if: inputs.platforms == 'all' || inputs.platforms == 'android'
     uses: ./.github/workflows/android-update.yml
 
+  test-android-kill-switch:
+    needs: plan
+    if: inputs.platforms == 'all' || inputs.platforms == 'android'
+    uses: ./.github/workflows/android-kill-switch.yml
+
   test-ios:
     needs: plan
     if: inputs.platforms == 'all' || inputs.platforms == 'ios'
@@ -161,7 +166,7 @@ jobs:
 
   gate:
     name: All tests passed
-    needs: [plan, guardrails, security, tor, test-android, test-android-update, test-ios, test-macos, desktop, desktop-engine, browser]
+    needs: [plan, guardrails, security, tor, test-android, test-android-update, test-android-kill-switch, test-ios, test-macos, desktop, desktop-engine, browser]
     if: always()
     runs-on: ubuntu-latest
     steps:
