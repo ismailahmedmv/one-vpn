@@ -22,7 +22,7 @@ Licensed under a [Source-Available (All Rights Reserved)](LICENSE) license: publ
 - **Go Core & Desktop Console** (Go 1.22, zero external deps): `cd core/go && go test -race ./... && go run ./cmd/onevpn-core --ui`.
 - **Browser Extension (MV3 — Chrome, Edge, Brave, Firefox)**: Load unpacked `extensions/browser/` (validate with `python3 extensions/browser/validate_extension.py`).
 - **Screen, accessibility and random tap tests**: `cd tests/web && npm ci && npm test` for the desktop UI and browser extension. The phone and Mac ones run in GitHub Actions.
-- **GitHub Actions (free standard runners only)**: `ios.yml`, `macos.yml`, `android.yml`, `desktop-core.yml`, `browser-ext.yml`, `guardrails.yml`, `web-screens.yml`, `android-screens.yml`, `android-update.yml`, and manual `testflight.yml` (`macos-15`, `ubuntu-latest`, `windows-latest`, all artifacts `retention-days: 7`).
+- **GitHub Actions (free standard runners only)**: `builds.yml` runs `ios.yml` and `android.yml` first, then `macos.yml`, `desktop-core.yml`, `tor-core.yml`, `browser-ext.yml` and `web-screens.yml`. Also `guardrails.yml`, the emulator tests `android-screens.yml`, `android-update.yml` and `android-kill-switch.yml`, and manual `testflight.yml` (`macos-15`, `ubuntu-latest`, `windows-latest`, all artifacts `retention-days: 7`).
 
 ## Shared Routing Lists & Zero-Server Catalog
 

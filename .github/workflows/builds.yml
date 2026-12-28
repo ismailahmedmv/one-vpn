@@ -1,0 +1,102 @@
+name: Builds
+
+# Builds and tests every app on each pull request and push to main, phones first:
+# the Mac, Windows, Linux, Tor and browser jobs start once the iPhone and Android builds have
+# finished. GitHub has few Mac machines, and a job here waits without holding one.
+# A failed phone build does not skip the others. They still run, and this run ends red.
+# tools/changed_builds.py decides which builds a change needs. A build it leaves out shows as skipped.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Find what changed
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      ios: ${{ steps.find.outputs.ios }}
+      android: ${{ steps.find.outputs.android }}
+      macos: ${{ steps.find.outputs.macos }}
+      desktop: ${{ steps.find.outputs.desktop }}
+      tor: ${{ steps.find.outputs.tor }}
+      browser: ${{ steps.find.outputs.browser }}
+      web: ${{ steps.find.outputs.web }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Test the script that picks the builds
+        run: python3 -m unittest discover -s tools/tests -p "test_changed_builds.py" -v
+
+      # A pull request is compared with main. A push to main is compared with the last commit whose
+      # builds all passed, because a newer push cancels the run of the one before it.
+      - name: Pick the builds
+        id: find
+        shell: bash # stops if the script fails, so no build is left out unseen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            base=$(git rev-parse HEAD^1)
+          else
+            base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/builds.yml/runs?branch=main&event=push&status=success&per_page=1" \
+              --jq '.workflow_runs[0].head_sha // ""' || true)
+          fi
+          python3 tools/changed_builds.py "$base" | tee -a "$GITHUB_OUTPUT"
+
+  ios:
+    name: iPhone
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    uses: ./.github/workflows/ios.yml
+
+  android:
+    name: Android
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    uses: ./.github/workflows/android.yml
+
+  # "!cancelled()" lets these run after a phone build that failed or was not needed.
+  macos:
+    name: Mac
+    needs: [changes, ios, android]
+    if: ${{ !cancelled() && needs.changes.outputs.macos == 'true' }}
+    uses: ./.github/workflows/macos.yml
+
+  desktop:
+    name: Desktop
+    needs: [changes, ios, android]
+    if: ${{ !cancelled() && needs.changes.outputs.desktop == 'true' }}
+    uses: ./.github/workflows/desktop-core.yml
+
+  tor:
+    name: Tor
+    needs: [changes, ios, android]
+    if: ${{ !cancelled() && needs.changes.outputs.tor == 'true' }}
+    uses: ./.github/workflows/tor-core.yml
+
+  browser:
+    name: Browser extension
+    needs: [changes, ios, android]
+    if: ${{ !cancelled() && needs.changes.outputs.browser == 'true' }}
+    uses: ./.github/workflows/browser-ext.yml
+
+  web:
+    name: Desktop and extension screens
+    needs: [changes, ios, android]
+    if: ${{ !cancelled() && needs.changes.outputs.web == 'true' }}
+    uses: ./.github/workflows/web-screens.yml

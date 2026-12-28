@@ -42,7 +42,9 @@ cmp -s desktop/ui/index.html core/go/pkg/daemon/ui/index.html
     - Default **System** appearance (`ce32dc9`).
   - Commit `01152c5` disabled **Regional Direct** bypass by default across all platforms (include in the next iOS build bump).
 - **CI & On-Demand E2E Workflows:**
-  - Use free GitHub-hosted runners only (`ubuntu-latest`, `windows-latest`, `macos-15`, `xcode-27`). Note that `xcode-27` handles one job smoothly at a time; concurrent Apple jobs can hit the 15-minute queue timeout.
+  - Use free GitHub-hosted runners only (`ubuntu-latest`, `windows-latest`, `macos-15`, `macos-26-intel`, `xcode-27`). Note that `xcode-27` handles one job smoothly at a time; concurrent Apple jobs can hit the 15-minute queue timeout.
+  - `.github/workflows/builds.yml` runs on every pull request and push to `main`. iPhone and Android build first; Mac, Windows, Linux, Tor and the browser extension start when both have finished, even if one failed. `tools/changed_builds.py` holds the paths that decide which builds a change needs, so add new paths there and not in the called workflows.
+  - GitHub drops a Mac job that waits too long for a machine (after 1 to 6 hours on 27 December 2026) ("not acquired by Runner"). It shows as cancelled and its run as failed: re-run it. Every push to a pull request restarts its place in the Mac queue, so push fixes together.
   - `.github/workflows/e2e-emulator.yml` (`workflow_dispatch`):
     1. `live-vpn-core-e2e` (`ubuntu-latest`): `go mod tidy && go test -tags=livevpn -v -run TestLive .` in `core/mobile`.
     2. `android-emulator-e2e` (`ubuntu-latest`, KVM): builds `onevpn-core.aar` + debug APK, boots Android 14 (`pixel_6`), checks launch & 4-state switch labels (`Off`, `DNS`, `Speed`, `Mask`), uploads screenshot artifact.
@@ -55,7 +57,7 @@ cmp -s desktop/ui/index.html core/go/pkg/daemon/ui/index.html
   - `.github/workflows/android-update.yml` installs v1.0.9 and v1.2.0 on an emulator and updates them to the current commit. Add each new release to `OLD_VERSIONS`.
   - When you rename or restructure a saved key, migrate the old one and add a fixture. Never edit an existing fixture to make a test pass.
 - **Screen tests (every screen in light and dark, accessibility, random taps):**
-  - Desktop UI and browser extension: `cd tests/web && npm ci && npm test` (Chromium), run by `web-screens.yml`.
+  - Desktop UI and browser extension: `cd tests/web && npm ci && npm test` (Chromium), run by `web-screens.yml` from `builds.yml`.
   - Android: `ScreenTest.kt` and `tools/e2e_android_screens.sh`, run on an emulator by `android-screens.yml`.
   - iOS: `ios/OneVPNUITests/ScreenTests.swift`, run by `ios.yml`. macOS: `macos/OneVPNMacUITests/`, run by `macos.yml`.
   - A failed random tap run prints its `SEED`; set it to repeat the same taps. Each job uploads its screenshots.

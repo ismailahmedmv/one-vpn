@@ -4,18 +4,9 @@ name: Desktop and extension screen tests
 # accessibility and layout, and taps at random. No tunnel engine is installed and
 # only this computer can be reached, so nothing registers with Cloudflare.
 # Uses the standard ubuntu-latest GitHub-hosted runner (free on public repos).
+# Runs from builds.yml on every change, or by hand.
 on:
-  push:
-    branches: [main]
-    paths: &paths
-      - "core/go/**"
-      - "desktop/ui/**"
-      - "extensions/browser/**"
-      - "tests/web/**"
-      - ".github/workflows/web-screens.yml"
-  pull_request:
-    branches: [main]
-    paths: *paths
+  workflow_call:
   workflow_dispatch:
     inputs:
       seed:
@@ -26,7 +17,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A called workflow gets its caller's name, so the prefix keeps each group separate.
+  group: web-screens-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
