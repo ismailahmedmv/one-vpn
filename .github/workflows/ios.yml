@@ -78,9 +78,18 @@ jobs:
       - name: Validate shared routing lists
         run: python3 tools/build_routing_lists.py
 
+      # Homebrew builds XcodeGen from source on Intel, which takes about 9 minutes, so keep the result.
+      # Raise the number in the key to get a newer version.
+      - uses: actions/cache@v4
+        if: inputs.os == 'macos-26-intel'
+        with:
+          path: /usr/local/Cellar/xcodegen
+          key: xcodegen-1-${{ inputs.os }}
+
       - name: Generate Xcode project
         working-directory: ios
         run: |
+          for bin in /usr/local/Cellar/xcodegen/*/bin; do PATH="$bin:$PATH"; done
           command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen generate
 
