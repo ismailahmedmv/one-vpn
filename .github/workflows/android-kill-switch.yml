@@ -14,12 +14,14 @@ on:
       - "tools/e2e_android_kill_switch.sh"
       - ".github/workflows/android-kill-switch.yml"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A called workflow gets its caller's name, so the prefix keeps each group separate.
+  group: android-kill-switch-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

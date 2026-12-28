@@ -1,53 +1,90 @@
 # Releasing One VPN
 
-Both iOS (TestFlight) and Android (GitHub Releases with signed APK + Play-ready AAB) build and sign on standard free GitHub Actions runners (`macos-26` and `ubuntu-latest`).
+One button takes a release from a version number to the testers. Everything runs on GitHub's free machines.
 
-## Quick Commands
+- **Button:** GitHub → Actions → **Release** → **Run workflow**. Choose **Release to testers**. Leave the version empty for the next small update.
+- **Command:** `./tools/release.sh testers` (or `./tools/release.sh testers 1.3.0`).
+
+**Rehearsal** is the default choice on the button and `./tools/release.sh rehearse` on the command line. It runs the same tests and builds, but signs, uploads and changes nothing. It also works on a branch: `./tools/release.sh rehearse --branch my-branch`.
+
+## What Happens
+
+1. The version and build number are chosen. The build number is always one above the highest used on any platform.
+2. Every platform is tested, and the security scan runs. If anything fails, nothing is released.
+3. The new version is committed to `main` as `Release vX.Y.Z (build N)`.
+4. iPhone and iPad go to TestFlight, and so does the Mac app once it is set up (below). Android goes to Google Play Internal testing.
+5. The Android, Windows, Linux and browser files go into a **draft** GitHub Release, which only maintainers can see.
+
+If a step fails for a passing reason, or a Mac test never gets a machine because GitHub is busy, use **Re-run failed jobs** on the same run. If the problem is in the code, fix it and start a new release.
+
+`--only ios`, `--only mac`, `--only android` and `--only desktop` limit a release to some platforms. `desktop` means Windows, Linux and the browser extension.
+
+## Public Release
+
+Once the testers are happy with a version, start **Public release** in GitHub Actions, or run:
 
 ```bash
-# Check recent iOS/Android release runs and published GitHub Releases
-./tools/release.sh status
-
-# Ship a new version across iOS + Android (bumps all targets, commits, pushes, dispatches CI)
-./tools/release.sh all --bump 1.0.1 --watch
-
-# Ship only iOS TestFlight
-./tools/release.sh ios --bump 1.0.1 --watch
-
-# Ship only Android (signed APK + AAB + SHA256SUMS.txt on GitHub Releases)
-./tools/release.sh android --tag v1.0.1-beta.1 --bump 1.0.1 --watch
-
-# Preview a version bump without editing files
-python3 tools/bump_version.py --version 1.0.1 --dry-run
+./tools/release.sh public 1.3.0 --notes "What is new, in the users' words"
 ```
 
-## What `tools/bump_version.py` Updates
+1. It checks the version, the draft downloads and their checksums, and shows what will happen.
+2. GitHub asks the owner for **one yes**. Nothing has changed until then.
+3. After the yes, every chosen store is checked first. Then the build the testers have goes to App Store review and to Google Play, and the downloads become public. Once Apple and Google approve, it goes live by itself.
 
-| Target | File | Fields |
-|---|---|---|
-| iOS | `ios/project.yml` | `MARKETING_VERSION`, `CURRENT_PROJECT_VERSION` |
-| Android | `android/app/build.gradle.kts` | `versionName`, `versionCode` |
-| macOS | `macos/OneVPNMac.xcodeproj/project.pbxproj` | `MARKETING_VERSION`, `CURRENT_PROJECT_VERSION` |
-| Browser Extension | `extensions/browser/manifest.json` | `version` |
+`--only app-store`, `--only google-play` and `--only downloads` limit it. Running it again is safe: a version that was already sent is left alone.
 
-When `--build` is omitted, the build number automatically increments `android/app/build.gradle.kts`'s `versionCode` by `1`.
+## Set Up Once
 
-## Required GitHub Actions Secrets
+Only the owner can do these, because they need the owner's accounts, keys or legal answers.
 
-Configure these under **Settings → Secrets and variables → Actions**:
+| Step | Needed for |
+|---|---|
+| Settings → Environments → `testflight`: remove the required reviewer | iPhone and Mac test releases that run without a person |
+| Confirm Apple's encryption answer. The iPhone app now says "no", and the Mac app says nothing, so Apple asks again for each Mac build | Mac test releases without a person, and public Apple releases |
+| App Store Connect: add an app with the bundle ID `app.onevpn.mac`, then set the repository variable `MAC_TESTFLIGHT` to `true` | Mac test releases |
+| Settings → Environments: add `public-release`, for `main` only, with yourself as required reviewer. Leave "Prevent self-review" off | Every public release. The workflow refuses to run without it |
+| Add the secrets `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` to `public-release` | App Store |
+| Google: a service account that may release to production, trusted for this repository, `main` and the environment `public-release`. Put its names in the variables `PLAY_IDENTITY_PROVIDER` and `PLAY_SERVICE_ACCOUNT` of `public-release` | Google Play |
+| Store pages, screenshots, privacy answers, and Google's VPN declaration with its videos | The first public release in each store |
+| Organization accounts. [Apple](https://developer.apple.com/app-store/review/guidelines/#5.4) and [Google](https://support.google.com/googleplay/android-developer/answer/10788890) only accept VPN apps from developers registered as an organization. Apple also asks for a VPN licence in places that require one | Public releases |
 
-| Platform | Secret Name | Purpose |
-|---|---|---|
-| iOS | `APPLE_TEAM_ID` | Apple Developer Team ID |
-| iOS | `APP_STORE_CONNECT_KEY_ID` | App Store Connect API Key ID (Admin role for cloud-managed signing) |
-| iOS | `APP_STORE_CONNECT_ISSUER_ID` | App Store Connect Issuer ID |
-| iOS | `APP_STORE_CONNECT_PRIVATE_KEY` | Contents of `AuthKey_<KEY_ID>.p8` |
-| Android | `ANDROID_KEYSTORE_BASE64` | Base64-encoded PKCS12/JKS release keystore |
-| Android | `ANDROID_KEYSTORE_PASSWORD` | Keystore password |
-| Android | `ANDROID_KEY_ALIAS` | Key alias inside the keystore |
-| Android | `ANDROID_KEY_PASSWORD` | Key password |
+The production account for Google Play is separate on purpose: the one that uploads test builds may only release to testers.
 
-Optional iOS secrets (`BUILD_CERTIFICATE_BASE64`, `P12_PASSWORD`) are only needed if you switch away from Apple Cloud-Managed Distribution signing.
+## What Always Needs the Owner
+
+- The yes for a public release.
+- New store terms, legal forms, keys and passwords.
+
+## Not Covered
+
+- **Browser stores:** the extension zip is in the GitHub Release. Uploading it to the Chrome, Edge and Firefox stores is not automated.
+- **Windows and Linux files are not code-signed**, so Windows can show a warning when they are opened.
+- **Mac app outside TestFlight and the App Store**, such as a direct download.
+
+## Google Play Upload
+
+The release starts `.github/workflows/play-testing.yml` on `main` and waits for it. That workflow makes its own build, uploads it to Internal testing only, and numbers it by itself (100 plus its run number), so the build number on Google Play differs from the one in the release. Google trusts it without a stored key.
+
+## Files That Carry the Version
+
+`tools/bump_version.py` updates all of them (preview with `--dry-run`):
+
+| Target | File |
+|---|---|
+| iOS | `ios/project.yml` |
+| Android | `android/app/build.gradle.kts` |
+| macOS | `macos/project.yml`, `macos/OneVPNMac.xcodeproj/project.pbxproj` |
+| Windows and Linux | `core/go/pkg/daemon/daemon.go` |
+| Browser extension | `extensions/browser/manifest.json` |
+
+## Secrets
+
+Only the owner adds these. They are never written to a file in Git or shown in a log.
+
+| Where | Names |
+|---|---|
+| Environment `testflight` | `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` |
+| Repository | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` |
 
 ## Android Signing Key Backup
 
