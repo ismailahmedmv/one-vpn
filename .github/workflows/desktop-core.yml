@@ -26,12 +26,14 @@ jobs:
             goarch: amd64
             ext: ""
             test_flags: "-race"
+            cgo: "1"
             artifact: onevpn-core-linux
           - os: windows-latest
             goos: windows
             goarch: amd64
             ext: ".exe"
             test_flags: ""
+            cgo: "1"
             artifact: onevpn-core-windows
           # GitHub hands out Intel Macs sooner. The tests run on Intel, and both Mac programs are built here.
           - os: macos-26-intel
@@ -39,6 +41,8 @@ jobs:
             goarch: amd64
             ext: ""
             test_flags: "-race"
+            # Like the released programs. With cgo, Go 1.22 makes tests that macOS 26 refuses to start.
+            cgo: "0"
             artifact: onevpn-core-macos
     defaults:
       run:
@@ -53,6 +57,8 @@ jobs:
           cache: false
 
       - name: Run Go unit tests
+        env:
+          CGO_ENABLED: ${{ matrix.cgo }}
         run: go test ${{ matrix.test_flags }} -v ./...
 
       - name: Build onevpn-core release binaries
