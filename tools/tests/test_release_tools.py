@@ -139,6 +139,31 @@ class PackageReleaseTest(unittest.TestCase):
         )
 
 
+class AppleTestMachineTest(unittest.TestCase):
+    """Changes are tested on Intel Macs, but no release goes out without the Xcode 27 tests."""
+
+    def machine(self, workflow, called):
+        text = (ROOT / ".github/workflows" / workflow).read_text()
+        after = text.split(f"uses: ./.github/workflows/{called}\n    with:\n      os: ")
+        self.assertEqual(len(after), 2, f"{workflow} should call {called} once")
+        return after[1].split("\n")[0]
+
+    def test_releases_need_xcode_27(self):
+        for called in ("ios.yml", "macos.yml"):
+            self.assertEqual(self.machine("release-all.yml", called), "xcode-27")
+            self.assertEqual(self.machine("builds.yml", called), "macos-26-intel")
+
+    def test_the_gate_waits_for_both_apps(self):
+        text = (ROOT / ".github/workflows/release-all.yml").read_text()
+        gate = text.split("\n  gate:\n")[1].split("needs: [")[1].split("]")[0].split(", ")
+        self.assertIn("test-ios", gate)
+        self.assertIn("test-macos", gate)
+
+    def test_uploads_only_start_from_the_release(self):
+        for name in ("testflight.yml", "testflight-mac.yml"):
+            self.assertNotIn("workflow_dispatch:", (ROOT / ".github/workflows" / name).read_text())
+
+
 class GateTest(unittest.TestCase):
     """Runs the gate's own script from release-all.yml."""
 

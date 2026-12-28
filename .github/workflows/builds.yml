@@ -4,6 +4,7 @@ name: Builds
 # the Mac, Windows, Linux, Tor and browser jobs start once the iPhone and Android builds have
 # finished. GitHub has few Mac machines, and a job here waits without holding one.
 # A failed phone build does not skip the others. They still run, and this run ends red.
+# The iPhone and Mac apps are tested on Intel Macs here. release-all.yml tests them with Xcode 27.
 # tools/changed_builds.py decides which builds a change needs. A build it leaves out shows as skipped.
 on:
   push:
@@ -62,6 +63,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     uses: ./.github/workflows/ios.yml
+    with:
+      os: macos-26-intel
 
   android:
     name: Android
@@ -75,6 +78,8 @@ jobs:
     needs: [changes, ios, android]
     if: ${{ !cancelled() && needs.changes.outputs.macos == 'true' }}
     uses: ./.github/workflows/macos.yml
+    with:
+      os: macos-26-intel
 
   desktop:
     name: Desktop
