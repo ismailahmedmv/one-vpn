@@ -213,6 +213,10 @@ class OneVpnService : VpnService() {
                     !useWireGuardByo &&
                     (stop != MasterStop.DNS_ONLY) &&
                     UsqueMasqueTunnelAdapter.isAvailable()
+                if (stop != MasterStop.DNS_ONLY && !useTorExit && !useWireGuardByo && !useUsqueMasque) {
+                    // Only DNS would be protected, but the app would say that everything is.
+                    throw IllegalStateException("This version of One VPN is missing its VPN engine. Update the app, or use Safe DNS.")
+                }
                 val usqueConfigPath = File(filesDir, "usque-config.json").absolutePath
 
                 val wgInfo = if (useWireGuardByo) {
