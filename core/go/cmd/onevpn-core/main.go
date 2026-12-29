@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"net/netip"
@@ -16,6 +17,7 @@ import (
 	"github.com/ismailahmedmv/one-vpn/core/go/pkg/config"
 	"github.com/ismailahmedmv/one-vpn/core/go/pkg/daemon"
 	"github.com/ismailahmedmv/one-vpn/core/go/pkg/engines"
+	"github.com/ismailahmedmv/one-vpn/core/go/pkg/failover"
 )
 
 func main() {
@@ -28,6 +30,7 @@ func main() {
 		proxyAddr   = flag.String("proxy-addr", daemon.DefaultProxyAddr, "Loopback HTTP CONNECT and SOCKS5 proxy listen address")
 		controlAddr = flag.String("control-addr", daemon.DefaultControlAddr, "Loopback control HTTP API listen address")
 		stateDir    = flag.String("state-dir", "", "Folder for saved settings and profiles (default: onevpn in the user's configuration folder)")
+		acceptTerms = flag.Bool("accept-cloudflare-terms", false, "You have read and accept "+daemon.CloudflareTermsURL+" (needed once for Cloudflare routes; the desktop console asks too)")
 		showVersion = flag.Bool("version", false, "Print version information and exit")
 	)
 	flag.Parse()
@@ -58,6 +61,8 @@ func main() {
 		UIDir:       *uiDir,
 		Registry:    registry,
 		StateDir:    *stateDir,
+
+		AcceptCloudflareTerms: *acceptTerms,
 		// Set before the proxy listens, so nothing goes out directly while connecting.
 		RequireTunnel: initialMode == config.ModeSpeed || initialMode == config.ModeMask,
 	})
@@ -82,6 +87,9 @@ func main() {
 		if _, err := d.SetMode(ctx, initialMode); err != nil {
 			activeMode = config.ModeOff
 			fmt.Fprintf(os.Stderr, "onevpn-core: could not start %s mode: %v\n", initialMode, err)
+			if errors.Is(err, failover.ErrCloudflareTermsRequired) {
+				fmt.Fprintf(os.Stderr, "onevpn-core: read %s, then accept in the desktop console (--ui) or start with --accept-cloudflare-terms\n", daemon.CloudflareTermsURL)
+			}
 			fmt.Fprintln(os.Stderr, "onevpn-core: not connected; proxy traffic is blocked until you select Off or DNS Only")
 		}
 	}

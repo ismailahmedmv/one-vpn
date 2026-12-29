@@ -16,11 +16,18 @@ final class MacScreenTests: XCTestCase {
 
     func testEveryScreenInLightAndDark() {
         for theme in ["light", "dark"] {
-            launch(["-appTheme", theme, "-faceIDLock", "NO"])
+            launch(["-appTheme", theme, "-faceIDLock", "NO", "-acceptedCloudflareTerms", "none"])
             XCTAssertTrue(app.buttons["mac_stop_off"].waitForExistence(timeout: 15))
             check("\(theme)-home")
             for stop in ["dns", "speed", "mask", "off"] {
                 app.buttons["mac_stop_\(stop)"].click()
+                if stop == "speed" {
+                    // The first mode that uses Cloudflare's network.
+                    let agree = app.buttons["cloudflare_terms_agree"].firstMatch
+                    XCTAssertTrue(agree.waitForExistence(timeout: 10))
+                    check("\(theme)-terms")
+                    agree.click()
+                }
                 XCTAssertTrue(app.buttons["mac_stop_\(stop)"].wait(for: \.isSelected, toEqual: true, timeout: 5))
             }
 

@@ -116,6 +116,7 @@ const contrastProblems = (page) => withWholePage(page, () => measureContrast(pag
 async function measureContrast(page) {
   const texts = await page.evaluate(() => {
     const found = [];
+    const modal = document.querySelector("dialog:modal");
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const add = (el, rects, text) => {
       const style = getComputedStyle(el);
@@ -134,6 +135,7 @@ async function measureContrast(page) {
       const node = walker.currentNode;
       const el = node.parentElement;
       if (!node.data.trim() || el.closest("script, style, option, [disabled]")) continue;
+      if (modal && !modal.contains(el)) continue; // the page behind is dimmed and can't be used
       const range = document.createRange();
       range.selectNodeContents(node);
       add(el, [...range.getClientRects()], node.data.trim().slice(0, 60));

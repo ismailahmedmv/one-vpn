@@ -268,6 +268,7 @@ final class RoutingAndCatalogTests: XCTestCase {
 
         let store = VPNStore(settings: AppSettings(defaults: freshDefaults()), catalog: catalog, routingRules: RoutingRules())
         XCTAssertEqual(store.currentStop, .off)
+        store.settings.acceptedCloudflareTerms = CloudflareTerms.version
         store.selectMasterStop(.dnsOnly)
         XCTAssertEqual(store.settings.tunnelMode, .dnsOnly)
         store.selectMasterStop(.fullMask)
@@ -313,12 +314,51 @@ final class RoutingAndCatalogTests: XCTestCase {
             catalog: ServerCatalog(),
             routingRules: RoutingRules()
         )
+        store.settings.acceptedCloudflareTerms = CloudflareTerms.version
         for stop in [VPNStore.MasterStop.dnsOnly, .fullSpeed, .fullMask] {
             store.selectMasterStop(stop)
             store.selectMasterStop(.off)
             XCTAssertEqual(store.currentStop, .off)
             XCTAssertEqual(store.lastChosenStop, stop)
         }
+    }
+
+    func testCloudflareTermsAreAcceptedBeforeConnecting() async {
+        let defaults = freshDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let store = VPNStore(settings: settings, catalog: ServerCatalog(), routingRules: RoutingRules())
+        store.selectMasterStop(.dnsOnly)
+        // The simulator's stand-in connection starts on the next turn of the main actor.
+        try? await Task.sleep(for: .milliseconds(50))
+        XCTAssertFalse(store.isAskingForCloudflareTerms)
+
+        store.selectMasterStop(.fullSpeed)
+        XCTAssertTrue(store.isAskingForCloudflareTerms)
+        XCTAssertEqual(store.currentStop, .dnsOnly, "The current connection stays until the user accepts")
+
+        store.declineCloudflareTerms()
+        XCTAssertFalse(store.isAskingForCloudflareTerms)
+        XCTAssertFalse(settings.hasAcceptedCloudflareTerms)
+        XCTAssertEqual(store.currentStop, .dnsOnly)
+
+        // Tor does not register with Cloudflare.
+        store.selectMasterStop(.fullMask)
+        XCTAssertFalse(store.isAskingForCloudflareTerms)
+        XCTAssertEqual(settings.routingProfile, .fullMask)
+
+        store.selectMasterStop(.fullSpeed)
+        store.acceptCloudflareTerms()
+        XCTAssertEqual(settings.routingProfile, .fullSpeed)
+        XCTAssertFalse(store.isAskingForCloudflareTerms)
+        XCTAssertTrue(AppSettings(defaults: defaults).hasAcceptedCloudflareTerms)
+
+        settings.acceptedCloudflareTerms = "2000-01-01"
+        store.selectMasterStop(.off)
+        store.selectMasterStop(.fullSpeed)
+        XCTAssertTrue(store.isAskingForCloudflareTerms, "Newer terms need a new answer")
+        XCTAssertEqual(store.currentStop, .off)
+        store.selectMasterStop(.off)
+        XCTAssertFalse(store.isAskingForCloudflareTerms)
     }
 
     func testLocalFallbackAdapterDoesNotBlackholeTraffic() throws {

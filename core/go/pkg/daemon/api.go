@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/ismailahmedmv/one-vpn/core/go/pkg/config"
+	"github.com/ismailahmedmv/one-vpn/core/go/pkg/failover"
 )
 
 const maxRequestBodyBytes = 128 * 1024
@@ -42,6 +43,10 @@ type SettingsPatch struct {
 type modeRequest struct {
 	Mode     string `json:"mode"`
 	ServerID string `json:"serverId,omitempty"`
+}
+
+type termsRequest struct {
+	Accepted string `json:"accepted"`
 }
 
 type importRequest struct {
@@ -106,6 +111,13 @@ func (d *Daemon) Handler() http.Handler {
 			}
 			d.handlePostImport(w, r)
 
+		case "/api/cloudflare-terms":
+			if r.Method != http.MethodPost {
+				writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+				return
+			}
+			d.handlePostTerms(w, r)
+
 		case "/", "/index.html":
 			if !d.opts.ServeUI {
 				writeJSONError(w, http.StatusNotFound, "desktop UI disabled (start with --ui)")
@@ -126,24 +138,24 @@ func (d *Daemon) Handler() http.Handler {
 func (d *Daemon) handlePostMode(w http.ResponseWriter, r *http.Request) {
 	var req modeRequest
 	if err := decodeJSONBody(w, r, &req); err != nil {
-		writeJSONError(w, http.StatusBadRequest, err.Error())
+		writeError(w, http.StatusBadRequest, err)
 		return
 	}
 	if req.ServerID != "" {
 		sid := req.ServerID
 		if _, err := d.UpdateSettings(r.Context(), SettingsPatch{ServerID: &sid}); err != nil {
-			writeJSONError(w, http.StatusBadRequest, err.Error())
+			writeError(w, http.StatusBadRequest, err)
 			return
 		}
 	}
 	parsed, err := config.ParseMasterMode(req.Mode)
 	if err != nil {
-		writeJSONError(w, http.StatusBadRequest, err.Error())
+		writeError(w, http.StatusBadRequest, err)
 		return
 	}
 	status, err := d.SetMode(r.Context(), parsed)
 	if err != nil {
-		writeJSONError(w, http.StatusInternalServerError, err.Error())
+		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, status)
@@ -152,15 +164,28 @@ func (d *Daemon) handlePostMode(w http.ResponseWriter, r *http.Request) {
 func (d *Daemon) handlePostSettings(w http.ResponseWriter, r *http.Request) {
 	var patch SettingsPatch
 	if err := decodeJSONBody(w, r, &patch); err != nil {
-		writeJSONError(w, http.StatusBadRequest, err.Error())
+		writeError(w, http.StatusBadRequest, err)
 		return
 	}
 	status, err := d.UpdateSettings(r.Context(), patch)
 	if err != nil {
-		writeJSONError(w, http.StatusBadRequest, err.Error())
+		writeError(w, http.StatusBadRequest, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, status)
+}
+
+func (d *Daemon) handlePostTerms(w http.ResponseWriter, r *http.Request) {
+	var req termsRequest
+	if err := decodeJSONBody(w, r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := d.AcceptCloudflareTerms(req.Accepted); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, d.Status())
 }
 
 func (d *Daemon) handlePostImport(w http.ResponseWriter, r *http.Request) {
@@ -186,7 +211,7 @@ func (d *Daemon) handlePostImport(w http.ResponseWriter, r *http.Request) {
 
 	prof, status, err := d.ImportProfile(rawConfig)
 	if err != nil {
-		writeJSONError(w, http.StatusBadRequest, err.Error())
+		writeError(w, http.StatusBadRequest, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -288,6 +313,17 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(payload)
+}
+
+// termsRequiredCode tells the console to show Cloudflare's terms.
+const termsRequiredCode = "cloudflare-terms"
+
+func writeError(w http.ResponseWriter, status int, err error) {
+	if errors.Is(err, failover.ErrCloudflareTermsRequired) {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "code": termsRequiredCode})
+		return
+	}
+	writeJSONError(w, status, err.Error())
 }
 
 func writeJSONError(w http.ResponseWriter, status int, message string) {

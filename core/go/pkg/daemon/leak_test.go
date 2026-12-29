@@ -20,7 +20,10 @@ import (
 	"github.com/ismailahmedmv/one-vpn/core/go/pkg/engines"
 )
 
-const helperEngineEnv = "ONEVPN_TEST_HELPER_ENGINE"
+const (
+	helperEngineEnv        = "ONEVPN_TEST_HELPER_ENGINE"
+	helperRegisterFailsEnv = "ONEVPN_TEST_HELPER_REGISTER_FAILS"
+)
 
 // TestMain lets the test binary double as a tunnel engine, so these tests run
 // the real ProcessAdapter against a real process on every platform.
@@ -36,6 +39,9 @@ func TestMain(m *testing.M) {
 // It answers "via-tunnel <pid> <target>", then echoes. A target that receives a
 // connection was therefore reached outside the tunnel.
 func runHelperEngine(args []string) {
+	if len(args) > 0 && args[0] == "register" {
+		os.Exit(runHelperRegister(args))
+	}
 	port := ""
 	for i, a := range args {
 		if a == "-p" && i+1 < len(args) {
@@ -90,7 +96,42 @@ func runHelperEngine(args []string) {
 	}
 }
 
+// runHelperRegister behaves like "usque register", without contacting Cloudflare.
+func runHelperRegister(args []string) int {
+	if os.Getenv(helperRegisterFailsEnv) == "1" {
+		fmt.Fprintln(os.Stderr, "Failed to register: made-up reason")
+		return 1
+	}
+	accepted, path := false, ""
+	for i, a := range args {
+		if a == "--accept-tos" {
+			accepted = true
+		}
+		if a == "-c" && i+1 < len(args) {
+			path = args[i+1]
+		}
+	}
+	if !accepted {
+		return 1
+	}
+	saved := `{"private_key":"` + testSecret + `","endpoint_pub_key":"made-up","ipv4":"172.16.0.2"}`
+	if os.WriteFile(path, []byte(saved), 0o600) != nil {
+		return 1
+	}
+	return 0
+}
+
 func newHelperEngineDaemon(t *testing.T, killSwitch bool) *Daemon {
+	t.Helper()
+	d := newUnregisteredEngineDaemon(t, killSwitch)
+	if err := d.AcceptCloudflareTerms(CloudflareTermsVersion); err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+// newUnregisteredEngineDaemon is a fresh install: no registration and no accepted terms.
+func newUnregisteredEngineDaemon(t *testing.T, killSwitch bool) *Daemon {
 	t.Helper()
 	t.Setenv(helperEngineEnv, "1")
 	exe, err := os.Executable()
@@ -106,6 +147,7 @@ func newHelperEngineDaemon(t *testing.T, killSwitch bool) *Daemon {
 		t.Fatal(err)
 	}
 	d := newDaemonWithAdapter(t, adapter, killSwitch)
+	d.opts.StateDir = t.TempDir()
 	startTestDaemon(t, d)
 	return d
 }

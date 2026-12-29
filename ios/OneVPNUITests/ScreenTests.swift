@@ -74,7 +74,7 @@ final class ScreenTests: XCTestCase {
     private func launch(_ look: String, _ arguments: [String]) {
         self.look = look
         app = XCUIApplication()
-        app.launchArguments = ["-hasSeenTrustCard", "YES", "-faceIDLock", "NO"] + arguments
+        app.launchArguments = ["-hasSeenTrustCard", "YES", "-faceIDLock", "NO", "-acceptedCloudflareTerms", "none"] + arguments
         app.launch()
         XCTAssertTrue(app.buttons["stop_off"].waitForExistence(timeout: 10))
     }
@@ -84,6 +84,15 @@ final class ScreenTests: XCTestCase {
         scrollToTop()
         for stop in ["dns", "speed", "mask"] {
             app.buttons["stop_\(stop)"].tap()
+            if stop == "speed" {
+                // The first mode that uses Cloudflare's network.
+                let agree = app.buttons["cloudflare_terms_agree"]
+                XCTAssertTrue(agree.waitForExistence(timeout: 10))
+                sleep(1)
+                check("terms")
+                scrollTo(agree).tap()
+                XCTAssertTrue(agree.waitForNonExistence(timeout: 10))
+            }
             XCTAssertTrue(app.buttons["stop_\(stop)"].wait(for: \.isSelected, toEqual: true, timeout: 20))
             sleep(3)
             check("home-\(stop)")
@@ -231,7 +240,8 @@ final class TapTests: XCTestCase {
         print("Random taps: SEED=\(seed)")
         var random = SeededRandom(state: seed)
         let app = XCUIApplication()
-        app.launchArguments = ["-hasSeenTrustCard", "YES", "-faceIDLock", "NO"]
+        // Accepted (the date is CloudflareTerms.version), because the terms have links that leave the app.
+        app.launchArguments = ["-hasSeenTrustCard", "YES", "-faceIDLock", "NO", "-acceptedCloudflareTerms", "2024-10-18"]
         app.launch()
 
         for step in 1...150 {

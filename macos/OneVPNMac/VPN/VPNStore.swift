@@ -13,6 +13,9 @@ final class VPNStore {
     let useSystemTunnel: Bool
 
     private(set) var state: ConnectionState = .disconnected
+    /// True while the app must show Cloudflare's terms before it can connect.
+    private(set) var isAskingForCloudflareTerms = false
+    @ObservationIgnored private var stopWaitingForTerms: MasterStop?
     @ObservationIgnored private var connectTask: Task<Void, Never>?
     @ObservationIgnored private var settingsChangeTask: Task<Void, Never>?
     private var switchGeneration: Int = 0
@@ -170,6 +173,9 @@ final class VPNStore {
     }
 
     func selectMasterStop(_ stop: MasterStop) {
+        let mode = settings.tunnelMode
+        let profile = settings.routingProfile
+        let route = settings.selectedRouteId
         switch stop {
         case .off:
             disconnect()
@@ -191,6 +197,40 @@ final class VPNStore {
             }
             connect()
         }
+        if isAskingForCloudflareTerms {
+            // Nothing has changed until the user accepts.
+            settings.tunnelMode = mode
+            settings.routingProfile = profile
+            settings.selectedRouteId = route
+            stopWaitingForTerms = stop
+        }
+    }
+
+    /// Only Cloudflare's own network needs its terms: not Safe DNS, Tor or imported profiles.
+    var needsCloudflareTerms: Bool {
+        guard settings.tunnelMode == .fullTunnel, !settings.hasAcceptedCloudflareTerms else { return false }
+        let customProfile = settings.customProfiles.first { $0.id == settings.selectedRouteId }
+        return customProfile == nil && !Self.shouldUseTorEngine(
+            selectedNode: catalog.route(withID: settings.selectedRouteId),
+            customProfile: nil,
+            routingProfile: settings.routingProfile
+        )
+    }
+
+    func acceptCloudflareTerms() {
+        settings.acceptedCloudflareTerms = CloudflareTerms.version
+        isAskingForCloudflareTerms = false
+        if let stop = stopWaitingForTerms {
+            stopWaitingForTerms = nil
+            selectMasterStop(stop)
+        } else {
+            connect()
+        }
+    }
+
+    func declineCloudflareTerms() {
+        isAskingForCloudflareTerms = false
+        stopWaitingForTerms = nil
     }
 
     func reconnectIfActive() {
@@ -218,6 +258,9 @@ final class VPNStore {
     }
 
     func connect(simulateFullMaskFailover: Bool = false) {
+        stopWaitingForTerms = nil
+        isAskingForCloudflareTerms = needsCloudflareTerms
+        guard !isAskingForCloudflareTerms else { return }
         connectTask?.cancel()
         let selectedNode = catalog.route(withID: settings.selectedRouteId)
         let customProfile = settings.customProfiles.first(where: { $0.id == settings.selectedRouteId })
@@ -313,6 +356,7 @@ final class VPNStore {
     }
 
     func disconnect() {
+        declineCloudflareTerms()
         switchGeneration += 1
         let generation = switchGeneration
         isSwitchingTunnel = false
@@ -466,7 +510,8 @@ final class VPNStore {
                     "rawCustomConfig": rawCustomConfig ?? "",
                     "exitCountry": exitCountry,
                     "useTor": useTor,
-                    "isCustomProfile": isCustomProfile
+                    "isCustomProfile": isCustomProfile,
+                    "cloudflareTermsAccepted": self.settings.hasAcceptedCloudflareTerms
                 ]
                 proto.disconnectOnSleep = false
                 proto.includeAllNetworks = (self.settings.tunnelMode == .fullTunnel) && self.settings.killSwitch && !useTor && exitCountry.isEmpty

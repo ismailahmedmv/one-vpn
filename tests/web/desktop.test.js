@@ -150,6 +150,50 @@ test("a mode that cannot connect says so and never looks protected", async () =>
   await close();
 });
 
+test("Cloudflare's terms are readable, and only agreeing connects", async () => {
+  const all = [];
+  for (const theme of ["light", "dark"]) {
+    for (const size of Object.keys(SIZES)) {
+      const { page, problems, close } = await open({ theme, size });
+      // The core only asks when an engine is installed, so its answer is made up here.
+      const asked = [];
+      let accepted = false;
+      await page.route("**/api/mode", async (route) => {
+        const { mode } = route.request().postDataJSON();
+        asked.push(mode);
+        if (mode !== "speed" || accepted) return route.continue();
+        await route.fulfill({ status: 409, json: { error: "accept Cloudflare's terms first", code: "cloudflare-terms" } });
+      });
+      await page.route("**/api/cloudflare-terms", async (route) => {
+        accepted = true;
+        await route.continue();
+      });
+      const terms = page.getByRole("dialog", { name: "Cloudflare's terms" });
+
+      await page.locator("[data-stop='2']").click({ force: true });
+      await terms.waitFor();
+      await h.screenshot(page, `desktop-${theme}-${size}-terms`);
+      const name = `${theme}, ${size}`;
+      all.push(...(await screenProblems(page)).map((p) => `${name}: ${p}`));
+      await page.getByRole("button", { name: "Not now" }).click();
+      await terms.waitFor({ state: "hidden" });
+      await page.locator("#heroTitle", { hasText: "Standby" }).waitFor();
+      assert.equal(accepted, false);
+
+      await page.locator("[data-stop='2']").click({ force: true });
+      await page.getByRole("button", { name: "Agree and connect" }).click();
+      await page.locator("#stopHint", { hasText: "Could not connect" }).waitFor();
+      assert.equal(accepted, true);
+      assert.equal(asked.at(-1), "speed");
+      await page.locator("[data-stop='0']").click({ force: true });
+      await page.locator("#heroTitle", { hasText: "Standby" }).waitFor();
+      all.push(...problems.map((p) => `${name}: ${p}`));
+      await close();
+    }
+  }
+  assert.deepEqual(all, []);
+});
+
 test("every setting changes, and is still changed after a reload", async () => {
   const { page, problems, close } = await open();
   const toggles = {

@@ -171,6 +171,37 @@ class ScreenTest {
         settings.setSelectedRouteId("auto-stealth-cn")
     }
 
+    /** This build has no Cloudflare engine, so agreeing registers nothing and the connection fails. */
+    @Test
+    fun cloudflareTermsComeBeforeTheFirstConnection() {
+        assertFalse("Clear the app's data first", settings.current.hasAcceptedCloudflareTerms)
+        settings.setSelectedRouteId("auto-stealth-cn")
+        val problems = mutableListOf<String>()
+        for (fontScale in listOf("1.0", "2.0")) {
+            shell("settings put system font_scale $fontScale")
+            for (theme in AppTheme.entries) {
+                settings.setTheme(theme)
+                openApp()
+                mode(MasterStop.FULL_SPEED).click()
+                find(By.text("Cloudflare's terms"))
+                problems += check("terms-${theme.name.lowercase()}-font$fontScale")
+                find(By.text("Not now")).click()
+                find(By.text("Not protected"))
+                scenario?.close()
+            }
+        }
+        assertFalse(settings.current.hasAcceptedCloudflareTerms)
+
+        openApp()
+        mode(MasterStop.FULL_SPEED).click()
+        find(By.text("Agree and connect")).click()
+        waitUntil("the accepted terms") { settings.current.hasAcceptedCloudflareTerms }
+        find(By.text("Couldn't connect"), 30_000)
+        assertNull(device.findObject(By.textStartsWith("Protected")))
+        OneVpnService.stop(app)
+        assertTrue(problems.distinct().joinToString("\n", "\n"), problems.isEmpty())
+    }
+
     /** Stopping after a failure used to crash the app when the next start was already on its way. */
     @Test
     fun startingAgainWhileAConnectionFailsNeverCrashes() {

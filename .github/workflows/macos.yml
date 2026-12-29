@@ -78,9 +78,18 @@ jobs:
           cd ../..
           python3 tools/attach_ios_engine.py --macos
 
+      # Homebrew builds XcodeGen from source on Intel, which takes about 9 minutes, so keep the result.
+      # Raise the number in the key to get a newer version.
+      - uses: actions/cache@v4
+        if: inputs.os == 'macos-26-intel'
+        with:
+          path: /usr/local/Cellar/xcodegen
+          key: xcodegen-1-${{ inputs.os }}
+
       - name: Generate macOS Xcode project
         working-directory: macos
         run: |
+          for bin in /usr/local/Cellar/xcodegen/*/bin; do PATH="$bin:$PATH"; done
           command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen generate
 
@@ -98,12 +107,21 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY=""
 
+      - name: Check that the built app has its icon
+        run: |
+          app="$RUNNER_TEMP/mac-build/Build/Products/Debug/OneVPNMac.app/Contents"
+          test "$(plutil -extract CFBundleIconName raw "$app/Info.plist")" = "AppIcon"
+          test -s "$app/Resources/AppIcon.icns"
+
+      # A picture for people to look at. On the Intel Mac this step took 75 minutes.
       - name: Draw the icon of the built app
+        if: inputs.os == 'xcode-27'
         run: |
           swift tools/render_mac_icon.swift \
             "$RUNNER_TEMP/mac-build/Build/Products/Debug/OneVPNMac.app" "$RUNNER_TEMP/mac-icon.png"
 
       - uses: actions/upload-artifact@v4
+        if: inputs.os == 'xcode-27'
         with:
           name: mac-icon
           path: ${{ runner.temp }}/mac-icon.png

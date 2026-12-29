@@ -9,6 +9,11 @@ name: Emulator and Live VPN E2E
 # packet forwarding is tested via live-vpn-core-e2e and physical iPhone TestFlight builds.
 on:
   workflow_dispatch:
+    inputs:
+      accept_cloudflare_terms:
+        description: "I accept https://www.cloudflare.com/application/terms/ (live-vpn-core-e2e registers a test device)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -32,6 +37,7 @@ jobs:
         working-directory: core/mobile
         env:
           GOTOOLCHAIN: auto
+          ONEVPN_ACCEPT_CLOUDFLARE_TERMS: ${{ inputs.accept_cloudflare_terms }}
         run: |
           go mod tidy
           go test -tags=livevpn -v -run TestLive .

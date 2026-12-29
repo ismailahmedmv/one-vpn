@@ -3,6 +3,7 @@ package app.onevpn.vpn
 import app.onevpn.data.AppSettings
 import app.onevpn.data.RoutingRules
 import app.onevpn.data.ServerCatalog
+import app.onevpn.data.SettingsSnapshot
 import app.onevpn.model.ConnectionState
 import app.onevpn.model.MasterStop
 import app.onevpn.model.RoutingProfile
@@ -114,8 +115,20 @@ class VpnSessionController(
         }
     }
 
-    fun resolveTarget(): ResolvedRouteTarget {
+    /** Only Cloudflare's own network needs its terms: not Safe DNS, Tor or imported profiles. */
+    fun needsCloudflareTerms(stop: MasterStop): Boolean {
+        val profile = when (stop) {
+            MasterStop.OFF, MasterStop.DNS_ONLY -> return false
+            MasterStop.FULL_SPEED -> RoutingProfile.FULL_SPEED
+            MasterStop.FULL_MASK -> RoutingProfile.FULL_MASK
+        }
         val snap = settings.current
+        if (snap.hasAcceptedCloudflareTerms) return false
+        val target = resolveTarget(snap.copy(tunnelMode = TunnelMode.FULL_TUNNEL, routingProfile = profile))
+        return !target.isCustomProfile && !target.useTor
+    }
+
+    fun resolveTarget(snap: SettingsSnapshot = settings.current): ResolvedRouteTarget {
         if (snap.tunnelMode == TunnelMode.DNS_ONLY) {
             return ResolvedRouteTarget(
                 routeName = snap.dnsProvider.displayName,

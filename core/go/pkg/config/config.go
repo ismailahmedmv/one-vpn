@@ -258,6 +258,11 @@ type TunnelConfig struct {
 	Routing        RoutingConfig   `json:"routing"`
 	Outbound       *OutboundConfig `json:"outbound,omitempty"`
 	Tactics        TacticsConfig   `json:"tactics"`
+
+	// EngineDir is a private folder where an engine keeps its registration.
+	EngineDir string `json:"-"`
+	// CloudflareTermsAccepted is true when the user accepted Cloudflare's current terms.
+	CloudflareTermsAccepted bool `json:"-"`
 }
 
 // DefaultPrivateCIDRs returns RFC1918, loopback, CGNAT, and link-local ranges.

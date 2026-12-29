@@ -89,6 +89,17 @@ struct MacContentView: View {
             }
         }
         .tint(OnePalette.teal(for: settings.theme.colorScheme ?? colorScheme))
+        .sheet(
+            isPresented: Binding(
+                get: { vpnStore.isAskingForCloudflareTerms },
+                set: { if !$0 { vpnStore.declineCloudflareTerms() } }
+            )
+        ) {
+            CloudflareTermsView(
+                onAccept: { vpnStore.acceptCloudflareTerms() },
+                onDecline: { vpnStore.declineCloudflareTerms() }
+            )
+        }
     }
 }
 
