@@ -686,6 +686,10 @@ if (api.runtime.onStartup) {
 
 // --- Message Handler (strictly restricted to this extension's own pages) ---
 
+// One change at a time: two overlapping ones could leave the browser unprotected
+// while the popup shows a protected mode.
+let lastChange = Promise.resolve();
+
 api.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!sender || sender.id !== api.runtime.id) {
     return false;
@@ -694,7 +698,7 @@ api.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return false;
   }
 
-  const handleAsync = (async () => {
+  const handleAsync = lastChange.then(async () => {
     const state = await loadState();
 
     switch (message.type) {
@@ -788,10 +792,11 @@ api.runtime.onMessage.addListener((message, sender, sendResponse) => {
       default:
         return { ok: false, error: "Unsupported message type." };
     }
-  })().catch((err) => ({
+  }).catch((err) => ({
     ok: false,
     error: err && err.message ? err.message : "Operation failed."
   }));
+  lastChange = handleAsync;
 
   if (IS_PROMISE_API) {
     return handleAsync;

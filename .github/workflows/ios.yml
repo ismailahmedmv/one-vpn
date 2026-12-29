@@ -110,6 +110,7 @@ jobs:
           PY
           )
           echo "Using simulator UDID: $SIM_ID"
+          echo "SIM_ID=$SIM_ID" >> "$GITHUB_ENV"
           xcodebuild test \
             -project OneVPN.xcodeproj \
             -scheme OneVPN \
@@ -117,3 +118,33 @@ jobs:
             -parallel-testing-enabled NO \
             -only-testing:OneVPNTests \
             CODE_SIGNING_ALLOWED=NO
+
+      # Only with Xcode 27, so before every release or by hand. The Simulator on the Intel Mac is so
+      # slow that these time out at random there. It still builds them, with the unit tests above.
+      # The Simulator only pretends to connect, so these never reach Cloudflare.
+      - name: Check every screen, accessibility and random taps
+        if: inputs.os == 'xcode-27'
+        working-directory: ios
+        env:
+          TEST_RUNNER_SCREENSHOTS: ${{ runner.temp }}/screens
+          TEST_RUNNER_FACE_ID_ENROLLED: "1"
+        run: |
+          mkdir -p "$TEST_RUNNER_SCREENSHOTS"
+          xcrun simctl bootstatus "$SIM_ID" -b
+          xcrun simctl spawn "$SIM_ID" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
+          xcrun simctl spawn "$SIM_ID" notifyutil -p com.apple.BiometricKit.enrollmentChanged
+          xcodebuild test \
+            -project OneVPN.xcodeproj \
+            -scheme OneVPN \
+            -destination "platform=iOS Simulator,id=$SIM_ID" \
+            -parallel-testing-enabled NO \
+            -only-testing:OneVPNUITests \
+            CODE_SIGNING_ALLOWED=NO
+
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.os == 'xcode-27'
+        with:
+          name: ios-screenshots
+          retention-days: 7
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/screens

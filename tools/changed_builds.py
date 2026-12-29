@@ -33,6 +33,13 @@ PATHS = {
         "tools/routing/tracker-domains.txt",
         ".github/workflows/browser-ext.yml",
     ],
+    "web": [
+        "core/go/*",
+        "desktop/ui/*",
+        "extensions/browser/*",
+        "tests/web/*",
+        ".github/workflows/web-screens.yml",
+    ],
 }
 # A change to how builds are picked or ordered runs them all.
 EVERYTHING = [".github/workflows/builds.yml", "tools/changed_builds.py"]

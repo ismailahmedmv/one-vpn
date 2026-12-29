@@ -33,6 +33,7 @@ jobs:
       desktop: ${{ steps.find.outputs.desktop }}
       tor: ${{ steps.find.outputs.tor }}
       browser: ${{ steps.find.outputs.browser }}
+      web: ${{ steps.find.outputs.web }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -98,3 +99,9 @@ jobs:
     needs: [changes, ios, android]
     if: ${{ !cancelled() && needs.changes.outputs.browser == 'true' }}
     uses: ./.github/workflows/browser-ext.yml
+
+  web:
+    name: Desktop and extension screens
+    needs: [changes, ios, android]
+    if: ${{ !cancelled() && needs.changes.outputs.web == 'true' }}
+    uses: ./.github/workflows/web-screens.yml

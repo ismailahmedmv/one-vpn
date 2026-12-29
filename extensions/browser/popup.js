@@ -30,6 +30,12 @@ const SHIELD_ELEMENTS = [
 ];
 
 let snapshot = null;
+let wantedIndex = null; // the mode asked for while the answer is on its way
+
+function currentIndex() {
+  if (wantedIndex !== null) return wantedIndex;
+  return snapshot ? Math.max(0, MODES.indexOf(snapshot.state.mode)) : 0;
+}
 
 function sendMessage(msg) {
   if (IS_PROMISE_API) {
@@ -109,6 +115,7 @@ function render(snap) {
   for (let i = 0; i < MODES.length; i++) {
     const stopEl = document.getElementById(`stop${i}`);
     stopEl.classList.remove("active-off", "active-light");
+    stopEl.classList.toggle("on-dns", mode === "dns");
     if (i === idx) {
       stopEl.classList.add(i === 0 ? "active-off" : "active-light");
     }
@@ -217,9 +224,14 @@ function render(snap) {
 async function selectMode(modeIndex) {
   const clamped = Math.max(0, Math.min(MODES.length - 1, modeIndex));
   const mode = MODES[clamped];
-  const resp = await sendMessage({ type: "SET_MODE", mode });
-  if (resp && resp.ok && resp.data) {
-    render(resp.data);
+  wantedIndex = clamped;
+  positionThumb(clamped);
+  try {
+    const resp = await sendMessage({ type: "SET_MODE", mode });
+    // Skip an answer that a newer choice has already replaced.
+    if (resp && resp.ok && resp.data && wantedIndex === clamped) render(resp.data);
+  } finally {
+    if (wantedIndex === clamped) wantedIndex = null;
   }
 }
 
@@ -235,7 +247,7 @@ function wireMasterSwitch() {
     pointerDown = true;
     dragged = false;
     startX = e.clientX;
-    const currentIdx = snapshot ? Math.max(0, MODES.indexOf(snapshot.state.mode)) : 0;
+    const currentIdx = currentIndex();
     const { seg } = getTrackGeometry();
     baseOffset = seg * currentIdx;
     thumb.classList.add("dragging");
@@ -246,7 +258,7 @@ function wireMasterSwitch() {
     if (!pointerDown) return;
     const dx = e.clientX - startX;
     if (Math.abs(dx) > 6) dragged = true;
-    const currentIdx = snapshot ? Math.max(0, MODES.indexOf(snapshot.state.mode)) : 0;
+    const currentIdx = currentIndex();
     positionThumb(currentIdx, baseOffset + dx);
   });
 
@@ -268,10 +280,15 @@ function wireMasterSwitch() {
   };
 
   track.addEventListener("pointerup", finishDrag);
-  track.addEventListener("pointercancel", finishDrag);
+  // The browser took the gesture away, so nothing was chosen.
+  track.addEventListener("pointercancel", () => {
+    pointerDown = false;
+    thumb.classList.remove("dragging");
+    positionThumb(currentIndex());
+  });
 
   track.addEventListener("keydown", (e) => {
-    const currentIdx = snapshot ? Math.max(0, MODES.indexOf(snapshot.state.mode)) : 0;
+    const currentIdx = currentIndex();
     if (e.key === "ArrowRight" || e.key === "ArrowUp") {
       e.preventDefault();
       selectMode(currentIdx + 1);

@@ -53,6 +53,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,6 +69,7 @@ import app.onevpn.ui.theme.GlassCard
 import app.onevpn.ui.theme.OnePalette
 import app.onevpn.ui.theme.OneSegmentedControl
 import app.onevpn.ui.theme.OneSwitch
+import app.onevpn.ui.theme.toggleRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -132,7 +135,7 @@ fun SplitTunnelScreen(
             style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.Bold,
             color = OnePalette.primaryText(isDark),
-            modifier = Modifier.padding(top = 4.dp),
+            modifier = Modifier.padding(top = 4.dp).semantics { heading() },
         )
 
         OneSegmentedControl(
@@ -346,7 +349,7 @@ fun SplitTunnelScreen(
                             IconButton(onClick = { onRemoveCustomRule(rule) }) {
                                 Icon(
                                     imageVector = Icons.Rounded.Close,
-                                    contentDescription = "Remove rule",
+                                    contentDescription = "Remove $rule",
                                     tint = OnePalette.tertiaryText(isDark),
                                     modifier = Modifier.size(18.dp),
                                 )
@@ -397,7 +400,7 @@ fun SplitTunnelScreen(
                         Text(
                             text = err,
                             style = MaterialTheme.typography.bodySmall,
-                            color = OnePalette.DangerRed,
+                            color = OnePalette.dangerText(isDark),
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                         )
                     }
@@ -493,7 +496,7 @@ fun SplitTunnelScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onToggleAppPackage(app.packageName) }
+                                    .toggleRow(isSelected) { onToggleAppPackage(app.packageName) }
                                     .padding(vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -509,7 +512,6 @@ fun SplitTunnelScreen(
                                 )
                                 OneSwitch(
                                     checked = isSelected,
-                                    onCheckedChange = { onToggleAppPackage(app.packageName) },
                                     isDark = isDark,
                                 )
                             }
@@ -538,6 +540,7 @@ private fun PresetToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .toggleRow(checked, onChange = onCheckedChange)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -557,7 +560,7 @@ private fun PresetToggleRow(
                 color = OnePalette.secondaryText(isDark),
             )
         }
-        OneSwitch(checked = checked, onCheckedChange = onCheckedChange, isDark = isDark)
+        OneSwitch(checked = checked, isDark = isDark)
     }
 }
 
@@ -576,7 +579,7 @@ private fun RealAppIconOrBadge(label: String, packageName: String) {
     if (bitmap != null) {
         Image(
             bitmap = bitmap,
-            contentDescription = label,
+            contentDescription = null, // the name is next to it
             modifier = Modifier
                 .size(32.dp)
                 .clip(RoundedCornerShape(9.dp)),

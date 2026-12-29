@@ -17,9 +17,9 @@ class PickBuilds(unittest.TestCase):
         self.assertEqual(picked("android/app/build.gradle.kts"), {"android"})
         self.assertEqual(picked("ios/OneVPN/VPN/VPNStore.swift"), {"ios"})
         self.assertEqual(picked("macos/OneVPNMac/App.swift"), {"macos"})
-        self.assertEqual(picked("desktop/ui/index.html"), {"desktop"})
+        self.assertEqual(picked("desktop/ui/index.html"), {"desktop", "web"})
         self.assertIn("macos", picked("tools/build_mac_icon.py"))
-        self.assertEqual(picked("extensions/browser/popup.js"), {"browser"})
+        self.assertEqual(picked("extensions/browser/popup.js"), {"browser", "web"})
 
     def test_shared_code_builds_every_app_that_uses_it(self):
         self.assertEqual(picked("ios/OneVPN/Shared/deep/Theme.swift"), {"ios", "macos"})

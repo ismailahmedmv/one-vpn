@@ -1,0 +1,12 @@
+{
+  "name": "one-vpn-screen-tests",
+  "private": true,
+  "description": "Screen, accessibility and random tap tests for the desktop console and the browser extension",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 *.test.js"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "playwright": "1.63.0"
+  }
+}

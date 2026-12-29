@@ -57,24 +57,38 @@ function setFeedback(text, isError = false) {
   el.classList.toggle("error", isError);
 }
 
+// The chosen option is the group's Tab stop; the arrow keys choose the other one.
+function setChoice(id, chosen) {
+  const el = document.getElementById(id);
+  el.classList.toggle("active", chosen);
+  el.setAttribute("aria-checked", chosen ? "true" : "false");
+  el.tabIndex = chosen ? 0 : -1;
+}
+
+function wireChoiceKeys() {
+  for (const group of document.querySelectorAll("[role=radiogroup]")) {
+    group.addEventListener("keydown", (e) => {
+      if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+      e.preventDefault();
+      const other = [...group.querySelectorAll("[role=radio]")].find((el) => el !== document.activeElement);
+      other.focus();
+      other.click();
+    });
+  }
+}
+
 function renderSourcePanels() {
   const isCustom = draftSource === "custom";
-  document.getElementById("sourceCompanionBtn").classList.toggle("active", !isCustom);
-  document.getElementById("sourceCustomBtn").classList.toggle("active", isCustom);
+  setChoice("sourceCompanionBtn", !isCustom);
+  setChoice("sourceCustomBtn", isCustom);
   document.getElementById("companionFields").classList.toggle("hidden", isCustom);
   document.getElementById("customFields").classList.toggle("hidden", !isCustom);
 }
 
-function render(snap) {
-  currentSnapshot = snap;
-  const { state, companion } = snap;
-  const isDark = state.theme === "dark";
-
-  document.body.classList.toggle("theme-dark", isDark);
-  document.body.classList.toggle("theme-light", !isDark);
-  document.getElementById("themeLightBtn").classList.toggle("active", !isDark);
-  document.getElementById("themeDarkBtn").classList.toggle("active", isDark);
-
+// Only loading, saving and resetting fill in the form: anything else must keep
+// what the user typed but has not saved yet.
+function renderForm(snap) {
+  const { state } = snap;
   draftSource = state.proxy.source === "custom" ? "custom" : "companion";
   draftSyncEnabled = Boolean(state.companion.syncEnabled);
   draftBypassLan = Boolean(state.proxy.bypassLan);
@@ -94,6 +108,17 @@ function render(snap) {
   setSwitchState("bypassLanSwitch", draftBypassLan);
 
   document.getElementById("customBypassInput").value = (state.proxy.customBypass || []).join("\n");
+}
+
+function render(snap) {
+  currentSnapshot = snap;
+  const { state, companion } = snap;
+  const isDark = state.theme === "dark";
+
+  document.body.classList.toggle("theme-dark", isDark);
+  document.body.classList.toggle("theme-light", !isDark);
+  setChoice("themeLightBtn", !isDark);
+  setChoice("themeDarkBtn", isDark);
 
   // Companion connection indicator
   const dot = document.getElementById("optCompanionDot");
@@ -118,6 +143,8 @@ function render(snap) {
 }
 
 function wireEvents() {
+  wireChoiceKeys();
+
   document.getElementById("themeLightBtn").addEventListener("click", async () => {
     const resp = await sendMessage({ type: "SET_THEME", theme: "light" });
     if (resp && resp.ok && resp.data) render(resp.data);
@@ -222,6 +249,7 @@ function wireEvents() {
 
     if (resp && resp.ok && resp.data) {
       render(resp.data);
+      renderForm(resp.data);
       setFeedback("Settings saved.");
     } else {
       setFeedback((resp && resp.error) || "Could not save settings.", true);
@@ -232,6 +260,7 @@ function wireEvents() {
     const resp = await sendMessage({ type: "RESET_DEFAULTS" });
     if (resp && resp.ok && resp.data) {
       render(resp.data);
+      renderForm(resp.data);
       setFeedback("Restored default settings (all shields off).");
     }
   });
@@ -258,6 +287,7 @@ async function init() {
   const resp = await sendMessage({ type: "GET_STATE", probeCompanion: true });
   if (resp && resp.ok && resp.data) {
     render(resp.data);
+    renderForm(resp.data);
   }
 }
 

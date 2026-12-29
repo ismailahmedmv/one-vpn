@@ -13,13 +13,16 @@
       --group-bg: rgba(255, 255, 255, 0.78);
       --group-solid: #ffffff;
       --label: #0b0d12;
-      --label-2: rgba(34, 40, 52, 0.64);
+      --label-2: rgba(34, 40, 52, 0.76);
       --label-3: rgba(34, 40, 52, 0.38);
       --sep: rgba(34, 40, 52, 0.12);
       --fill: rgba(118, 118, 128, 0.12);
       --fill-strong: rgba(118, 118, 128, 0.22);
-      --tint: #007aff;
-      --teal: #0a8490;
+      --tint: #0066d6;
+      --primary: #0066d6;
+      --danger: #b81407;
+      --badge-teal: #07626b;
+      --teal: #08707a;
       --green: #34c759;
       --amber: #ff9500;
       --red: #ff3b30;
@@ -51,22 +54,26 @@
       --track-mask: linear-gradient(90deg, rgba(10, 132, 144, 0.18) 0%, rgba(52, 199, 89, 0.22) 100%);
       --thumb-off: linear-gradient(165deg, rgba(255, 255, 255, 0.98) 0%, rgba(242, 248, 252, 0.86) 100%);
       --thumb-dns: linear-gradient(165deg, #f59e0b 0%, #d97706 100%);
-      --thumb-speed: linear-gradient(165deg, #2b92ff 0%, #0066e6 100%);
-      --thumb-mask: linear-gradient(165deg, #0d9488 0%, #0a7a85 100%);
+      --thumb-speed: linear-gradient(165deg, #0f6fe6 0%, #0059c9 100%);
+      --thumb-mask: linear-gradient(165deg, #0b7f78 0%, #086a74 100%);
       --arc-muted: rgba(60, 60, 67, 0.24);
     }
 
     .theme-dark {
+      color-scheme: dark;
       --bg: #05080c;
       --group-bg: rgba(28, 30, 36, 0.76);
       --group-solid: #1c1c1e;
       --label: #f8fafc;
-      --label-2: rgba(235, 235, 245, 0.64);
+      --label-2: rgba(235, 235, 245, 0.72);
       --label-3: rgba(235, 235, 245, 0.36);
       --sep: rgba(235, 235, 245, 0.13);
       --fill: rgba(118, 118, 128, 0.28);
       --fill-strong: rgba(118, 118, 128, 0.42);
-      --tint: #0a84ff;
+      --tint: #409cff;
+      --primary: #0066d6;
+      --danger: #ff8078;
+      --badge-teal: #5fd6ea;
       --teal: #40c8e0;
       --green: #30d158;
       --amber: #ff9f0a;
@@ -99,8 +106,8 @@
       --track-mask: linear-gradient(90deg, rgba(16, 138, 128, 0.34) 0%, rgba(48, 209, 88, 0.24) 100%);
       --thumb-off: linear-gradient(165deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.08) 100%);
       --thumb-dns: linear-gradient(165deg, #f59e0b 0%, #d97706 100%);
-      --thumb-speed: linear-gradient(165deg, #3399ff 0%, #0a84ff 100%);
-      --thumb-mask: linear-gradient(165deg, #24b6c4 0%, #10b981 100%);
+      --thumb-speed: linear-gradient(165deg, #0f6fe6 0%, #0059c9 100%);
+      --thumb-mask: linear-gradient(165deg, #0b7f78 0%, #086a74 100%);
       --arc-muted: rgba(235, 235, 245, 0.24);
     }
 
@@ -115,6 +122,20 @@
     body[data-mode="dns"] { background: var(--mesh-dns); background-attachment: fixed; }
     body[data-mode="speed"] { background: var(--mesh-speed); background-attachment: fixed; }
     body[data-mode="mask"] { background: var(--mesh-mask); background-attachment: fixed; }
+
+    :focus-visible { outline: 3px solid var(--tint); outline-offset: 2px; }
+    .group :focus-visible, .advanced-box :focus-visible { outline-offset: -3px; }
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
 
     .tabular { font-variant-numeric: tabular-nums; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
@@ -175,7 +196,7 @@
       background: linear-gradient(155deg, #27b3c4 0%, #0a7a85 100%);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 16px rgba(10, 122, 133, 0.28);
     }
-    .brand-title { font-size: 20px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; }
+    .brand-title { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; }
     .brand-sub { font-size: 12px; color: var(--label-2); margin-top: 2px; }
 
     .topbar-right {
@@ -219,13 +240,15 @@
     }
     .btn:hover { opacity: 0.9; }
     .btn:active { transform: scale(0.97); }
+    .file-btn { position: relative; }
+    .file-btn:focus-within { outline: 3px solid var(--tint); outline-offset: 2px; }
     .btn-primary {
-      background: var(--tint);
+      background: var(--primary);
       color: #fff;
     }
     .btn-danger {
       background: rgba(255, 59, 48, 0.14);
-      color: var(--red);
+      color: var(--danger);
     }
     .terms-dialog {
       margin: auto;
@@ -241,7 +264,7 @@
     .terms-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
     .terms-dialog h2 { margin: 0 0 10px; font-size: 19px; }
     .terms-dialog p { margin: 0 0 12px; }
-    .terms-dialog a { color: var(--teal); font-weight: 600; }
+    .terms-dialog a { display: inline-block; padding: 3px 0; color: var(--teal); font-weight: 600; }
     .terms-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 
     /* Navigation Tabs */
@@ -369,6 +392,7 @@
     }
     .master-stop.active-light { color: var(--label); }
     .master-stop.active-color { color: #ffffff; }
+    .master-track[data-mode="dns"] .active-color { color: #1f1300; }
     .master-stop svg { width: 18px; height: 18px; }
 
     .master-thumb {
@@ -513,6 +537,7 @@
       transition: border-color 0.2s ease;
     }
     .input:focus, .textarea:focus, .select:focus { border-color: var(--tint); }
+    ::placeholder { color: var(--label-2); opacity: 1; }
     .select { width: auto; min-width: 170px; cursor: pointer; }
     .textarea { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; resize: vertical; min-height: 92px; }
 
@@ -551,7 +576,7 @@
       background: var(--fill);
       color: var(--label-2);
     }
-    .badge-teal { background: rgba(10, 132, 144, 0.16); color: var(--teal); }
+    .badge-teal { background: rgba(10, 132, 144, 0.16); color: var(--badge-teal); }
     .badge-blue { background: rgba(0, 122, 255, 0.15); color: var(--tint); }
     .badge-amber { background: rgba(255, 149, 0, 0.16); color: var(--amber); }
 
@@ -584,9 +609,10 @@
     details.advanced-box > summary::-webkit-details-marker { display: none; }
 
     .inline-form { display: flex; gap: 8px; padding: 12px 16px; }
+    .hint:empty { display: none; }
     .hint { font-size: 12px; color: var(--label-2); padding: 0 10px; margin: 6px 0 0; line-height: 1.45; }
     .check-mark { color: var(--tint); font-weight: 700; font-size: 15px; }
-    .footer-note { text-align: center; font-size: 12px; color: var(--label-3); padding-top: 6px; }
+    .footer-note { text-align: center; font-size: 12px; color: var(--label-2); padding-top: 6px; }
   </style>
 </head>
 <body class="theme-light" data-mode="off">
@@ -601,7 +627,7 @@
           </svg>
         </div>
         <div>
-          <div class="brand-title">One VPN</div>
+          <h1 class="brand-title">One VPN</h1>
           <div class="brand-sub">Desktop Companion · Zero-Server Non-GPL Core</div>
         </div>
       </div>
@@ -620,12 +646,13 @@
 
     <!-- Navigation -->
     <nav class="glass-strong nav-bar" aria-label="Primary sections">
-      <button type="button" class="nav-tab active" data-tab="vpn">VPN</button>
+      <button type="button" class="nav-tab active" data-tab="vpn" aria-current="page">VPN</button>
       <button type="button" class="nav-tab" data-tab="routes">Routes</button>
       <button type="button" class="nav-tab" data-tab="split">Split</button>
       <button type="button" class="nav-tab" data-tab="settings">Settings</button>
     </nav>
 
+    <main>
     <!-- TAB 1: VPN -->
     <section id="panel-vpn" class="panel active">
       <div class="glass hero-card">
@@ -653,10 +680,10 @@
             <text id="relayLabel" x="308" y="112" text-anchor="middle" fill="var(--label-2)" font-size="12" font-weight="600">Relay</text>
           </svg>
 
-          <div class="hero-status">
+          <div class="hero-status" role="status">
             <div class="hero-title-row">
               <span class="dot" id="heroLed"></span>
-              <h1 class="hero-title" id="heroTitle">Standby</h1>
+              <h2 class="hero-title" id="heroTitle">Standby</h2>
             </div>
             <p class="hero-sub" id="heroSubtitle">Slide or click below to choose Off, DNS, Full Speed, or Full Mask</p>
           </div>
@@ -664,7 +691,7 @@
 
         <!-- 4-Detent Liquid Glass Master Switch -->
         <div class="master-wrap">
-          <div id="masterTrack" class="master-track" data-mode="off" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0" aria-label="VPN mode: Off, DNS Only, Full Speed, Full Mask">
+          <div id="masterTrack" class="master-track" data-mode="off" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0" aria-valuetext="Off" aria-label="VPN mode">
             <div class="master-stops">
               <span class="master-stop" data-stop="0">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v9M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>
@@ -685,7 +712,7 @@
             </div>
             <div id="masterThumb" class="master-thumb"></div>
           </div>
-          <div id="stopHint" class="stop-hint">Off · Normal network traffic</div>
+          <div id="stopHint" class="stop-hint" role="status">Off · Normal network traffic</div>
         </div>
       </div>
 
@@ -727,13 +754,13 @@
     <section id="panel-routes" class="panel">
       <div>
         <h2 class="section-title">Zero-Server Free Routes (Fastest)</h2>
-        <div class="group" id="serversList"></div>
+        <div class="group" id="serversList" role="radiogroup" aria-label="Free routes"></div>
         <p class="hint">Zero paid servers required. Automatic uses Cloudflare WARP MASQUE (anycast nearest edge) or Tor bridges when restricted.</p>
       </div>
 
       <div>
         <h2 class="section-title">Free Exit Countries (Tor)</h2>
-        <div class="group" id="torExitList"></div>
+        <div class="group" id="torExitList" role="radiogroup" aria-label="Free exit countries"></div>
         <p class="hint">Free country routing via embedded Arti Tor exit relays (slower speeds and more CAPTCHAs than Cloudflare WARP).</p>
       </div>
 
@@ -745,24 +772,24 @@
       <div>
         <h2 class="section-title">Import Profile (.ovpn · .conf · vless:// · hy2://)</h2>
         <div class="group" style="padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;">
-          <textarea id="importInput" class="textarea" placeholder="Paste vless://, hysteria2://, hy2://, WireGuard INI (.conf), or OpenVPN (.ovpn) config..."></textarea>
+          <textarea id="importInput" class="textarea" aria-label="Profile configuration" placeholder="Paste vless://, hysteria2://, hy2://, WireGuard INI (.conf), or OpenVPN (.ovpn) config..."></textarea>
           <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
-            <label class="btn" style="display:inline-flex; align-items:center; gap:6px;">
+            <label class="btn file-btn" style="display:inline-flex; align-items:center; gap:6px;">
               <span>Load File (.ovpn / .conf)</span>
-              <input id="importFileInput" type="file" accept=".ovpn,.conf,.txt" style="display:none;" />
+              <input id="importFileInput" type="file" accept=".ovpn,.conf,.txt" class="visually-hidden" />
             </label>
             <button type="button" class="btn btn-primary" id="importSubmitBtn">Import Profile</button>
           </div>
-          <div id="importFeedback" class="row-sub"></div>
+          <div id="importFeedback" class="row-sub" role="status"></div>
         </div>
       </div>
     </section>
 
     <!-- TAB 3: SPLIT TUNNELING -->
     <section id="panel-split" class="panel">
-      <div class="seg" role="tablist" aria-label="Split tunneling mode">
-        <button type="button" class="seg-btn active" id="splitExcludeBtn">Exclude</button>
-        <button type="button" class="seg-btn" id="splitIncludeBtn">Include Only</button>
+      <div class="seg" role="radiogroup" aria-label="Split tunneling mode">
+        <button type="button" class="seg-btn active" id="splitExcludeBtn" role="radio" aria-checked="true">Exclude</button>
+        <button type="button" class="seg-btn" id="splitIncludeBtn" role="radio" aria-checked="false" tabindex="-1">Include Only</button>
       </div>
 
       <div>
@@ -773,14 +800,14 @@
               <div class="row-title">Regional Direct</div>
               <div class="row-sub" id="regionalCountSub">64 regional domain suffixes routed directly in Full Mask</div>
             </div>
-            <button type="button" class="toggle" id="regionalDirectToggle" aria-label="Toggle Regional Direct"></button>
+            <button type="button" class="toggle" id="regionalDirectToggle" role="switch" aria-checked="false" aria-label="Regional Direct"></button>
           </div>
           <div class="row">
             <div class="row-main">
               <div class="row-title">Local Network (LAN)</div>
               <div class="row-sub">Direct access to RFC1918, CGNAT, loopback, and .local hosts</div>
             </div>
-            <button type="button" class="toggle on" id="lanBypassToggle" aria-label="Toggle LAN Bypass"></button>
+            <button type="button" class="toggle on" id="lanBypassToggle" role="switch" aria-checked="false" aria-label="Local Network (LAN)"></button>
           </div>
         </div>
       </div>
@@ -788,7 +815,7 @@
       <div>
         <h2 class="section-title">Application Rule-Packs</h2>
         <div style="margin-bottom: 8px;">
-          <input id="appSearchInput" class="input" type="search" placeholder="Filter app rule-packs..." />
+          <input id="appSearchInput" class="input" aria-label="Filter app rule-packs" type="search" placeholder="Filter app rule-packs..." />
         </div>
         <div class="group" id="appPacksList"></div>
       </div>
@@ -797,9 +824,10 @@
         <h2 class="section-title">Custom Domains &amp; CIDRs</h2>
         <div class="group">
           <form id="customRuleForm" class="inline-form">
-            <input id="customRuleInput" class="input" type="text" placeholder="e.g. nas.local or 192.168.10.0/24" />
+            <input id="customRuleInput" class="input" aria-label="Domain or address range" type="text" placeholder="e.g. nas.local or 192.168.10.0/24" />
             <button type="submit" class="btn btn-primary">Add</button>
           </form>
+          <div id="customRuleFeedback" class="hint" role="alert"></div>
           <div id="customRulesList"></div>
         </div>
       </div>
@@ -829,7 +857,7 @@
               <div class="row-title">Encrypted DNS Provider</div>
               <div class="row-sub" id="dnsEndpointSub">https://security.cloudflare-dns.com/dns-query</div>
             </div>
-            <select id="dnsProviderSelect" class="select" aria-label="DNS Provider">
+            <select id="dnsProviderSelect" class="select" aria-label="Encrypted DNS Provider">
               <option value="cloudflare-doh">1.1.1.1 Standard</option>
               <option value="cloudflare-malware">1.1.1.2 Malware</option>
               <option value="cloudflare-family">1.1.1.3 Family</option>
@@ -851,14 +879,14 @@
               <div class="row-title">Block Ads &amp; Pop-ups</div>
               <div class="row-sub" id="adListSub">78 ad &amp; pop-under domains (off by default)</div>
             </div>
-            <button type="button" class="toggle" id="blockAdsToggle" aria-label="Toggle Block Ads"></button>
+            <button type="button" class="toggle" id="blockAdsToggle" role="switch" aria-checked="false" aria-label="Block Ads &amp; Pop-ups"></button>
           </div>
           <div class="row">
             <div class="row-main">
               <div class="row-title">Block Trackers &amp; Analytics</div>
               <div class="row-sub" id="trackerListSub">72 analytics &amp; pixel domains (off by default)</div>
             </div>
-            <button type="button" class="toggle" id="blockTrackersToggle" aria-label="Toggle Block Trackers"></button>
+            <button type="button" class="toggle" id="blockTrackersToggle" role="switch" aria-checked="false" aria-label="Block Trackers &amp; Analytics"></button>
           </div>
         </div>
         <p class="hint">Enforced directly inside the local desktop proxy for all connected desktop apps and the One VPN browser extension.</p>
@@ -889,35 +917,35 @@
               <div class="row-title">Traffic Padding <span id="paddingAutoBadge" class="badge badge-teal" style="display:none; margin-left:6px;">Auto-On in Full Mask</span></div>
               <div class="row-sub">Adds dummy packets (~20–100%+ extra data). Automatically enforced in Full Mask.</div>
             </div>
-            <button type="button" class="toggle" id="trafficPaddingToggle" aria-label="Toggle Traffic Padding"></button>
+            <button type="button" class="toggle" id="trafficPaddingToggle" role="switch" aria-checked="false" aria-label="Traffic Padding"></button>
           </div>
           <div class="row">
             <div class="row-main">
               <div class="row-title">Kill Switch</div>
               <div class="row-sub">Block unencrypted fallback when full-tunnel mode drops</div>
             </div>
-            <button type="button" class="toggle on" id="killSwitchToggle" aria-label="Toggle Kill Switch"></button>
+            <button type="button" class="toggle on" id="killSwitchToggle" role="switch" aria-checked="false" aria-label="Kill Switch"></button>
           </div>
           <div class="row">
             <div class="row-main">
               <div class="row-title">Post-Quantum Keys</div>
               <div class="row-sub">Prefer hybrid X25519 + ML-KEM-768 key exchange where supported</div>
             </div>
-            <button type="button" class="toggle on" id="postQuantumToggle" aria-label="Toggle Post-Quantum Keys"></button>
+            <button type="button" class="toggle on" id="postQuantumToggle" role="switch" aria-checked="false" aria-label="Post-Quantum Keys"></button>
           </div>
           <div class="row">
             <div class="row-main">
               <div class="row-title">TLS Fragmentation</div>
               <div class="row-sub">Split initial TLS ClientHello across restricted networks</div>
             </div>
-            <button type="button" class="toggle on" id="tlsFragToggle" aria-label="Toggle TLS Fragmentation"></button>
+            <button type="button" class="toggle on" id="tlsFragToggle" role="switch" aria-checked="false" aria-label="TLS Fragmentation"></button>
           </div>
           <div class="row">
             <div class="row-main">
               <div class="row-title">Reconnect on Network Change</div>
               <div class="row-sub">Automatically hot-swap transports across Wi-Fi / Ethernet transitions</div>
             </div>
-            <button type="button" class="toggle on" id="hotSwapToggle" aria-label="Toggle Auto Hot-Swap"></button>
+            <button type="button" class="toggle on" id="hotSwapToggle" role="switch" aria-checked="false" aria-label="Reconnect on Network Change"></button>
           </div>
         </div>
       </div>
@@ -934,13 +962,14 @@
               <div class="row-title">Multi-Hop Routing</div>
               <div class="row-sub" id="multiHopSub">Route through two independent relays. Effective only in Full Mask mode.</div>
             </div>
-            <button type="button" class="toggle" id="multiHopToggle" aria-label="Toggle Multi-Hop Routing"></button>
+            <button type="button" class="toggle" id="multiHopToggle" role="switch" aria-checked="false" aria-label="Multi-Hop Routing"></button>
           </div>
         </details>
       </div>
 
       <div class="footer-note" id="footerVersion">One VPN Core 0.1.0 · Non-GPL (MIT / Apache-2.0 / MPL-2.0) · Loopback Only</div>
     </section>
+    </main>
   </div>
 
   <dialog class="terms-dialog" id="termsDialog" aria-labelledby="termsTitle">
@@ -962,6 +991,7 @@
       "use strict";
 
       const MODES = ["off", "dns", "speed", "mask"];
+      const MODE_NAMES = ["Off", "DNS Only", "Full Speed", "Full Mask"];
       const MODE_META = {
         off: {
           title: "Standby",
@@ -1020,8 +1050,8 @@
             splitMode: "exclude",
             bypassRegionalDirect: false,
             bypassLan: true,
-            selectedAppIds: ["wechat", "alipay", "taobao"],
-            customRules: ["home-nas.local", "192.168.10.0/24"]
+            selectedAppIds: [],
+            customRules: []
           },
           tactics: { tlsFragment: true, autoHotSwapOnNetworkChange: true }
         },
@@ -1084,7 +1114,10 @@
       // Tabs
       function setTab(tabName) {
         document.querySelectorAll(".nav-tab").forEach((btn) => {
-          btn.classList.toggle("active", btn.dataset.tab === tabName);
+          const active = btn.dataset.tab === tabName;
+          btn.classList.toggle("active", active);
+          if (active) btn.setAttribute("aria-current", "page");
+          else btn.removeAttribute("aria-current");
         });
         document.querySelectorAll(".panel").forEach((panel) => {
           panel.classList.toggle("active", panel.id === "panel-" + tabName);
@@ -1093,12 +1126,76 @@
       document.querySelectorAll(".nav-tab").forEach((btn) => {
         btn.addEventListener("click", () => setTab(btn.dataset.tab));
       });
-      $("quickRouteCard").addEventListener("click", () => setTab("routes"));
-      $("quickSplitCard").addEventListener("click", () => setTab("split"));
+      onActivate($("quickRouteCard"), () => setTab("routes"));
+      onActivate($("quickSplitCard"), () => setTab("split"));
 
       // Safe DOM helpers (zero innerHTML with untrusted data)
       function clearEl(el) {
         while (el.firstChild) el.removeChild(el.firstChild);
+      }
+
+      // Same text again would make a screen reader repeat it on every refresh.
+      function setText(el, text) {
+        if (el.textContent !== text) el.textContent = text;
+      }
+
+      // Click for a mouse, Enter or Space for a keyboard.
+      function onActivate(el, action) {
+        el.addEventListener("click", action);
+        el.addEventListener("keydown", (e) => {
+          if (e.target !== el || (e.key !== "Enter" && e.key !== " ")) return;
+          e.preventDefault();
+          action();
+        });
+      }
+
+      // The page refreshes every 2 seconds: rebuild a list only when it changed,
+      // and give the keyboard focus back to the row that had it.
+      const listContents = new Map();
+      function rebuildList(el, data, build) {
+        const contents = JSON.stringify(data);
+        if (listContents.get(el) === contents) return;
+        listContents.set(el, contents);
+        const focused = el.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+        clearEl(el);
+        build();
+        if (focused) {
+          const again = Array.from(el.querySelectorAll("[data-key]")).find((x) => x.dataset.key === focused);
+          if (again) again.focus();
+        }
+      }
+
+      function makeRadio(el, checked, key) {
+        el.setAttribute("role", "radio");
+        el.setAttribute("aria-checked", checked ? "true" : "false");
+        el.tabIndex = 0;
+        el.dataset.key = key;
+      }
+
+      // A radio group is one Tab stop, and the arrow keys move inside it.
+      function setTabStop(group) {
+        const radios = Array.from(group.querySelectorAll("[role=radio]"));
+        const stop = radios.find((el) => el.getAttribute("aria-checked") === "true") || radios[0];
+        radios.forEach((el) => { el.tabIndex = el === stop ? 0 : -1; });
+      }
+      document.querySelectorAll("[role=radiogroup]").forEach((group) => {
+        group.addEventListener("keydown", (e) => {
+          const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+          if (!step) return;
+          e.preventDefault();
+          const radios = Array.from(group.querySelectorAll("[role=radio]"));
+          const next = radios[(radios.indexOf(document.activeElement) + step + radios.length) % radios.length];
+          radios.forEach((el) => { el.tabIndex = el === next ? 0 : -1; });
+          next.focus();
+        });
+      });
+
+      function makeCheckMark() {
+        const chk = document.createElement("span");
+        chk.className = "check-mark";
+        chk.setAttribute("aria-hidden", "true");
+        chk.textContent = "✓";
+        return chk;
       }
 
       function makeBadge(text, cls) {
@@ -1111,7 +1208,8 @@
       function setToggleState(el, isOn, locked) {
         el.classList.toggle("on", !!isOn);
         el.classList.toggle("locked", !!locked);
-        el.setAttribute("aria-pressed", isOn ? "true" : "false");
+        el.setAttribute("aria-checked", isOn ? "true" : "false");
+        el.setAttribute("aria-disabled", locked ? "true" : "false");
       }
 
       function updateSwitchThumb(stopIndex, immediate) {
@@ -1120,6 +1218,7 @@
         const mode = MODES[stopIndex] || "off";
         track.setAttribute("data-mode", mode);
         track.setAttribute("aria-valuenow", String(stopIndex));
+        track.setAttribute("aria-valuetext", MODE_NAMES[stopIndex]);
         if (immediate) thumb.classList.add("dragging");
         else thumb.classList.remove("dragging");
         thumb.style.transform = "translateX(" + (stopIndex * 100) + "%)";
@@ -1152,7 +1251,7 @@
         $("daemonStateText").textContent = daemonOnline ? "Companion Live" : "Preview Mode";
         $("proxyAddrPill").textContent = status.proxyAddr || "127.0.0.1:10808";
         $("offlineBanner").classList.toggle("show", !daemonOnline);
-        $("storageBanner").textContent = status.storageWarning || "";
+        setText($("storageBanner"), status.storageWarning || "");
         $("storageBanner").classList.toggle("show", daemonOnline && !!status.storageWarning);
 
         // Hero Arc + Midpoint Shield colors across all 4 modes
@@ -1178,19 +1277,19 @@
 
         $("heroLed").style.background = isActive ? meta.color : "var(--label-3)";
         const dropped = mode !== "off" && !isActive;
-        $("heroTitle").textContent = dropped ? "Not Connected" : meta.title;
+        setText($("heroTitle"), dropped ? "Not Connected" : meta.title);
         if (dropped) {
-          $("heroSubtitle").textContent = daemonOnline
+          setText($("heroSubtitle"), daemonOnline
             ? "The tunnel is down. One VPN is blocking traffic sent to its proxy."
-            : "One VPN Core stopped. Your traffic is not protected.";
+            : "One VPN Core stopped. Your traffic is not protected.");
         } else if (isActive) {
-          $("heroSubtitle").textContent =
+          setText($("heroSubtitle"),
             (status.activeRouteName || "Automatic") + " · " +
-            (status.activeProtocol || "auto-stealth");
+            (status.activeProtocol || "auto-stealth"));
         } else {
-          $("heroSubtitle").textContent = "Slide or click below to choose Off, DNS, Full Speed, or Full Mask";
+          setText($("heroSubtitle"), "Slide or click below to choose Off, DNS, Full Speed, or Full Mask");
         }
-        $("stopHint").textContent = modeError || meta.hint;
+        setText($("stopHint"), modeError || meta.hint);
         $("relayLabel").textContent = mode === "dns" ? "DoH" : (status.activeRouteName || "Relay").slice(0, 12);
 
         // Summary cards & stats
@@ -1218,8 +1317,6 @@
         // Zero-server routes
         const serversList = $("serversList");
         const torExitList = $("torExitList");
-        clearEl(serversList);
-        clearEl(torExitList);
         const renderServerRow = (srv, targetEl) => {
           const row = document.createElement("div");
           row.className = "row row-clickable";
@@ -1238,80 +1335,91 @@
           main.appendChild(sub);
           row.appendChild(main);
 
-          if (status.activeRouteId === srv.id) {
-            const chk = document.createElement("span");
-            chk.className = "check-mark";
-            chk.textContent = "✓";
-            row.appendChild(chk);
-          }
-          row.addEventListener("click", () => patchSettings({ serverId: srv.id }));
+          makeRadio(row, status.activeRouteId === srv.id, srv.id);
+          if (status.activeRouteId === srv.id) row.appendChild(makeCheckMark());
+          onActivate(row, () => patchSettings({ serverId: srv.id }));
           targetEl.appendChild(row);
         };
-        (status.servers || []).forEach((srv) => {
-          if (srv.id && srv.id.startsWith("tor-exit-")) {
-            renderServerRow(srv, torExitList);
-          } else {
-            renderServerRow(srv, serversList);
-          }
+        const isTorExit = (srv) => !!srv.id && srv.id.startsWith("tor-exit-");
+        [
+          [serversList, (status.servers || []).filter((srv) => !isTorExit(srv))],
+          [torExitList, (status.servers || []).filter(isTorExit)]
+        ].forEach(([list, servers]) => {
+          rebuildList(list, [servers, status.activeRouteId], () => {
+            servers.forEach((srv) => renderServerRow(srv, list));
+            setTabStop(list);
+          });
         });
 
         // Custom Profiles
         const profilesList = $("customProfilesList");
-        clearEl(profilesList);
         const customProfiles = status.customProfiles || [];
-        if (customProfiles.length === 0) {
-          const emptyRow = document.createElement("div");
-          emptyRow.className = "row";
-          const sub = document.createElement("div");
-          sub.className = "row-sub";
-          sub.textContent = "No custom profiles imported yet. Paste or load a .ovpn, .conf, vless://, or hy2:// config below.";
-          emptyRow.appendChild(sub);
-          profilesList.appendChild(emptyRow);
-        } else {
-          customProfiles.forEach((prof) => {
-            const row = document.createElement("div");
-            row.className = "row row-clickable";
-            const main = document.createElement("div");
-            main.className = "row-main";
-            const title = document.createElement("div");
-            title.className = "row-title";
-            title.textContent = prof.name + " ";
-            if (prof.isFullMaskCapable) title.appendChild(makeBadge("Full Mask", "badge-teal"));
+        rebuildList(profilesList, [customProfiles, status.activeRouteId], () => {
+          if (customProfiles.length === 0) {
+            const emptyRow = document.createElement("div");
+            emptyRow.className = "row";
             const sub = document.createElement("div");
             sub.className = "row-sub";
-            sub.textContent = prof.protocol + " · " + prof.host + ":" + prof.port;
-            main.appendChild(title);
-            main.appendChild(sub);
-            row.appendChild(main);
+            sub.textContent = "No custom profiles imported yet. Paste or load a .ovpn, .conf, vless://, or hy2:// config below.";
+            emptyRow.appendChild(sub);
+            profilesList.appendChild(emptyRow);
+          } else {
+            customProfiles.forEach((prof) => {
+              const row = document.createElement("div");
+              row.className = "row row-clickable";
+              const main = document.createElement("div");
+              main.className = "row-main";
+              const title = document.createElement("div");
+              title.className = "row-title";
+              title.textContent = prof.name + " ";
+              if (prof.isFullMaskCapable) title.appendChild(makeBadge("Full Mask", "badge-teal"));
+              const sub = document.createElement("div");
+              sub.className = "row-sub";
+              sub.textContent = prof.protocol + " · " + prof.host + ":" + prof.port;
+              main.appendChild(title);
+              main.appendChild(sub);
+              row.appendChild(main);
 
-            const actions = document.createElement("div");
-            actions.style.display = "flex";
-            actions.style.alignItems = "center";
-            actions.style.gap = "8px";
-            if (status.activeRouteId === prof.id) {
-              const chk = document.createElement("span");
-              chk.className = "check-mark";
-              chk.textContent = "✓";
-              actions.appendChild(chk);
-            }
-            const delBtn = document.createElement("button");
-            delBtn.type = "button";
-            delBtn.className = "btn btn-danger";
-            delBtn.textContent = "Remove";
-            delBtn.addEventListener("click", (e) => {
-              e.stopPropagation();
-              patchSettings({ removeProfileId: prof.id });
+              const actions = document.createElement("div");
+              actions.style.display = "flex";
+              actions.style.alignItems = "center";
+              actions.style.gap = "8px";
+              if (status.activeRouteId === prof.id) {
+                actions.appendChild(makeCheckMark());
+              }
+              const delBtn = document.createElement("button");
+              delBtn.type = "button";
+              delBtn.className = "btn btn-danger";
+              delBtn.textContent = "Remove";
+              delBtn.setAttribute("aria-label", "Remove " + prof.name);
+              delBtn.dataset.key = "remove " + prof.id;
+              delBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                patchSettings({ removeProfileId: prof.id });
+              });
+              actions.appendChild(delBtn);
+              row.appendChild(actions);
+              const choose = () => patchSettings({ serverId: prof.id });
+              row.addEventListener("click", choose);
+              // The row also holds a button, so only its text is the radio.
+              makeRadio(main, status.activeRouteId === prof.id, prof.id);
+              main.addEventListener("keydown", (e) => {
+                if (e.key !== "Enter" && e.key !== " ") return;
+                e.preventDefault();
+                choose();
+              });
+              profilesList.appendChild(row);
             });
-            actions.appendChild(delBtn);
-            row.appendChild(actions);
-            row.addEventListener("click", () => patchSettings({ serverId: prof.id }));
-            profilesList.appendChild(row);
-          });
-        }
+          }
+        });
 
         // Split Tunneling
-        $("splitExcludeBtn").classList.toggle("active", routing.splitMode !== "include");
-        $("splitIncludeBtn").classList.toggle("active", routing.splitMode === "include");
+        [["splitExcludeBtn", routing.splitMode !== "include"], ["splitIncludeBtn", routing.splitMode === "include"]]
+          .forEach(([id, active]) => {
+            $(id).classList.toggle("active", active);
+            $(id).setAttribute("aria-checked", active ? "true" : "false");
+            if (!$(id).parentElement.contains(document.activeElement)) $(id).tabIndex = active ? 0 : -1;
+          });
         $("regionalCountSub").textContent = (lists.regionalDirectCount || 64) + " regional domain suffixes routed directly in Full Mask";
         setToggleState($("regionalDirectToggle"), !!routing.bypassRegionalDirect, false);
         setToggleState($("lanBypassToggle"), !!routing.bypassLan, false);
@@ -1362,10 +1470,10 @@
       function renderAppPacks() {
         const query = ($("appSearchInput").value || "").trim().toLowerCase();
         const container = $("appPacksList");
-        clearEl(container);
         const selected = new Set(((currentStatus.settings || {}).routing || {}).selectedAppIds || []);
-        (currentStatus.appPacks || []).forEach((pack) => {
-          if (query && !pack.name.toLowerCase().includes(query) && !pack.id.toLowerCase().includes(query)) return;
+        const packs = (currentStatus.appPacks || []).filter((pack) =>
+          !query || pack.name.toLowerCase().includes(query) || pack.id.toLowerCase().includes(query));
+        rebuildList(container, [packs, Array.from(selected)], () => packs.forEach((pack) => {
           const row = document.createElement("div");
           row.className = "row";
           const main = document.createElement("div");
@@ -1380,8 +1488,11 @@
           main.appendChild(sub);
           const toggle = document.createElement("button");
           toggle.type = "button";
-          toggle.className = "toggle" + (selected.has(pack.id) ? " on" : "");
-          toggle.setAttribute("aria-label", "Toggle " + pack.name);
+          toggle.className = "toggle";
+          toggle.setAttribute("role", "switch");
+          toggle.setAttribute("aria-label", pack.name);
+          toggle.dataset.key = pack.id;
+          setToggleState(toggle, selected.has(pack.id), false);
           toggle.addEventListener("click", () => {
             const next = new Set(selected);
             if (next.has(pack.id)) next.delete(pack.id);
@@ -1391,14 +1502,13 @@
           row.appendChild(main);
           row.appendChild(toggle);
           container.appendChild(row);
-        });
+        }));
       }
 
       function renderCustomRules() {
         const container = $("customRulesList");
-        clearEl(container);
         const rules = ((currentStatus.settings || {}).routing || {}).customRules || [];
-        rules.forEach((rule) => {
+        rebuildList(container, rules, () => rules.forEach((rule) => {
           const row = document.createElement("div");
           row.className = "row";
           const label = document.createElement("div");
@@ -1409,13 +1519,15 @@
           btn.type = "button";
           btn.className = "btn btn-danger";
           btn.textContent = "Remove";
+          btn.setAttribute("aria-label", "Remove " + rule);
+          btn.dataset.key = rule;
           btn.addEventListener("click", () => {
             patchSettings({ customRules: rules.filter((r) => r !== rule) });
           });
           row.appendChild(label);
           row.appendChild(btn);
           container.appendChild(row);
-        });
+        }));
       }
 
       async function fetchStatus() {
@@ -1590,10 +1702,14 @@
         updateSwitchThumb(dragStop, false);
         setMode(MODES[dragStop]);
       });
+      track.addEventListener("pointercancel", () => {
+        dragging = false;
+        render(currentStatus);
+      });
       track.addEventListener("keydown", (e) => {
         const idx = MODES.indexOf(currentStatus.mode || "off");
-        if (e.key === "ArrowRight") { e.preventDefault(); setMode(MODES[Math.min(3, idx + 1)]); }
-        else if (e.key === "ArrowLeft") { e.preventDefault(); setMode(MODES[Math.max(0, idx - 1)]); }
+        if (e.key === "ArrowRight" || e.key === "ArrowUp") { e.preventDefault(); setMode(MODES[Math.min(3, idx + 1)]); }
+        else if (e.key === "ArrowLeft" || e.key === "ArrowDown") { e.preventDefault(); setMode(MODES[Math.max(0, idx - 1)]); }
         else if (e.key === "Home") { e.preventDefault(); setMode("off"); }
         else if (e.key === "End") { e.preventDefault(); setMode("mask"); }
       });
@@ -1656,10 +1772,26 @@
         patchSettings({ lanBypass: !cur });
       });
       $("appSearchInput").addEventListener("input", renderAppPacks);
+      // The proxy skips a rule it cannot read, so say so instead of saving it.
+      function isValidRule(rule) {
+        const [address, prefix, ...rest] = rule.split("/");
+        const isIPv4 = /^\d{1,3}(\.\d{1,3}){3}$/.test(address) && address.split(".").every((n) => Number(n) <= 255);
+        const isIPv6 = address.includes(":") && URL.canParse("http://[" + address + "]/");
+        if (prefix !== undefined) {
+          return !rest.length && /^\d{1,3}$/.test(prefix) && ((isIPv4 && prefix <= 32) || (isIPv6 && prefix <= 128));
+        }
+        if (/^[\d.]+$/.test(address)) return isIPv4;
+        return isIPv6 || (address.length <= 253 && /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(address));
+      }
+      $("customRuleInput").addEventListener("input", () => { $("customRuleFeedback").textContent = ""; });
       $("customRuleForm").addEventListener("submit", (e) => {
         e.preventDefault();
         const val = $("customRuleInput").value.trim().toLowerCase();
         if (!val) return;
+        if (!isValidRule(val)) {
+          $("customRuleFeedback").textContent = "Enter a website or IP address, e.g. example.com or 192.168.1.0/24.";
+          return;
+        }
         const rules = (((currentStatus.settings || {}).routing || {}).customRules || []).slice();
         if (!rules.includes(val)) rules.push(val);
         $("customRuleInput").value = "";

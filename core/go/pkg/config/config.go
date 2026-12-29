@@ -306,8 +306,8 @@ func Default() TunnelConfig {
 			BypassDomainsFile:    "regional-direct-domains.txt",
 			AdDomainsFile:        "ad-domains.txt",
 			TrackerDomainsFile:   "tracker-domains.txt",
-			SelectedAppIDs:       []string{"wechat", "alipay", "taobao"},
-			CustomRules:          []string{"home-nas.local", "192.168.10.0/24"},
+			SelectedAppIDs:       []string{},
+			CustomRules:          []string{},
 		},
 		Tactics: TacticsConfig{
 			HandshakeTimeoutMs:         4000,

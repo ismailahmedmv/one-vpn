@@ -180,6 +180,7 @@ struct ServersView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(settings.selectedRouteId == node.id ? .isSelected : [])
     }
 
     private func profileRow(_ profile: ImportedProfile) -> some View {
@@ -200,6 +201,7 @@ struct ServersView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityAddTraits(settings.selectedRouteId == profile.id ? .isSelected : [])
 
             RemoveButton(name: profile.name) {
                 profileToRemove = profile
@@ -221,6 +223,7 @@ struct ServersView: View {
     ) -> some View {
         HStack(spacing: 12) {
             icon()
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .foregroundStyle(.primary)
@@ -233,6 +236,7 @@ struct ServersView: View {
                 Image(systemName: "checkmark")
                     .font(.footnote.weight(.bold))
                     .foregroundStyle(OnePalette.teal(for: colorScheme))
+                    .accessibilityHidden(true)
             }
         }
     }
@@ -319,7 +323,7 @@ private struct ImportProfileSheet: View {
                 if let errorMessage {
                     Section {
                         Text(errorMessage)
-                            .foregroundStyle(.red)
+                            .dangerText()
                             .font(.footnote)
                     }
                 }

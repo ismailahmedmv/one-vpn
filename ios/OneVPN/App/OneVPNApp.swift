@@ -7,32 +7,36 @@ struct OneVPNApp: App {
     @State private var catalog: ServerCatalog
     @State private var routingRules: RoutingRules
     @State private var vpnStore: VPNStore
-    @State private var lockManager = BiometricLockManager()
+    @State private var lockManager: BiometricLockManager
 
     init() {
         let settings = AppSettings()
         let catalog = ServerCatalog()
         let rules = RoutingRules()
+        let lockManager = BiometricLockManager()
+        lockManager.lockIfEnabled(settings.faceIDLock)
         _settings = State(initialValue: settings)
         _catalog = State(initialValue: catalog)
         _routingRules = State(initialValue: rules)
+        _lockManager = State(initialValue: lockManager)
         _vpnStore = State(initialValue: VPNStore(settings: settings, catalog: catalog, routingRules: rules))
     }
 
     var body: some Scene {
         WindowGroup {
             ZStack {
-                ContentView()
-                    .environment(settings)
-                    .environment(catalog)
-                    .environment(routingRules)
-                    .environment(vpnStore)
-
+                // Locked replaces the app: open sheets, the toolbar and VoiceOver reach past an overlay.
                 if settings.faceIDLock && lockManager.isLocked {
                     AppLockOverlayView(lastError: lockManager.lastError) {
                         lockManager.unlock()
                     }
                     .transition(.opacity)
+                } else {
+                    ContentView()
+                        .environment(settings)
+                        .environment(catalog)
+                        .environment(routingRules)
+                        .environment(vpnStore)
                 }
             }
             .preferredColorScheme(settings.theme.colorScheme)
@@ -77,7 +81,7 @@ private struct AppLockOverlayView: View {
             if let lastError, !lastError.isEmpty {
                 Text(lastError)
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .dangerText()
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 32)
             }

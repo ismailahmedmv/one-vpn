@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import OneVPN
 
@@ -463,5 +464,28 @@ final class CatsCradleLayoutTests: XCTestCase {
             XCTAssertNil(layout.stop(near: CGPoint(x: size.width / 2, y: size.height / 2)))
             XCTAssertNil(layout.stop(near: .zero))
         }
+    }
+}
+
+final class ColorContrastTests: XCTestCase {
+    /// 4.5:1 is what small text needs (WCAG AA).
+    func testTextColorsCanBeRead() {
+        for (scheme, background) in [(ColorScheme.light, UIColor(white: 0.95, alpha: 1)), (.dark, UIColor(white: 0.11, alpha: 1))] {
+            for (name, color) in [("teal", OnePalette.teal(for: scheme)), ("danger", OnePalette.danger(for: scheme))] {
+                XCTAssertGreaterThanOrEqual(contrast(UIColor(color), background), 4.5, "\(name) in \(scheme)")
+            }
+        }
+    }
+
+    private func contrast(_ first: UIColor, _ second: UIColor) -> CGFloat {
+        let (a, b) = (luminance(first), luminance(second))
+        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+    }
+
+    private func luminance(_ color: UIColor) -> CGFloat {
+        var (r, g, b, alpha): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
+        color.getRed(&r, green: &g, blue: &b, alpha: &alpha)
+        let linear = [r, g, b].map { $0 <= 0.03928 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
     }
 }

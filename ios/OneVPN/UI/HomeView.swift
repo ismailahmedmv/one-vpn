@@ -17,6 +17,7 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 22) {
                     Text("One VPN")
                         .font(.largeTitle.bold())
+                        .accessibilityAddTraits(.isHeader)
                         .padding(.top, 8)
 
                     heroCard
@@ -32,6 +33,10 @@ struct HomeView: View {
                 .padding(.bottom, 24)
             }
         }
+        .onChange(of: statusTitle) { _, title in
+            // Tells VoiceOver when the connection changes, wherever it is on the screen.
+            AccessibilityNotification.Announcement(title).post()
+        }
     }
 
     /// Connection status over the mode switch it describes.
@@ -42,8 +47,7 @@ struct HomeView: View {
                     StatusDot(state: vpnStore.state, stop: vpnStore.currentStop)
                     Text(statusTitle)
                         .font(.title2.weight(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                        .multilineTextAlignment(.center)
                 }
                 Text(statusSubtitle)
                     .font(.subheadline)
@@ -81,7 +85,7 @@ struct HomeView: View {
                     Text(vpnStore.activeRouteTitle)
                         .font(.headline)
                         .foregroundStyle(.primary)
-                        .lineLimit(1)
+                        .multilineTextAlignment(.leading)
                 }
                 Spacer()
                 chevron
@@ -120,6 +124,7 @@ struct HomeView: View {
         Image(systemName: "chevron.right")
             .font(.footnote.weight(.semibold))
             .foregroundStyle(.tertiary)
+            .accessibilityHidden(true)
     }
 
     private var routeGradientIcon: some View {
@@ -143,6 +148,7 @@ struct HomeView: View {
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.white)
             }
+            .accessibilityHidden(true)
     }
 
     private var statusTitle: String {

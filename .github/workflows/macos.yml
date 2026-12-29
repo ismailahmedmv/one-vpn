@@ -126,3 +126,47 @@ jobs:
           name: mac-icon
           path: ${{ runner.temp }}/mac-icon.png
           retention-days: 7
+
+      # The screen tests below don't work on the Intel Mac, so there the app only has to start and
+      # stay open. The sample shows what it was busy with.
+      - name: Check that the app starts
+        if: inputs.os != 'xcode-27'
+        run: |
+          open -n "$RUNNER_TEMP/mac-build/Build/Products/Debug/OneVPNMac.app" --args -faceIDLock NO
+          sleep 60
+          pid="$(pgrep -x OneVPNMac | head -1)"
+          test -n "$pid"
+          ps -o pid,%cpu,time,state -p "$pid"
+          sample "$pid" 5 -file "$RUNNER_TEMP/sample.txt" || true
+          grep -A60 "Call graph" "$RUNNER_TEMP/sample.txt" | cut -c1-180 || true
+          kill "$pid"
+
+      # Only with Xcode 27, so before every release or by hand. On the Intel Mac every look at the
+      # screen timed out, although the app was idle. The cause is unknown. It still builds them, with the unit tests above.
+      # Debug builds only pretend to connect, so these never reach Cloudflare.
+      # The test runner app has to be signed; "-" signs it for this machine only.
+      - name: Check every screen and accessibility
+        if: inputs.os == 'xcode-27'
+        working-directory: macos
+        env:
+          TEST_RUNNER_SCREENSHOTS: ${{ runner.temp }}/screens
+        run: |
+          mkdir -p "$TEST_RUNNER_SCREENSHOTS"
+          xcodebuild test \
+            -project OneVPNMac.xcodeproj \
+            -scheme OneVPNMac \
+            -destination "platform=macOS" \
+            -derivedDataPath "$RUNNER_TEMP/mac-build" \
+            -parallel-testing-enabled NO \
+            -only-testing:OneVPNMacUITests \
+            CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="-"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-screenshots
+          retention-days: 7
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/screens

@@ -17,6 +17,7 @@ struct MacHomeView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("One VPN")
                             .font(.largeTitle.bold())
+                            .accessibilityAddTraits(.isHeader)
                         Text("Zero-server private routing for macOS")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
@@ -44,6 +45,7 @@ struct MacHomeView: View {
                                         .font(.system(size: 15, weight: .semibold))
                                         .foregroundStyle(.white)
                                 }
+                                .accessibilityHidden(true)
                         }
                     }
 
@@ -88,6 +90,10 @@ struct MacHomeView: View {
                 .frame(maxWidth: 780)
                 .frame(maxWidth: .infinity)
             }
+        }
+        .onChange(of: vpnStore.statusTitle) { _, title in
+            // Tells VoiceOver when the connection changes, wherever it is on the screen.
+            AccessibilityNotification.Announcement(title).post()
         }
     }
 
@@ -147,6 +153,7 @@ struct MacHomeView: View {
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -197,6 +204,7 @@ struct MacHomeView: View {
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.white)
             }
+            .accessibilityHidden(true)
     }
 }
 

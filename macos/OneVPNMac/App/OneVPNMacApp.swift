@@ -7,27 +7,25 @@ struct OneVPNMacApp: App {
     @State private var catalog: ServerCatalog
     @State private var routingRules: RoutingRules
     @State private var vpnStore: VPNStore
-    @State private var lockManager = BiometricLockManager()
+    @State private var lockManager: BiometricLockManager
 
     init() {
         let settings = AppSettings()
         let catalog = ServerCatalog()
         let rules = RoutingRules()
+        let lockManager = BiometricLockManager()
+        lockManager.lockIfEnabled(settings.faceIDLock)
         _settings = State(initialValue: settings)
         _catalog = State(initialValue: catalog)
         _routingRules = State(initialValue: rules)
+        _lockManager = State(initialValue: lockManager)
         _vpnStore = State(initialValue: VPNStore(settings: settings, catalog: catalog, routingRules: rules))
     }
 
     var body: some Scene {
         WindowGroup("One VPN", id: "main") {
             ZStack {
-                MacContentView()
-                    .environment(settings)
-                    .environment(catalog)
-                    .environment(routingRules)
-                    .environment(vpnStore)
-
+                // Locked replaces the app: open sheets, the toolbar and VoiceOver reach past an overlay.
                 if settings.faceIDLock && lockManager.isLocked {
                     VStack(spacing: 14) {
                         Image(systemName: "lock.shield.fill")
@@ -41,7 +39,7 @@ struct OneVPNMacApp: App {
                         if let lastError = lockManager.lastError, !lastError.isEmpty {
                             Text(lastError)
                                 .font(.caption)
-                                .foregroundStyle(.red)
+                                .dangerText()
                         }
                         Button("Unlock") { lockManager.unlock() }
                             .buttonStyle(.borderedProminent)
@@ -49,6 +47,12 @@ struct OneVPNMacApp: App {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(.ultraThinMaterial)
+                } else {
+                    MacContentView()
+                        .environment(settings)
+                        .environment(catalog)
+                        .environment(routingRules)
+                        .environment(vpnStore)
                 }
             }
             .preferredColorScheme(settings.theme.colorScheme)

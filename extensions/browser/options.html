@@ -16,9 +16,9 @@
           <p class="page-subtitle">Browser Companion &amp; Optional One Browser Privacy Shields</p>
         </div>
       </div>
-      <div class="theme-segmented" role="group" aria-label="Appearance theme">
-        <button id="themeLightBtn" class="seg-btn active" type="button">Light</button>
-        <button id="themeDarkBtn" class="seg-btn" type="button">Dark</button>
+      <div class="theme-segmented" role="radiogroup" aria-label="Appearance theme">
+        <button id="themeLightBtn" role="radio" aria-checked="true" class="seg-btn active" type="button">Light</button>
+        <button id="themeDarkBtn" role="radio" aria-checked="false" tabindex="-1" class="seg-btn" type="button">Dark</button>
       </div>
     </header>
 
@@ -49,9 +49,9 @@
         <form id="optionsForm" class="form-stack" novalidate>
           <div class="field-row">
             <span class="field-label">Routing Source</span>
-            <div class="source-segmented" role="group" aria-label="Proxy source">
-              <button id="sourceCompanionBtn" class="seg-btn active" type="button" data-source="companion">Desktop Companion</button>
-              <button id="sourceCustomBtn" class="seg-btn" type="button" data-source="custom">Custom Proxy</button>
+            <div class="source-segmented" role="radiogroup" aria-label="Proxy source">
+              <button id="sourceCompanionBtn" role="radio" aria-checked="true" class="seg-btn active" type="button" data-source="companion">Desktop Companion</button>
+              <button id="sourceCustomBtn" role="radio" aria-checked="false" tabindex="-1" class="seg-btn" type="button" data-source="custom">Custom Proxy</button>
             </div>
           </div>
 

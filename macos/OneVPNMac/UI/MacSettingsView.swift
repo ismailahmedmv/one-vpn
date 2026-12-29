@@ -85,7 +85,7 @@ struct MacSettingsView: View {
                     if let firebaseError {
                         Text(firebaseError)
                             .font(.caption)
-                            .foregroundStyle(.red)
+                            .dangerText()
                     }
                 }
             } header: {
@@ -247,11 +247,13 @@ struct MacSettingsView: View {
                 if settings.dnsProvider == provider {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(OnePalette.teal(for: colorScheme))
+                        .accessibilityHidden(true)
                 }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(settings.dnsProvider == provider ? .isSelected : [])
     }
 
     private func settingsIcon(systemName: String, top: Color, bottom: Color) -> some View {
@@ -263,6 +265,7 @@ struct MacSettingsView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
             }
+            .accessibilityHidden(true)
     }
 
     private func iconToggle(

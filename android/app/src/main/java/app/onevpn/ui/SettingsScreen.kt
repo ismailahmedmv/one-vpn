@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
@@ -48,6 +49,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -64,6 +68,7 @@ import app.onevpn.ui.theme.GradientIconBadge
 import app.onevpn.ui.theme.OnePalette
 import app.onevpn.ui.theme.OneSegmentedControl
 import app.onevpn.ui.theme.OneSwitch
+import app.onevpn.ui.theme.toggleRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -112,7 +117,7 @@ fun SettingsScreen(
             style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.Bold,
             color = OnePalette.primaryText(isDark),
-            modifier = Modifier.padding(top = 4.dp),
+            modifier = Modifier.padding(top = 4.dp).semantics { heading() },
         )
 
         // Account (clean; cloud session hidden when Firebase isn't configured)
@@ -221,7 +226,7 @@ fun SettingsScreen(
                     Text(
                         text = err,
                         style = MaterialTheme.typography.bodySmall,
-                        color = OnePalette.DangerRed,
+                        color = OnePalette.dangerText(isDark),
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
                     )
                 }
@@ -476,6 +481,7 @@ fun SettingsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .toggleRow(settings.multiHop && fullMaskActive, fullMaskActive, onSetMultiHop)
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -507,7 +513,6 @@ fun SettingsScreen(
                             checked = settings.multiHop && fullMaskActive,
                             enabled = fullMaskActive,
                             isDark = isDark,
-                            onCheckedChange = onSetMultiHop,
                         )
                     }
                     HorizontalDivider(
@@ -535,7 +540,9 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onSetDnsProvider(provider) }
+                                .selectable(settings.dnsProvider == provider, role = Role.RadioButton) {
+                                    onSetDnsProvider(provider)
+                                }
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -557,7 +564,7 @@ fun SettingsScreen(
                             if (settings.dnsProvider == provider) {
                                 Icon(
                                     imageVector = Icons.Rounded.Check,
-                                    contentDescription = "Selected",
+                                    contentDescription = null,
                                     tint = OnePalette.teal(isDark),
                                     modifier = Modifier.size(18.dp),
                                 )
@@ -601,7 +608,7 @@ private fun SettingsSection(
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = OnePalette.secondaryText(isDark),
-            modifier = Modifier.padding(horizontal = 6.dp),
+            modifier = Modifier.padding(horizontal = 6.dp).semantics { heading() },
         )
         GlassCard(isDark = isDark, cornerRadius = 22.dp, content = content)
         if (footer != null) {
@@ -625,6 +632,7 @@ private fun SimpleToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .toggleRow(checked, onChange = onCheckedChange)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -634,7 +642,7 @@ private fun SimpleToggleRow(
             color = OnePalette.primaryText(isDark),
             modifier = Modifier.weight(1f),
         )
-        OneSwitch(checked = checked, onCheckedChange = onCheckedChange, isDark = isDark)
+        OneSwitch(checked = checked, isDark = isDark)
     }
 }
 
@@ -653,6 +661,7 @@ private fun IconToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .toggleRow(checked, enabled, onCheckedChange)
             .padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -683,7 +692,6 @@ private fun IconToggleRow(
             checked = checked,
             enabled = enabled,
             isDark = isDark,
-            onCheckedChange = onCheckedChange,
         )
     }
 }
