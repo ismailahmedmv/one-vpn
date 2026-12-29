@@ -51,6 +51,10 @@ class OneVpnService : VpnService() {
     /** True while [tunnelInterface] captures all traffic, not only DNS. */
     @Volatile
     private var tunnelCapturesAll = false
+
+    /** All traffic went through a working VPN and the user has not turned it off since. */
+    @Volatile
+    private var protectionEstablished = false
     private val startExecutor = Executors.newSingleThreadExecutor()
     private val teardownExecutor = Executors.newSingleThreadExecutor()
     private val startGeneration = AtomicInteger(0)
@@ -196,7 +200,9 @@ class OneVpnService : VpnService() {
             // #5 Keep the old tunnel alive until the replacement TUN is established.
             val previousAdapter = coreAdapter
             val previousTun = tunnelInterface
-            val wasProtected = resuming || (previousTun != null && tunnelCapturesAll)
+            if (resuming) protectionEstablished = true
+            // An interface alone proves nothing: a replaced start can leave one that never connected.
+            val wasProtected = protectionEstablished
             var installedNew = false
 
             try {
@@ -305,6 +311,7 @@ class OneVpnService : VpnService() {
                     if (activeStop == null) closeTunnelResources()
                     return@execute
                 }
+                protectionEstablished = routeAllTraffic
 
                 val transportLabel = when {
                     stop == MasterStop.DNS_ONLY -> "Encrypted DoH"
@@ -359,6 +366,7 @@ class OneVpnService : VpnService() {
                     val msg = t.message?.ifBlank { null } ?: t.javaClass.simpleName
                     lastErrorMessage = msg
                     if (!installedNew) {
+                        protectionEstablished = false
                         closeResources(previousAdapter, previousTun)
                         coreAdapter = null
                         tunnelInterface = null
@@ -559,6 +567,7 @@ class OneVpnService : VpnService() {
     private fun stopTunnel(preserveError: Boolean = false) {
         reconfigureHandler.removeCallbacks(reconfigureRunnable)
         activeStop = null
+        protectionEstablished = false
         startGeneration.incrementAndGet()
         val adapterToClose = coreAdapter
         val tunToClose = tunnelInterface
@@ -578,6 +587,7 @@ class OneVpnService : VpnService() {
     }
 
     private fun closeTunnelResources() {
+        protectionEstablished = false
         val adapterToClose = coreAdapter
         val tunToClose = tunnelInterface
         coreAdapter = null

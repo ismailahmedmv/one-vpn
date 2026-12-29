@@ -61,6 +61,7 @@ class KillSwitchLeakTest {
         settings.setRoutingProfile(RoutingProfile.FULL_SPEED)
         settings.addProfile(workingProfile())
         settings.addProfile(brokenProfile())
+        settings.addProfile(failsLateProfile())
         assertTrue("The emulator has no internet, so this test proves nothing", otherAppIsOnline())
     }
 
@@ -103,6 +104,28 @@ class KillSwitchLeakTest {
         settings.setKillSwitch(true)
 
         connect("broken")
+        assertFalse(waitForError().blocksInternet)
+        assertTrue("No protection was lost, so nothing should be blocked", waitUntilOnline())
+    }
+
+    /** Each start replaces the one before it, whose interface can still be open. */
+    @Test
+    fun quicklyRepeatedFirstConnectionsDoNotBlock() {
+        settings.setKillSwitch(true)
+        settings.setSelectedRouteId("fails-late")
+        val before = OneVpnRuntime.connectionState.value
+        repeat(10) {
+            instrumentation.runOnMainSync { OneVpnService.start(context, MasterStop.FULL_SPEED) }
+        }
+        waitFor("the attempts to start") { it !== before }
+
+        // An earlier attempt can report its error first, so wait until the last one has.
+        val deadline = System.currentTimeMillis() + 5_000
+        while (System.currentTimeMillis() < deadline) {
+            val state = OneVpnRuntime.connectionState.value
+            assertFalse("Blocked although nothing was protected", (state as? ConnectionState.Error)?.blocksInternet == true)
+            Thread.sleep(20)
+        }
         assertFalse(waitForError().blocksInternet)
         assertTrue("No protection was lost, so nothing should be blocked", waitUntilOnline())
     }
@@ -176,10 +199,15 @@ class KillSwitchLeakTest {
         return output
     }
 
-    private fun workingProfile(): ImportedProfile {
+    private fun workingProfile() = wireGuardProfile(id = "working", allowedIps = "0.0.0.0/0, ::/0")
+
+    /** The engine rejects the address only after Android has created the VPN interface. */
+    private fun failsLateProfile() = wireGuardProfile(id = "fails-late", allowedIps = "not-an-address")
+
+    private fun wireGuardProfile(id: String, allowedIps: String): ImportedProfile {
         val key = { fill: Int -> Base64.encodeToString(ByteArray(32) { fill.toByte() }, Base64.NO_WRAP) }
         return ImportedProfile(
-            id = "working",
+            id = id,
             name = "Kill switch test",
             host = "192.0.2.1",
             port = 51820,
@@ -194,7 +222,7 @@ class KillSwitchLeakTest {
                 [Peer]
                 PublicKey = ${key(9)}
                 Endpoint = 192.0.2.1:51820
-                AllowedIPs = 0.0.0.0/0, ::/0
+                AllowedIPs = $allowedIps
             """.trimIndent(),
         )
     }

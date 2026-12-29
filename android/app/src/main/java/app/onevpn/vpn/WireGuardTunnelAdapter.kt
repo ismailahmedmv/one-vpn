@@ -54,7 +54,9 @@ class WireGuardTunnelAdapter(
                     config.blockAds,
                     config.blockTrackers,
                 )
-            }.getOrElse {
+            }.getOrElse { error ->
+                // The engine has already closed the descriptor if the start itself failed.
+                if (error !is NoSuchMethodException) throw error
                 val startMethod: Method = bridgeClass.getMethod(
                     "startWireGuardFd",
                     String::class.java,
