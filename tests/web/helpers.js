@@ -87,9 +87,20 @@ async function withWholePage(page, action) {
   }
 }
 
+/** Chromium sometimes can't take a picture on a busy machine, so it gets a second try. */
+async function capture(page, options) {
+  try {
+    return await page.screenshot(options);
+  } catch (err) {
+    if (!/Unable to capture screenshot/.test(err.message)) throw err;
+    await page.waitForTimeout(1000);
+    return page.screenshot(options);
+  }
+}
+
 async function screenshot(page, name) {
   fs.mkdirSync(SHOTS, { recursive: true });
-  await withWholePage(page, () => page.screenshot({ path: path.join(SHOTS, `${name}.png`) }));
+  await withWholePage(page, () => capture(page, { path: path.join(SHOTS, `${name}.png`) }));
 }
 
 /** axe-core, WCAG 2.2 A and AA. Contrast has its own check below: axe skips gradients. */
@@ -148,7 +159,7 @@ async function measureContrast(page) {
     sheet.textContent = "* { color: transparent !important; transition: none !important; } text { fill: transparent !important; }";
     document.head.append(sheet);
   });
-  const png = (await page.screenshot({ scale: "css" })).toString("base64");
+  const png = (await capture(page, { scale: "css" })).toString("base64");
   await page.evaluate(() => document.getElementById("hide-text-for-test").remove());
 
   const reader = await page.context().newPage();
