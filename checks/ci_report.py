@@ -38,6 +38,7 @@ TELLING = re.compile(
     r"|^\s*not ok \d|^\s*✖ "  # Node
     r"|^(FAIL|ERROR): |^  - \["  # Python tests, guardrails
     r"|^NEW "  # security scans
+    r"|^- .+: (FAILED|NOT TESTED)|^COULD NOT CHECK: "  # the scripts in this folder
     r"|^\*\* .+ FAILED \*\*$"
 )
 GO_TEST_LOG = re.compile(r"^\s+\S+_test\.go:\d+: ")
