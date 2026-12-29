@@ -593,6 +593,17 @@ mod tests {
 
         srv.stop();
         assert!(!srv.is_running());
-        assert!(body.contains("loc=DE"), "expected loc=DE in trace response, got:\n{body}");
+        // Cloudflare reports T1 for every Tor exit, whatever its country.
+        assert!(body.contains("loc=T1"), "expected a Tor exit in trace response, got:\n{body}");
+        let exit_ip: std::net::IpAddr = body
+            .lines()
+            .find_map(|line| line.strip_prefix("ip="))
+            .expect("ip in trace response")
+            .parse()
+            .expect("valid exit IP");
+        let country = tor_geoip::GeoipDb::new_embedded()
+            .lookup_country_code(exit_ip)
+            .map(|cc| cc.get().to_string());
+        assert_eq!(country.as_deref(), Some("DE"), "wrong exit country for {exit_ip}");
     }
 }

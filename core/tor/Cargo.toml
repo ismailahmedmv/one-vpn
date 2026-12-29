@@ -43,6 +43,10 @@ tokio = { version = "1", features = [
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"
 
+# Already part of arti-client's geoip feature. The live test looks up the exit's country.
+[dev-dependencies]
+tor-geoip = { version = "0.49.0", features = ["embedded-db"] }
+
 [patch.crates-io]
 sysinfo = { path = "patches/sysinfo" }
 
