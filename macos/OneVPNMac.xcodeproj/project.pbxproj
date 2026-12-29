@@ -586,6 +586,7 @@
 				CURRENT_PROJECT_VERSION = 15;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "OneVPNMac-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "One VPN";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -593,6 +594,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 1.2.2;
+				ONEVPN_BUILD_NUMBER = 15;
 				PRODUCT_BUNDLE_IDENTIFIER = app.onevpn.mac;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.0;
@@ -611,6 +613,7 @@
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "OneVPNMac-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "One VPN";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -618,6 +621,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 1.2.2;
+				ONEVPN_BUILD_NUMBER = 15;
 				PRODUCT_BUNDLE_IDENTIFIER = app.onevpn.mac;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.0;

@@ -32,8 +32,11 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.onevpn.mac
         MARKETING_VERSION: "1.2.2"
+        # The Mac App Store needs CURRENT_PROJECT_VERSION to keep going up. People see ONEVPN_BUILD_NUMBER.
         CURRENT_PROJECT_VERSION: "15"
+        ONEVPN_BUILD_NUMBER: "15"
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: OneVPNMac-Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: "One VPN"
         INFOPLIST_KEY_LSApplicationCategoryType: "public.app-category.utilities"
         SWIFT_VERSION: "5.0"

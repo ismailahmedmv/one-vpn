@@ -14,6 +14,8 @@ android {
         targetSdk = 36
         versionCode = 15
         versionName = "1.2.2"
+        // Shown to people, and starts at 1 for each version. versionCode can only go up.
+        buildConfigField("int", "BUILD_NUMBER", "15")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
