@@ -126,6 +126,12 @@ class TellingLines(unittest.TestCase):
             "--- FAIL: TestLeak (0.10s)", "##[error]Process completed with exit code 1.",
         )), ["leak_test.go:40: reached the internet directly", "--- FAIL: TestLeak (0.10s)"])
 
+    def test_scripts_in_this_folder(self):
+        self.assertEqual(ci_report.telling_lines(log(
+            "##[group]Run x", "##[endgroup]", "FAILED", "- Off: FAILED, no internet", "- No crash: passed",
+            "##[error]Process completed with exit code 1.",
+        )), ["- Off: FAILED, no internet"])
+
     def test_unknown_tools_show_the_last_lines_without_the_settings(self):
         self.assertEqual(ci_report.telling_lines(log(
             "##[group]Run ./scan", "env:", "  VERSION: 1", "##[endgroup]", "leaks found: 1",

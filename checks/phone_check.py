@@ -128,7 +128,7 @@ def dot(screen: list[dict], mode: str) -> dict | None:
 def mode_on_screen(screen: list[dict]) -> str | None:
     for mode in DOTS:
         node = dot(screen, mode)
-        if node and node.get("selected") == "true":
+        if node and node.get("checked") == "true":  # Android reports a chosen radio button as checked.
             return mode
     return None
 
@@ -178,7 +178,9 @@ def switch_to(phone: Android, mode: str) -> None:
             if any(text.startswith(ready) for text in shown):
                 return
         if time.monotonic() > deadline:
-            raise Broken(f"the app did not finish within {SECONDS_TO_CONNECT[mode]} seconds")
+            now = DOTS.get(mode_on_screen(screen), "no mode")
+            raise Broken(f"the app did not finish within {SECONDS_TO_CONNECT[mode]} seconds and shows {now}: "
+                         + ", ".join(shown)[:200])
 
 
 def check_mode(phone: Android, mode: str, real: dict[str, str], has_curl: bool) -> str:
@@ -230,6 +232,8 @@ def check_android(device: str | None, modes: list[str]) -> list[tuple[str, str, 
     phone = Android(device)
     start = phone.shell("date '+%m-%d %H:%M:%S.000'").strip()
     before = mode_on_screen(open_home(phone))
+    if not before:  # Without it the phone could not be put back as it was.
+        raise CannotCheck("the app does not show which mode is on")
     has_curl = "curl" in phone.shell("command -v curl")
     results = []
     real: dict[str, str] = {}
@@ -242,11 +246,10 @@ def check_android(device: str | None, modes: list[str]) -> list[tuple[str, str, 
             except Broken as reason:
                 results.append((DOTS[mode], FAILED, str(reason)))
     finally:
-        if before:
-            try:
-                switch_to(phone, before)
-            except (NotTested, Broken, CannotCheck) as reason:
-                results.append((f"Back to {DOTS[before]}, as it was", FAILED, str(reason)))
+        try:
+            switch_to(phone, before)
+        except (NotTested, Broken, CannotCheck) as reason:
+            results.append((f"Back to {DOTS[before]}, as it was", FAILED, str(reason)))
     crashes = crashes_since(phone, start)
     results.append(("No crash", FAILED if crashes else PASSED, "; ".join(crashes)))
     return results

@@ -42,7 +42,7 @@ class FakePhone:
         if self.error and self.mode == "fast":
             title = "Couldn't connect"
         return [node(text=title), node(text=self.error or "hint"), node(text=self.summary)] + [
-            node(**{"content-desc": name, "selected": str(mode == self.mode).lower()})
+            node(**{"content-desc": name, "selected": "false", "checked": str(mode == self.mode).lower()})
             for mode, name in phone_check.DOTS.items()
         ]
 
