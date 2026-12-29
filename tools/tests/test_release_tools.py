@@ -1,6 +1,7 @@
 """Tests for the release tools. They work on copies, so the repository is never changed."""
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -52,17 +53,34 @@ class BumpVersionTest(unittest.TestCase):
         for rel, text in self.snapshot().items():
             self.assertIn("8.1.0", text, rel)
             self.assertNotRegex(text, r"(?<![\d.])7\.0\.0(?![\d.])", rel)
-        self.assertEqual(self.output.read_text(), "version=8.1.0\nbuild=701\n")
+        self.assertEqual(self.output.read_text(), "version=8.1.0\nbuild=1\n")
 
     def test_empty_version_means_next_small_update(self):
         self.bump("--version", "", check=True)
-        self.assertEqual(self.output.read_text(), "version=7.0.1\nbuild=701\n")
+        self.assertEqual(self.output.read_text(), "version=7.0.1\nbuild=1\n")
 
-    def test_build_number_counts_from_the_highest_platform(self):
+    def test_same_version_gets_the_next_build_number(self):
+        self.bump("--version", "7.0.0", check=True)
+        self.assertEqual(self.output.read_text(), "version=7.0.0\nbuild=701\n")
+
+    def test_build_starts_at_one_while_store_numbers_keep_rising(self):
+        store = int(re.search(r"versionCode = (\d+)", self.snapshot()["android/app/build.gradle.kts"])[1])
         path = self.repo / "macos/project.yml"
-        path.write_text(path.read_text().replace('"700"', '"900"'))
-        self.bump(check=True)
-        self.assertIn("build=901\n", self.output.read_text())
+        path.write_text(path.read_text().replace(f'CURRENT_PROJECT_VERSION: "{store}"', 'CURRENT_PROJECT_VERSION: "900"'))
+        self.bump("--version", "7.1.0", check=True)
+        files = self.snapshot()
+
+        def numbers(rel, pattern):
+            return set(re.findall(pattern, files[rel]))
+
+        self.assertEqual(numbers("ios/project.yml", r'CURRENT_PROJECT_VERSION: "(\d+)"'), {"1"})
+        self.assertEqual(numbers("android/app/build.gradle.kts", r"versionCode = (\d+)"), {"901"})
+        self.assertEqual(numbers("android/app/build.gradle.kts", r'"BUILD_NUMBER", "(\d+)"'), {"1"})
+        self.assertEqual(numbers("macos/project.yml", r'CURRENT_PROJECT_VERSION: "(\d+)"'), {"901"})
+        self.assertEqual(numbers("macos/project.yml", r'ONEVPN_BUILD_NUMBER: "(\d+)"'), {"1"})
+        project = "macos/OneVPNMac.xcodeproj/project.pbxproj"
+        self.assertEqual(numbers(project, r"CURRENT_PROJECT_VERSION = (\d+);"), {"901"})
+        self.assertEqual(numbers(project, r"ONEVPN_BUILD_NUMBER = (\d+);"), {"1"})
 
     def test_bad_requests_change_nothing(self):
         before = self.snapshot()
@@ -70,7 +88,8 @@ class BumpVersionTest(unittest.TestCase):
             ["--version", "6.9.9"],
             ["--version", "1.2"],
             ["--version", "8.0.0\nx=1"],
-            ["--version", "8.0.0", "--build", "700"],
+            ["--version", "7.0.0", "--build", "700"],
+            ["--version", "8.0.0", "--build", "0"],
         ):
             with self.subTest(args=args):
                 self.assertNotEqual(self.bump(*args).returncode, 0)

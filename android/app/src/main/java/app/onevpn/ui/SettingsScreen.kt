@@ -575,7 +575,7 @@ fun SettingsScreen(
         }
 
         Text(
-            text = "One VPN ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+            text = "One VPN ${BuildConfig.VERSION_NAME} (${BuildConfig.BUILD_NUMBER})",
             style = MaterialTheme.typography.bodySmall,
             color = OnePalette.secondaryText(isDark),
             textAlign = TextAlign.Center,

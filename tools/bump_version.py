@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Bump app version and build number across iOS, Android, macOS, desktop, and browser extension."""
+"""Bump app version and build number across iOS, Android, macOS, desktop, and browser extension.
+
+Two numbers go with a version:
+- The build number people see starts at 1 for each new version: 1.3.0 (1), 1.3.0 (2), 1.3.1 (1).
+- The store number only goes up. Google Play (versionCode) and the Mac App Store (CFBundleVersion)
+  refuse a lower one, even for a new version, so their apps show the build number from a second field.
+"""
 
 from __future__ import annotations
 
@@ -35,18 +41,15 @@ def read_current_version(text: str) -> str:
     return match.group(1)
 
 
-def highest_build_number(android_text: str) -> int:
-    """The stores refuse a build number they have already seen, so count from the highest one."""
-    builds = [read_current_android_version_code(android_text)]
-    for path in (IOS_PROJECT_YML, MACOS_PROJECT_YML):
-        if path.exists():
-            found = re.findall(
-                r'^\s*CURRENT_PROJECT_VERSION:\s*"?(\d+)"?\s*$',
-                path.read_text(encoding="utf-8"),
-                re.MULTILINE,
-            )
-            builds.extend(int(value) for value in found)
-    return max(builds)
+def read_project_build_number(path: Path) -> int:
+    found = re.findall(
+        r'^\s*CURRENT_PROJECT_VERSION:\s*"?(\d+)"?\s*$',
+        path.read_text(encoding="utf-8"),
+        re.MULTILINE,
+    )
+    if not found:
+        raise ValueError(f"Could not find CURRENT_PROJECT_VERSION in {path.relative_to(ROOT)}")
+    return max(int(value) for value in found)
 
 
 def version_key(version: str) -> tuple[int, ...]:
@@ -84,7 +87,7 @@ def main() -> int:
         "--build",
         type=int,
         default=None,
-        help="Integer build number / versionCode (defaults to the highest current build + 1)",
+        help="Build number people see (defaults to 1 for a new version, or one more for the same version)",
     )
     parser.add_argument(
         "--dry-run",
@@ -107,11 +110,20 @@ def main() -> int:
         print(f"error: {version} is lower than the current version {current_version}", file=sys.stderr)
         return 2
 
-    current_build = highest_build_number(android_text)
-    next_build = args.build if args.build is not None else current_build + 1
-    if next_build <= current_build:
-        print(f"error: --build must be higher than {current_build} (got {next_build})", file=sys.stderr)
+    for path in (IOS_PROJECT_YML, MACOS_PROJECT_YML):
+        if not path.exists():
+            print(f"error: missing {path}", file=sys.stderr)
+            return 1
+    current_build = read_project_build_number(IOS_PROJECT_YML)
+    lowest_build = current_build + 1 if version == current_version else 1
+    next_build = args.build if args.build is not None else lowest_build
+    if next_build < lowest_build:
+        print(f"error: --build must be {lowest_build} or higher for {version} (got {next_build})", file=sys.stderr)
         return 2
+    store_build = 1 + max(
+        read_current_android_version_code(android_text),
+        read_project_build_number(MACOS_PROJECT_YML),
+    )
 
     updates: list[tuple[Path, str, str]] = []
 
@@ -119,8 +131,14 @@ def main() -> int:
     new_android, c_code = replace_required(
         android_text,
         r"^(\s*versionCode\s*=\s*)\d+(\s*)$",
-        rf"\g<1>{next_build}\g<2>",
+        rf"\g<1>{store_build}\g<2>",
         "android versionCode",
+    )
+    new_android, c_build = replace_required(
+        new_android,
+        r'^(\s*buildConfigField\("int", "BUILD_NUMBER", )"\d+"(\)\s*)$',
+        rf'\g<1>"{next_build}"\g<2>',
+        "android BUILD_NUMBER",
     )
     new_android, c_name = replace_required(
         new_android,
@@ -128,12 +146,9 @@ def main() -> int:
         rf'\g<1>"{version}"\g<2>',
         "android versionName",
     )
-    updates.append((ANDROID_GRADLE, new_android, f"versionName={version}, versionCode={next_build} ({c_name}+{c_code} lines)"))
+    updates.append((ANDROID_GRADLE, new_android, f"versionName={version}, versionCode={store_build}, BUILD_NUMBER={next_build} ({c_name}+{c_code}+{c_build} lines)"))
 
     # 2. iOS (project.yml)
-    if not IOS_PROJECT_YML.exists():
-        print(f"error: missing {IOS_PROJECT_YML}", file=sys.stderr)
-        return 1
     ios_text = IOS_PROJECT_YML.read_text(encoding="utf-8")
     new_ios, c_im = replace_required(
         ios_text,
@@ -178,17 +193,20 @@ def main() -> int:
             new_mac, c_mb = replace_required(
                 new_mac,
                 r"^(\s*CURRENT_PROJECT_VERSION\s*=\s*)[^;]+(;.*)$",
-                rf"\g<1>{next_build}\g<2>",
+                rf"\g<1>{store_build}\g<2>",
                 "macOS CURRENT_PROJECT_VERSION",
             )
         else:
             c_mb = 0
-        updates.append((MACOS_PBXPROJ, new_mac, f"MARKETING_VERSION={version} ({c_mm}), CURRENT_PROJECT_VERSION={next_build} ({c_mb})"))
+        new_mac, _ = replace_required(
+            new_mac,
+            r"^(\s*ONEVPN_BUILD_NUMBER\s*=\s*)[^;]+(;.*)$",
+            rf"\g<1>{next_build}\g<2>",
+            "macOS ONEVPN_BUILD_NUMBER",
+        )
+        updates.append((MACOS_PBXPROJ, new_mac, f"MARKETING_VERSION={version} ({c_mm}), CURRENT_PROJECT_VERSION={store_build} ({c_mb}), ONEVPN_BUILD_NUMBER={next_build}"))
 
     # 5. macOS source project (project.pbxproj is generated from it)
-    if not MACOS_PROJECT_YML.exists():
-        print(f"error: missing {MACOS_PROJECT_YML}", file=sys.stderr)
-        return 1
     new_mac_yml, c_ym = replace_required(
         MACOS_PROJECT_YML.read_text(encoding="utf-8"),
         r'^(\s*MARKETING_VERSION:\s*)"[^"]*"(\s*)$',
@@ -198,10 +216,16 @@ def main() -> int:
     new_mac_yml, c_yb = replace_required(
         new_mac_yml,
         r'^(\s*CURRENT_PROJECT_VERSION:\s*)"[^"]*"(\s*)$',
-        rf'\g<1>"{next_build}"\g<2>',
+        rf'\g<1>"{store_build}"\g<2>',
         "macOS project.yml CURRENT_PROJECT_VERSION",
     )
-    updates.append((MACOS_PROJECT_YML, new_mac_yml, f"MARKETING_VERSION={version} ({c_ym}), CURRENT_PROJECT_VERSION={next_build} ({c_yb})"))
+    new_mac_yml, _ = replace_required(
+        new_mac_yml,
+        r'^(\s*ONEVPN_BUILD_NUMBER:\s*)"[^"]*"(\s*)$',
+        rf'\g<1>"{next_build}"\g<2>',
+        "macOS project.yml ONEVPN_BUILD_NUMBER",
+    )
+    updates.append((MACOS_PROJECT_YML, new_mac_yml, f"MARKETING_VERSION={version} ({c_ym}), CURRENT_PROJECT_VERSION={store_build} ({c_yb}), ONEVPN_BUILD_NUMBER={next_build}"))
 
     # 6. Desktop core (Windows and Linux)
     if not DESKTOP_DAEMON.exists():
@@ -216,7 +240,7 @@ def main() -> int:
     updates.append((DESKTOP_DAEMON, new_daemon, f'Version="{version}" ({c_dv})'))
 
     mode = "DRY RUN" if args.dry_run else "UPDATED"
-    print(f"[{mode}] Target version: {version} (build {next_build}, previous {current_version} build {current_build})")
+    print(f"[{mode}] Target version: {version} (build {next_build}, store number {store_build}, previous {current_version} build {current_build})")
     for path, content, summary in updates:
         rel = path.relative_to(ROOT).as_posix()
         if not args.dry_run:

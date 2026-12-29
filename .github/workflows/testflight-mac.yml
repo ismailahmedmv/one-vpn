@@ -159,6 +159,17 @@ jobs:
             exit 1
           fi
 
+      - name: Check the build number people see
+        env:
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          INFO="$RUNNER_TEMP/OneVPNMac.xcarchive/Products/Applications/OneVPNMac.app/Contents/Info.plist"
+          shown=$(/usr/libexec/PlistBuddy -c "Print :OneVPNBuildNumber" "$INFO")
+          if [ "$shown" != "$BUILD_NUMBER" ]; then
+            echo "::error::The Mac app shows build $shown instead of $BUILD_NUMBER."
+            exit 1
+          fi
+
       - name: Export and upload to TestFlight
         if: ${{ !inputs.rehearsal }}
         env:
@@ -178,7 +189,7 @@ jobs:
             <key>signingStyle</key>
             <string>automatic</string>
             <key>manageAppVersionAndBuildNumber</key>
-            <true/>
+            <false/>
             <key>teamID</key>
             <string>${APPLE_TEAM_ID}</string>
           </dict>

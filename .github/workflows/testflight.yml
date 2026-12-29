@@ -172,7 +172,7 @@ jobs:
             <key>signingStyle</key>
             <string>automatic</string>
             <key>manageAppVersionAndBuildNumber</key>
-            <true/>
+            <false/>
             <key>teamID</key>
             <string>${APPLE_TEAM_ID}</string>
           </dict>

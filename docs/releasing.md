@@ -9,7 +9,7 @@ One button takes a release from a version number to the testers. Everything runs
 
 ## What Happens
 
-1. The version and build number are chosen. The build number is always one above the highest used on any platform.
+1. The version and build number are chosen. The build number starts at 1 for each new version (see Build Numbers).
 2. Every platform is tested, and the security scan runs. If anything fails, nothing is released.
 3. The new version is committed to `main` as `Release vX.Y.Z (build N)`.
 4. iPhone and iPad go to TestFlight, and so does the Mac app once it is set up (below). Android goes to Google Play Internal testing.
@@ -64,6 +64,18 @@ The production account for Google Play is separate on purpose: the one that uplo
 ## Google Play Upload
 
 The release starts `.github/workflows/play-testing.yml` on `main` and waits for it. That workflow makes its own build, uploads it to Internal testing only, and numbers it by itself (100 plus its run number), so the build number on Google Play differs from the one in the release. Google trusts it without a stored key.
+
+## Build Numbers
+
+People see `1.3.0 (1)`, then `1.3.0 (2)` for another build of the same version, and `1.3.1 (1)` for the next version.
+
+| Where | Number |
+|---|---|
+| TestFlight and the app on iPhone and iPad | The build number |
+| The app on Android and Mac | The build number |
+| Google Play (`versionCode`) and TestFlight for Mac (`CFBundleVersion`) | A store number that goes up with every release |
+
+[Google](https://developer.android.com/studio/publish/versioning) and [Apple, for Mac apps](https://developer.apple.com/documentation/xcode/setting-the-next-build-number-for-xcode-cloud-builds) refuse a number that goes down, even for a new version. For iPhone and iPad, Apple allows it to start again.
 
 ## Files That Carry the Version
 
