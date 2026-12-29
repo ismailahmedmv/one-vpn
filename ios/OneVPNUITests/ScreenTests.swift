@@ -175,7 +175,7 @@ final class ScreenTests: XCTestCase {
     private func audit(_ kinds: XCUIAccessibilityAuditType, on screen: String) throws {
         try app.performAccessibilityAudit(for: kinds) { issue in
             let element = issue.element.map { "\($0.elementType.rawValue) \"\($0.label)\" \($0.frame)" } ?? "?"
-            let problem = "\(screen): \(issue.compactDescription) \(element)"
+            let problem = "\(screen): \(issue.compactDescription) \(element) \(issue.detailedDescription)"
             print("Accessibility problem: \(problem)") // kept even if a later step stops the test
             self.problems.append(problem)
             return true
