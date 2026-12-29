@@ -23,7 +23,7 @@ import (
 var embeddedUI embed.FS
 
 const (
-	Version            = "0.1.0"
+	Version            = "1.2.1"
 	DefaultProxyAddr   = "127.0.0.1:10808"
 	DefaultControlAddr = "127.0.0.1:10809"
 	maxCustomProfiles  = 64
