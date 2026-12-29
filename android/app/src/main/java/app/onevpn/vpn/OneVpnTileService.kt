@@ -10,6 +10,8 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import app.onevpn.MainActivity
 import app.onevpn.data.AppSettings
+import app.onevpn.data.RoutingRules
+import app.onevpn.data.ServerCatalog
 import app.onevpn.model.MasterStop
 import app.onevpn.model.TunnelMode
 
@@ -33,8 +35,20 @@ class OneVpnTileService : TileService() {
             return
         }
 
-        val consentIntent = VpnService.prepare(this)
-        if (consentIntent != null) {
+        val appSettings = AppSettings.fromContext(this)
+        val settings = appSettings.current
+        val targetStop = when {
+            settings.tunnelMode == TunnelMode.DNS_ONLY -> MasterStop.DNS_ONLY
+            settings.routingProfile.isFullMask -> MasterStop.FULL_MASK
+            else -> MasterStop.FULL_SPEED
+        }
+        val controller = VpnSessionController(
+            appSettings,
+            ServerCatalog.fromAssets(assets),
+            RoutingRules.fromAssets(assets),
+        )
+        // The app itself asks for VPN permission and shows Cloudflare's terms.
+        if (VpnService.prepare(this) != null || controller.needsCloudflareTerms(targetStop)) {
             val launchIntent = Intent(this, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
@@ -53,12 +67,6 @@ class OneVpnTileService : TileService() {
             return
         }
 
-        val settings = AppSettings.fromContext(this).current
-        val targetStop = when {
-            settings.tunnelMode == TunnelMode.DNS_ONLY -> MasterStop.DNS_ONLY
-            settings.routingProfile.isFullMask -> MasterStop.FULL_MASK
-            else -> MasterStop.FULL_SPEED
-        }
         OneVpnService.start(this, targetStop)
         refreshTile(targetStop)
     }

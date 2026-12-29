@@ -10,6 +10,7 @@
 		03FFBF277D70BD4A85735BE3 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30F014369FA1777811F50228 /* AppSettings.swift */; };
 		0A97B9ED2CFD89B30CABFBF3 /* MacSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF5C0FF0A8279C7E88259259 /* MacSettingsView.swift */; };
 		10F11AC7C4423142CD443E01 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4B6D90286DE9C329ADD6D2E /* Theme.swift */; };
+		C10F1A2E5ED0000000000001 /* CloudflareTerms.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10F1A2E5ED0000000000003 /* CloudflareTerms.swift */; };
 		1A9C861B40536295700A118D /* ad-domains.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7C636D7CC86883754DB652CA /* ad-domains.txt */; };
 		2271811DC293ED2E0DE5064E /* free-bootstrap-catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = 90B8BB3B8528B34FE7D567BC /* free-bootstrap-catalog.json */; };
 		28A4B9D7974B69136AEBB916 /* tracker-domains.txt in Resources */ = {isa = PBXBuildFile; fileRef = 89A5E9CE95F30A6D89C36999 /* tracker-domains.txt */; };
@@ -28,6 +29,7 @@
 		5B32DE5EDA7E2E1630E8DE23 /* free-bootstrap-catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = 90B8BB3B8528B34FE7D567BC /* free-bootstrap-catalog.json */; };
 		5D6F118D8046180C7013B2BE /* MacServersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7843FF48954F32D59D0700DD /* MacServersView.swift */; };
 		5D89A80EBC65D295DDF149FB /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4B6D90286DE9C329ADD6D2E /* Theme.swift */; };
+		C10F1A2E5ED0000000000002 /* CloudflareTerms.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10F1A2E5ED0000000000003 /* CloudflareTerms.swift */; };
 		73F4C887CEB2EA444FF3891A /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30F014369FA1777811F50228 /* AppSettings.swift */; };
 		74D274E676525DF0602D23BB /* regional-direct-domains.txt in Resources */ = {isa = PBXBuildFile; fileRef = F099AF26A2D91C7561429875 /* regional-direct-domains.txt */; };
 		751C9D2C48C73360EBBC3F6D /* SecureProfileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFEB0FAC4D7A045AF0E044D1 /* SecureProfileStore.swift */; };
@@ -112,6 +114,7 @@
 		ADD3720C326B4523BD39DFC4 /* VPNStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VPNStore.swift; sourceTree = "<group>"; };
 		AF5C0FF0A8279C7E88259259 /* MacSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSettingsView.swift; sourceTree = "<group>"; };
 		B4B6D90286DE9C329ADD6D2E /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		C10F1A2E5ED0000000000003 /* CloudflareTerms.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudflareTerms.swift; sourceTree = "<group>"; };
 		B9BE4BF90357ACF4112C1DCA /* CatsCradleSwitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatsCradleSwitch.swift; sourceTree = "<group>"; };
 		BCFCB47E0B4D156D28204FBA /* TunnelCoreAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelCoreAdapter.swift; sourceTree = "<group>"; };
 		BF80BBFA20C6412C9BC6F26E /* FirebaseAnonymousAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirebaseAnonymousAuth.swift; sourceTree = "<group>"; };
@@ -149,6 +152,7 @@
 				FFEB0FAC4D7A045AF0E044D1 /* SecureProfileStore.swift */,
 				CE1451AE26A0F5170437C768 /* SplitAppEntry.swift */,
 				B4B6D90286DE9C329ADD6D2E /* Theme.swift */,
+				C10F1A2E5ED0000000000003 /* CloudflareTerms.swift */,
 				BCFCB47E0B4D156D28204FBA /* TunnelCoreAdapter.swift */,
 			);
 			name = Shared;
@@ -424,6 +428,7 @@
 				85672B2CD5FEC59E023BA25E /* ServerCatalog.swift in Sources */,
 				DAF4A4F949147415963F75E5 /* SplitAppEntry.swift in Sources */,
 				5D89A80EBC65D295DDF149FB /* Theme.swift in Sources */,
+				C10F1A2E5ED0000000000002 /* CloudflareTerms.swift in Sources */,
 				2B7963BB6589E26BCD54CA0B /* TunnelCoreAdapter.swift in Sources */,
 				F312A977F616801ACFDBE5DD /* VPNStore.swift in Sources */,
 			);
@@ -456,6 +461,7 @@
 				3A0EEA78BD52FB318DDB73C2 /* ServerCatalog.swift in Sources */,
 				ED83D6604B9FDD5A5EBAF6EF /* SplitAppEntry.swift in Sources */,
 				10F11AC7C4423142CD443E01 /* Theme.swift in Sources */,
+				C10F1A2E5ED0000000000001 /* CloudflareTerms.swift in Sources */,
 				7C1C30B3A6B0DB19934A24A3 /* TunnelCoreAdapter.swift in Sources */,
 				B83E63EBA370246AC88A5F2A /* VPNStore.swift in Sources */,
 			);

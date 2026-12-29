@@ -27,6 +27,11 @@ const (
 	DefaultProxyAddr   = "127.0.0.1:10808"
 	DefaultControlAddr = "127.0.0.1:10809"
 	maxCustomProfiles  = 64
+
+	// CloudflareTermsVersion is the date on Cloudflare's terms. Change it when they
+	// change, here and in ui/index.html, and the console asks again.
+	CloudflareTermsVersion = "2024-10-18"
+	CloudflareTermsURL     = "https://www.cloudflare.com/application/terms/"
 )
 
 // errNoTunnel is returned instead of sending traffic outside a real tunnel.
@@ -48,6 +53,9 @@ type Options struct {
 	// RequireTunnel refuses non-bypass proxy traffic from the start, for a caller
 	// that is about to select Full Speed or Full Mask.
 	RequireTunnel bool
+	// AcceptCloudflareTerms records that the user accepted Cloudflare's terms on
+	// the command line.
+	AcceptCloudflareTerms bool
 }
 
 // StatsSnapshot reports aggregate local proxy decision counts (zero traffic logs).
@@ -117,6 +125,7 @@ type Daemon struct {
 	// user picks Off or DNS Only, whatever the kill switch says.
 	tunnelWanted      bool
 	savedSettings     SettingsPatch // every setting the user changed
+	acceptedTerms     string        // version of Cloudflare's terms
 	savingDisabled    bool
 	saveFailed        bool
 	storageWarning    string
@@ -226,6 +235,9 @@ func New(opts Options) (*Daemon, error) {
 		tunnelWanted: opts.RequireTunnel,
 	}
 	d.loadState()
+	if opts.AcceptCloudflareTerms {
+		d.acceptedTerms = CloudflareTermsVersion
+	}
 
 	if opts.InitialMode != config.ModeOff {
 		if _, err := d.SetMode(context.Background(), opts.InitialMode); err != nil {
@@ -388,6 +400,8 @@ func (d *Daemon) SetMode(ctx context.Context, mode config.MasterMode) (StatusRes
 		d.cfg.RoutingProfile = profile
 		d.dnsConnectedSince = nil
 		cfgClone := d.cfg.Clone()
+		cfgClone.EngineDir = d.opts.StateDir
+		cfgClone.CloudflareTermsAccepted = d.acceptedTerms == CloudflareTermsVersion
 		supported := d.supportedProtocolsLocked(cfgClone.ServerID)
 		d.mu.Unlock()
 		// Before connecting, so they also close when the tunnel fails to start.
@@ -407,6 +421,18 @@ func (d *Daemon) SetMode(ctx context.Context, mode config.MasterMode) (StatusRes
 	}
 
 	return StatusResponse{}, fmt.Errorf("unsupported mode %q", mode)
+}
+
+// AcceptCloudflareTerms records that the user accepted this version of Cloudflare's terms.
+func (d *Daemon) AcceptCloudflareTerms(version string) error {
+	if version != CloudflareTermsVersion {
+		return errors.New("Cloudflare's terms have changed. Reload this page to read them.")
+	}
+	d.mu.Lock()
+	d.acceptedTerms = version
+	d.mu.Unlock()
+	d.saveState()
+	return nil
 }
 
 // ImportProfile parses and stores a custom .ovpn, WireGuard, vless://, or hy2:// profile.

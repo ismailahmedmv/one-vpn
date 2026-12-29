@@ -20,6 +20,7 @@ targets:
       - path: ../ios/OneVPN/Shared/FirebaseAnonymousAuth.swift
       - path: ../ios/OneVPN/Shared/TunnelCoreAdapter.swift
       - path: ../ios/OneVPN/Shared/Theme.swift
+      - path: ../ios/OneVPN/Shared/CloudflareTerms.swift
       - path: ../ios/OneVPN/Settings/AppSettings.swift
       - path: ../ios/OneVPN/VPN/ServerCatalog.swift
       - path: ../ios/OneVPN/Resources
@@ -95,6 +96,7 @@ targets:
       - path: ../ios/OneVPN/Shared/FirebaseAnonymousAuth.swift
       - path: ../ios/OneVPN/Shared/TunnelCoreAdapter.swift
       - path: ../ios/OneVPN/Shared/Theme.swift
+      - path: ../ios/OneVPN/Shared/CloudflareTerms.swift
       - path: ../ios/OneVPN/Settings/AppSettings.swift
       - path: ../ios/OneVPN/VPN/ServerCatalog.swift
       - path: ../ios/OneVPN/Resources

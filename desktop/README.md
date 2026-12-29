@@ -86,6 +86,12 @@ Then open `http://127.0.0.1:10809/` or launch **One VPN** from your application 
 
 Full Speed and Full Mask need an engine binary (such as `usque`) in `--engines-dir`, in an `engines` folder next to `onevpn-core`, or on `PATH`. Without one, `onevpn-core` stays running, reports that it is not connected, and refuses proxy traffic while the kill switch is on. It never sends that traffic directly.
 
+## Cloudflare's Terms and Registration
+
+Routes that use Cloudflare need this device to be registered with Cloudflare, which accepts [Cloudflare's terms](https://www.cloudflare.com/application/terms/). The desktop console shows them before the first connection. Without the console, read them and start once with `--accept-cloudflare-terms`.
+
+The registration is `usque-config.json` in the `--state-dir` folder. It holds a private key, in plain text because `usque` reads the file itself. Only your user account can read it (`0600` on Linux and macOS, your user profile's permissions on Windows). Delete it to register again.
+
 ## CLI Reference
 
 ```text
@@ -94,6 +100,8 @@ onevpn-core [flags]
   --no-open               When --ui is set, do not launch the system browser automatically
   --ui-dir string         Optional disk directory overriding the embedded index.html
   --mode string           Initial mode: off | dns | speed | mask (default "off")
+  --accept-cloudflare-terms
+                          You have read and accept https://www.cloudflare.com/application/terms/
   --proxy-addr string     Loopback HTTP CONNECT + SOCKS5 proxy (default "127.0.0.1:10808")
   --control-addr string   Loopback control HTTP API & UI address (default "127.0.0.1:10809")
   --version               Print version and OS/arch, then exit

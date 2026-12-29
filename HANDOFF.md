@@ -7,6 +7,8 @@ Quick orientation for any AI coding assistant or developer continuing work in th
 - **Goal:** Zero-server, free, multi-platform privacy & tunneling app across `ios/`, `macos/`, `android/`, `core/mobile/`, `core/go/`, `desktop/`, and `browser/`.
 - **Strict non-GPL policy:** Zero GPL/LGPL/AGPL shipping dependencies (`usque` MIT, `wireguard-go` MIT, Go stdlib, Apache-2.0/MIT mobile libraries).
 - **Zero-server default:** Free modes (`DNS Only`, `Full Speed`, `Full Mask`) use Cloudflare WARP MASQUE (anycast, automatic nearest edge datacenter). Users who need a specific country import WireGuard `.conf`/QR, OpenVPN `.ovpn`, `vless://`, or `hysteria2://` configs under **Servers → My Profiles**.
+- **Cloudflare's terms:** registering a device accepts them, so the phone and Mac apps ask before the first connection that uses Cloudflare. When the date on the terms changes, update `VERSION` in `CloudflareTerms.kt` and `version` in `CloudflareTerms.swift`. The live test in `core/mobile` registers a device only when the person who starts the workflow accepts the terms.
+- **Desktop registration:** `usque_register.go` registers the device before the first connection, once the user has accepted Cloudflare's terms (`CloudflareTermsVersion` in `daemon.go`, also in `index.html`). Tests use a stand-in engine and never contact Cloudflare.
 - **Shared defaults:**
   - Apple appearance defaults to **System** (`AppTheme.system`, following device Light/Dark mode) with `System | Light | Dark` in Settings.
   - **Regional Direct** bypass defaults to **`false`** across iOS, macOS, Android, and Desktop Core/UI.
