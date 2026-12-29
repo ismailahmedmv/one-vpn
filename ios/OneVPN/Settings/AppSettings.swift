@@ -24,6 +24,7 @@ final class AppSettings {
         static let legacySplitApps = "splitApps"
         static let legacySelectedAppIDs = "selectedAppIDs"
         static let hasSeenTrustCard = "hasSeenTrustCard"
+        static let acceptedCloudflareTerms = "acceptedCloudflareTerms"
         static let customRules = "customRules"
         static let tlsFragmentation = "tlsFragmentation"
         static let autoHotSwap = "autoHotSwap"
@@ -116,6 +117,13 @@ final class AppSettings {
     var hasSeenTrustCard: Bool {
         didSet { defaults.set(hasSeenTrustCard, forKey: Key.hasSeenTrustCard) }
     }
+    /// Version of Cloudflare's terms the user accepted, or empty.
+    var acceptedCloudflareTerms: String {
+        didSet { defaults.set(acceptedCloudflareTerms, forKey: Key.acceptedCloudflareTerms) }
+    }
+    var hasAcceptedCloudflareTerms: Bool {
+        acceptedCloudflareTerms == CloudflareTerms.version
+    }
     var customRules: [String] {
         didSet { defaults.set(customRules, forKey: Key.customRules) }
     }
@@ -199,6 +207,7 @@ final class AppSettings {
             includedSplitApps = []
         }
         hasSeenTrustCard = defaults.bool(forKey: Key.hasSeenTrustCard)
+        acceptedCloudflareTerms = defaults.string(forKey: Key.acceptedCloudflareTerms) ?? ""
         customRules = defaults.stringArray(forKey: Key.customRules) ?? []
         tlsFragmentation = defaults.bool(forKey: Key.tlsFragmentation)
         autoHotSwap = defaults.bool(forKey: Key.autoHotSwap)

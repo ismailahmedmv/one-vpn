@@ -4,6 +4,7 @@ package onevpncore
 
 import (
 	"io"
+	"os"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -33,8 +34,11 @@ func (b *blockingMockBridge) Close() {
 }
 
 func TestLiveWarpRegistrationAndMasque(t *testing.T) {
+	if os.Getenv("ONEVPN_ACCEPT_CLOUDFLARE_TERMS") != "true" {
+		t.Skip("Registers a device, which accepts Cloudflare's terms: set ONEVPN_ACCEPT_CLOUDFLARE_TERMS=true if you do")
+	}
 	cfgPath := filepath.Join(t.TempDir(), "usque-config.json")
-	info, err := EnsureRegistered(cfgPath, "One VPN CI E2E")
+	info, err := EnsureRegistered(cfgPath, "One VPN CI E2E", true)
 	if err != nil {
 		t.Fatalf("EnsureRegistered failed: %v", err)
 	}

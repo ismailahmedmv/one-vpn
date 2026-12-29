@@ -77,6 +77,18 @@ final class OneVPNUITests: XCTestCase {
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
         XCTAssertFalse(stopSpeed.isSelected)
         alert.buttons["Continue"].tap()
+
+        let agree = app.buttons["cloudflare_terms_agree"]
+        XCTAssertTrue(agree.waitForExistence(timeout: 5))
+        XCTAssertFalse(stopSpeed.isSelected)
+        app.buttons["cloudflare_terms_decline"].tap()
+        XCTAssertTrue(agree.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(stopSpeed.isSelected)
+
+        stopSpeed.tap()
+        XCTAssertTrue(agree.waitForExistence(timeout: 5))
+        agree.tap()
+        XCTAssertTrue(agree.waitForNonExistence(timeout: 5))
         assertSelected(stopSpeed)
 
         app.buttons["stop_mask"].tap()
@@ -105,7 +117,11 @@ final class OneVPNUITests: XCTestCase {
 
     private func launchApp(seenIntro: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-hasSeenTrustCard", seenIntro ? "YES" : "NO"]
+        app.launchArguments = [
+            "-hasSeenTrustCard", seenIntro ? "YES" : "NO",
+            // Same date as CloudflareTerms.version.
+            "-acceptedCloudflareTerms", seenIntro ? "2024-10-18" : "none"
+        ]
         app.launch()
         return app
     }

@@ -16,6 +16,8 @@ var (
 	ErrNoAdapterForProtocol = errors.New("no registered tunnel adapter supports protocol")
 	ErrLicenseDisallowed    = errors.New("GPL/LGPL/AGPL adapter licenses are prohibited by One VPN non-GPL policy")
 	ErrAllAttemptsFailed    = errors.New("all protocols in failover ladder failed")
+	// ErrCloudflareTermsRequired means the user must accept Cloudflare's terms first.
+	ErrCloudflareTermsRequired = errors.New("accept Cloudflare's terms first")
 )
 
 // AdapterInfo describes a pluggable non-GPL tunnel engine (e.g., usque MIT,
@@ -48,6 +50,16 @@ type TunnelAdapter interface {
 	Start(ctx context.Context, cfg config.TunnelConfig, proto config.Protocol) (*Session, error)
 	Stop(ctx context.Context) error
 	DialContext(ctx context.Context, network, address string) (net.Conn, error)
+}
+
+// prepareTimeout is shorter than the control API's write timeout, so its caller
+// still gets an answer.
+const prepareTimeout = 20 * time.Second
+
+// Preparer is implemented by adapters that need a slow step, such as registering
+// the device, before their first Start.
+type Preparer interface {
+	Prepare(ctx context.Context, cfg config.TunnelConfig) error
 }
 
 // LivenessReporter is implemented by adapters whose engine can die on its own.
@@ -305,13 +317,29 @@ func (c *Controller) Connect(ctx context.Context, cfg config.TunnelConfig, suppo
 			if observer != nil {
 				observer(res)
 			}
-			lastErr = fmt.Errorf("%w: %s", ErrNoAdapterForProtocol, proto)
+			// The reason an installed engine failed is more useful than this one.
+			if lastErr == nil {
+				lastErr = fmt.Errorf("%w: %s", ErrNoAdapterForProtocol, proto)
+			}
 			continue
 		}
 
-		attemptCtx, cancel := context.WithTimeout(ctx, timeout)
-		sess, err := adapter.Start(attemptCtx, cfg, proto)
-		cancel()
+		var sess *Session
+		var err error
+		if p, ok := adapter.(Preparer); ok {
+			prepareCtx, cancel := context.WithTimeout(ctx, prepareTimeout)
+			err = p.Prepare(prepareCtx, cfg)
+			cancel()
+			if errors.Is(err, ErrCloudflareTermsRequired) {
+				// Only the user can resolve this, so do not quietly use another route.
+				return nil, attempts, err
+			}
+		}
+		if err == nil {
+			attemptCtx, cancel := context.WithTimeout(ctx, timeout)
+			sess, err = adapter.Start(attemptCtx, cfg, proto)
+			cancel()
+		}
 
 		res := AttemptResult{
 			Attempt:     i + 1,
@@ -322,7 +350,9 @@ func (c *Controller) Connect(ctx context.Context, cfg config.TunnelConfig, suppo
 		}
 		if err != nil {
 			res.Error = err.Error()
-			lastErr = err
+			if lastErr == nil || errors.Is(lastErr, ErrNoAdapterForProtocol) {
+				lastErr = err
+			}
 			attempts = append(attempts, res)
 			if observer != nil {
 				observer(res)

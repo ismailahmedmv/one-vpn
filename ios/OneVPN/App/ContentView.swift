@@ -59,6 +59,17 @@ struct ContentView: View {
             • We never sell or log your browsing.
             """)
         }
+        .sheet(
+            isPresented: Binding(
+                get: { vpnStore.isAskingForCloudflareTerms },
+                set: { if !$0 { vpnStore.declineCloudflareTerms() } }
+            )
+        ) {
+            CloudflareTermsView(
+                onAccept: { vpnStore.acceptCloudflareTerms() },
+                onDecline: { vpnStore.declineCloudflareTerms() }
+            )
+        }
     }
 
     private func selectStop(_ stop: VPNStore.MasterStop) {

@@ -258,7 +258,7 @@ func buildEngineArgs(engineName string, port int, cfg config.TunnelConfig, proto
 	portStr := strconv.Itoa(port)
 	switch engineName {
 	case "usque":
-		return []string{"socks", "-b", "127.0.0.1", "-p", portStr}, "", nil
+		return []string{"socks", "-c", usqueConfigPath(cfg), "-b", "127.0.0.1", "-p", portStr}, "", nil
 	case "onevpn-tor":
 		args := []string{"--port", portStr}
 		if cc := strings.TrimSpace(strings.ToUpper(cfg.ExitCountry)); len(cc) == 2 {

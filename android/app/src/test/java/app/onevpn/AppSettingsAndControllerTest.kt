@@ -11,10 +11,12 @@ import app.onevpn.data.RoutingRules
 import app.onevpn.data.ServerCatalog
 import app.onevpn.model.AppTheme
 import app.onevpn.model.DNSProvider
+import app.onevpn.model.ImportedProfile
 import app.onevpn.model.MasterStop
 import app.onevpn.model.RoutingProfile
 import app.onevpn.model.SplitTunnelMode
 import app.onevpn.model.TunnelMode
+import app.onevpn.model.VPNProtocol
 import app.onevpn.vpn.VpnSessionController
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -214,6 +216,34 @@ class AppSettingsAndControllerTest {
             listOf(MasterStop.DNS_ONLY, MasterStop.FULL_MASK, MasterStop.FULL_SPEED),
             startedStops,
         )
+    }
+
+    @Test
+    fun cloudflareTermsAreNeededOnlyForCloudflareUntilAccepted() {
+        val store = InMemoryKeyValueStore()
+        val settings = AppSettings(store)
+        val controller = VpnSessionController(settings, loadBundledCatalog(), RoutingRules())
+
+        assertTrue(controller.needsCloudflareTerms(MasterStop.FULL_SPEED))
+        assertFalse(controller.needsCloudflareTerms(MasterStop.OFF))
+        assertFalse(controller.needsCloudflareTerms(MasterStop.DNS_ONLY))
+        // Private mode uses Tor unless the Cloudflare route is chosen.
+        assertFalse(controller.needsCloudflareTerms(MasterStop.FULL_MASK))
+        settings.setSelectedRouteId("cf-warp-masque")
+        assertTrue(controller.needsCloudflareTerms(MasterStop.FULL_MASK))
+
+        settings.addProfile(
+            ImportedProfile("wg-1", "Home", "wg.example", 51820, VPNProtocol.WIREGUARD, false, "made-up"),
+        )
+        assertFalse(controller.needsCloudflareTerms(MasterStop.FULL_SPEED))
+
+        settings.setSelectedRouteId("cf-warp-masque")
+        settings.acceptCloudflareTerms()
+        assertFalse(controller.needsCloudflareTerms(MasterStop.FULL_SPEED))
+        assertTrue(AppSettings(store).current.hasAcceptedCloudflareTerms)
+
+        store.putString("acceptedCloudflareTerms", "2000-01-01")
+        assertFalse("Newer terms need a new answer", AppSettings(store).current.hasAcceptedCloudflareTerms)
     }
 
     @Test

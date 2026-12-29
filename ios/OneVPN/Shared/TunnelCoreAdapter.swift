@@ -114,6 +114,7 @@ struct TunnelCoreConfig: Sendable, Equatable {
     let exitCountry: String
     let useTor: Bool
     let isCustomProfile: Bool
+    let cloudflareTermsAccepted: Bool
     let splitMode: String
     let customRules: [String]
 
@@ -150,6 +151,7 @@ struct TunnelCoreConfig: Sendable, Equatable {
             exitCountry: rawCountry,
             useTor: effectiveUseTor,
             isCustomProfile: isCustomProfile,
+            cloudflareTermsAccepted: (config["cloudflareTermsAccepted"] as? Bool) ?? false,
             splitMode: splitMode,
             customRules: customRules
         )

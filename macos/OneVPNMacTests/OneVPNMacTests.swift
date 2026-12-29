@@ -236,6 +236,47 @@ final class OneVPNMacRoutingAndStoreTests: XCTestCase {
         XCTAssertFalse(RoutingRules.isPrivateIPv4("1.1.1.1"))
     }
 
+    func testCloudflareTermsAreAcceptedBeforeConnecting() {
+        let defaults = freshMacDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let store = VPNStore(
+            settings: settings,
+            catalog: ServerCatalog(bundle: testBundle),
+            routingRules: RoutingRules(bundle: testBundle),
+            useSystemTunnel: false
+        )
+        store.selectMasterStop(.dnsOnly)
+        XCTAssertFalse(store.isAskingForCloudflareTerms)
+
+        store.selectMasterStop(.fullSpeed)
+        XCTAssertTrue(store.isAskingForCloudflareTerms)
+        XCTAssertEqual(store.currentStop, .dnsOnly, "The current connection stays until the user accepts")
+
+        store.declineCloudflareTerms()
+        XCTAssertFalse(store.isAskingForCloudflareTerms)
+        XCTAssertFalse(settings.hasAcceptedCloudflareTerms)
+        XCTAssertEqual(store.currentStop, .dnsOnly)
+
+        // Tor does not register with Cloudflare.
+        store.selectMasterStop(.fullMask)
+        XCTAssertFalse(store.isAskingForCloudflareTerms)
+        XCTAssertEqual(settings.routingProfile, .fullMask)
+
+        store.selectMasterStop(.fullSpeed)
+        store.acceptCloudflareTerms()
+        XCTAssertEqual(settings.routingProfile, .fullSpeed)
+        XCTAssertFalse(store.isAskingForCloudflareTerms)
+        XCTAssertTrue(AppSettings(defaults: defaults).hasAcceptedCloudflareTerms)
+
+        settings.acceptedCloudflareTerms = "2000-01-01"
+        store.selectMasterStop(.off)
+        store.selectMasterStop(.fullSpeed)
+        XCTAssertTrue(store.isAskingForCloudflareTerms, "Newer terms need a new answer")
+        XCTAssertEqual(store.currentStop, .off)
+        store.selectMasterStop(.off)
+        XCTAssertFalse(store.isAskingForCloudflareTerms)
+    }
+
     func testCatalogMasterSwitchAutoPaddingAndMultiHopGating() throws {
         let catalog = ServerCatalog(bundle: testBundle)
         XCTAssertGreaterThanOrEqual(catalog.servers.count, 5)
@@ -249,6 +290,7 @@ final class OneVPNMacRoutingAndStoreTests: XCTestCase {
         XCTAssertFalse(store.effectiveTrafficPadding)
         XCTAssertFalse(store.effectiveMultiHop)
 
+        settings.acceptedCloudflareTerms = CloudflareTerms.version
         settings.multiHop = true
         store.selectMasterStop(.dnsOnly)
         XCTAssertEqual(store.currentStop, .dnsOnly)

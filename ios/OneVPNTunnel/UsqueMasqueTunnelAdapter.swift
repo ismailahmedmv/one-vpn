@@ -168,9 +168,14 @@ final class UsqueMasqueTunnelAdapter: TunnelCoreAdapter {
         activeTunnel?.stop()
     }
 
-    static func ensureRegistered(configPath: String, deviceName: String = "One VPN iOS") throws -> UsqueTunnelInfo {
+    /// Throws for a device that is not registered yet when the user has not accepted Cloudflare's terms.
+    static func ensureRegistered(
+        configPath: String,
+        deviceName: String = "One VPN iOS",
+        termsAccepted: Bool
+    ) throws -> UsqueTunnelInfo {
         var err: NSError?
-        guard let info = OnevpncoreEnsureRegistered(configPath, deviceName, &err) else {
+        guard let info = OnevpncoreEnsureRegistered(configPath, deviceName, termsAccepted, &err) else {
             throw err ?? NSError(
                 domain: "app.onevpn.tunnel",
                 code: 3,

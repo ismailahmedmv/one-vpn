@@ -102,12 +102,17 @@ data class SettingsSnapshot(
     val blockTrackers: Boolean,
     val biometricLock: Boolean,
     val hasSeenTrustCard: Boolean = false,
+    /** Version of Cloudflare's terms the user accepted, or empty. */
+    val acceptedCloudflareTerms: String = "",
     val anonymousId: String,
     val customProfiles: List<ImportedProfile>,
 ) {
     /** Active mode's app list; switching modes preserves both lists separately. */
     val selectedAppPackages: Set<String>
         get() = if (splitMode == SplitTunnelMode.EXCLUDE) excludedAppPackages else includedAppPackages
+
+    val hasAcceptedCloudflareTerms: Boolean
+        get() = acceptedCloudflareTerms == CloudflareTerms.VERSION
 
     val isFullMaskActive: Boolean
         get() = tunnelMode == TunnelMode.FULL_TUNNEL && routingProfile == RoutingProfile.FULL_MASK
@@ -224,6 +229,11 @@ class AppSettings(
     fun setHasSeenTrustCard(seen: Boolean) {
         store.putBoolean(KEY_HAS_SEEN_TRUST_CARD, seen)
         update { it.copy(hasSeenTrustCard = seen) }
+    }
+
+    fun acceptCloudflareTerms() {
+        store.putString(KEY_ACCEPTED_CLOUDFLARE_TERMS, CloudflareTerms.VERSION)
+        update { it.copy(acceptedCloudflareTerms = CloudflareTerms.VERSION) }
     }
 
     fun addCustomRule(rule: String) {
@@ -377,6 +387,7 @@ class AppSettings(
             blockTrackers = store.getBoolean(KEY_BLOCK_TRACKERS, false),
             biometricLock = store.getBoolean(KEY_BIOMETRIC_LOCK, false),
             hasSeenTrustCard = store.getBoolean(KEY_HAS_SEEN_TRUST_CARD, false),
+            acceptedCloudflareTerms = store.getString(KEY_ACCEPTED_CLOUDFLARE_TERMS, null).orEmpty(),
             anonymousId = anonymousId,
             customProfiles = customProfiles,
         )
@@ -419,6 +430,7 @@ class AppSettings(
         /** Read only by [migrateLegacyAppPackages]. */
         private const val KEY_LEGACY_APP_PACKAGES = "selectedAppPackages"
         private const val KEY_HAS_SEEN_TRUST_CARD = "hasSeenTrustCard"
+        private const val KEY_ACCEPTED_CLOUDFLARE_TERMS = "acceptedCloudflareTerms"
         private const val KEY_CUSTOM_RULES = "customRules"
         private const val KEY_TLS_FRAGMENTATION = "tlsFragmentation"
         private const val KEY_AUTO_HOT_SWAP = "autoHotSwap"

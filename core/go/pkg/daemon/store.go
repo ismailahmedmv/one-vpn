@@ -31,6 +31,8 @@ type savedState struct {
 	// Settings holds only what the user changed, so defaults can still improve.
 	Settings SettingsPatch  `json:"settings"`
 	Profiles []savedProfile `json:"profiles,omitempty"`
+	// CloudflareTerms is the version of Cloudflare's terms the user accepted.
+	CloudflareTerms string `json:"cloudflareTerms,omitempty"`
 }
 
 type savedProfile struct {
@@ -96,6 +98,7 @@ func (d *Daemon) loadState() {
 	if state.AnonymousID != "" {
 		d.anonymousID = state.AnonymousID
 	}
+	d.acceptedTerms = state.CloudflareTerms
 	unreadable := map[string]bool{}
 	for _, saved := range state.Profiles {
 		var prof *parser.ImportedProfile
@@ -156,7 +159,7 @@ func (d *Daemon) saveState() {
 	disabled := d.savingDisabled
 	profiles := append([]parser.ImportedProfile(nil), d.customProfiles...)
 	settings, err := json.Marshal(d.savedSettings)
-	state := savedState{Version: stateFileVersion, AnonymousID: d.anonymousID}
+	state := savedState{Version: stateFileVersion, AnonymousID: d.anonymousID, CloudflareTerms: d.acceptedTerms}
 	d.mu.RUnlock()
 	if disabled {
 		return
