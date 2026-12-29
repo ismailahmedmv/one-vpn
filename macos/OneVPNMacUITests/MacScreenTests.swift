@@ -33,6 +33,9 @@ final class MacScreenTests: XCTestCase {
 
             open("Servers")
             check("\(theme)-servers")
+            // The list's own name must not replace the names of the rows in it.
+            let named = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Servers"))
+            XCTAssertLessThan(named.count, 10)
             app.buttons["Import config"].firstMatch.click()
             // Found by name anywhere, because macOS doesn't always report the sheet around it.
             let paste = app.descendants(matching: .any)["Paste text instead"].firstMatch
@@ -80,7 +83,14 @@ final class MacScreenTests: XCTestCase {
     private func check(_ name: String) {
         saveScreenshot(name)
         do {
+            let window = app.windows.firstMatch.frame
             try app.performAccessibilityAudit(for: .sufficientElementDescription) { issue in
+                if let found = issue.element,
+                   found.elementType == .group || found.frame.maxY <= window.minY {
+                    // Boxes that only hold other things, which are checked themselves, and
+                    // the system's menu bar above the window. macOS gives neither a name.
+                    return true
+                }
                 let element = issue.element.map { "\($0.elementType.rawValue) \"\($0.label)\" \($0.frame)" } ?? "?"
                 let problem = "\(name): \(issue.compactDescription) \(element)"
                 print("Accessibility problem: \(problem)") // kept even if a later step stops the test

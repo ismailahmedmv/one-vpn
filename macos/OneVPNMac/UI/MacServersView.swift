@@ -65,6 +65,7 @@ struct MacServersView: View {
             }
         }
         .listStyle(.inset)
+        .accessibilityLabel("Servers")
         .overlay {
             if isSearching && nodes.isEmpty && profiles.isEmpty {
                 ContentUnavailableView("No results for \"\(query)\"", systemImage: "magnifyingglass")

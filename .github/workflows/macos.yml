@@ -127,8 +127,8 @@ jobs:
           path: ${{ runner.temp }}/mac-icon.png
           retention-days: 7
 
-      # The Intel Mac draws too slowly for the screen tests below, so there the app only has to
-      # start and stay open. The sample shows what it was busy with.
+      # The screen tests below don't work on the Intel Mac, so there the app only has to start and
+      # stay open. The sample shows what it was busy with.
       - name: Check that the app starts
         if: inputs.os != 'xcode-27'
         run: |
@@ -142,7 +142,7 @@ jobs:
           kill "$pid"
 
       # Only with Xcode 27, so before every release or by hand. On the Intel Mac every look at the
-      # screen times out. It still builds them, with the unit tests above.
+      # screen timed out, although the app was idle. The cause is unknown. It still builds them, with the unit tests above.
       # Debug builds only pretend to connect, so these never reach Cloudflare.
       # The test runner app has to be signed; "-" signs it for this machine only.
       - name: Check every screen and accessibility
