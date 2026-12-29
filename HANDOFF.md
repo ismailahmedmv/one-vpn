@@ -69,6 +69,8 @@ After the push, read the tests on GitHub with `python3 checks/ci_report.py --pr 
 
 ## USB Device Diagnostics
 
+Start with `python3 checks/phone_check.py android` or `python3 checks/phone_check.py iphone --expect fast`. The commands below are for finding the cause of a failure.
+
 ### iPhone (`xcrun devicectl`)
 Find the paired device UDID with `xcrun devicectl list devices`, then:
 
@@ -79,7 +81,7 @@ xcrun devicectl device info processes --device <UDID> | grep -i onevpn
 # Live tunnel status (written by 1.0.3+)
 xcrun devicectl device copy from --device <UDID> \
   --domain-type appGroupDataContainer --domain-identifier group.app.onevpn \
-  --source tunnel-status.json --destination /tmp/tunnel-status.json
+  --source Library/Caches/tunnel-status.json --destination /tmp/tunnel-status.json
 
 # Verify WARP registration file exists
 xcrun devicectl device info files --device <UDID> \

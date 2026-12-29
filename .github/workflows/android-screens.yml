@@ -10,6 +10,7 @@ on:
     paths:
       - "android/**"
       - "tools/e2e_android_screens.sh"
+      - "checks/phone_check.py"
       - ".github/workflows/android-screens.yml"
   workflow_call:
   workflow_dispatch:
@@ -60,7 +61,18 @@ jobs:
           target: default
           profile: pixel_6
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: bash tools/e2e_android_screens.sh
+          # Then tries the script for real phones on a fresh install that is online. In Fast it must
+          # stop at Cloudflare's terms (exit code 3). This build has no engine that could register.
+          script: |
+            bash tools/e2e_android_screens.sh
+            adb shell pm clear app.onevpn
+            adb shell appops set app.onevpn ACTIVATE_VPN allow
+            adb shell pm grant app.onevpn android.permission.POST_NOTIFICATIONS
+            adb shell svc wifi enable
+            adb shell svc data enable
+            sleep 20
+            python3 checks/phone_check.py android --modes off,dns
+            python3 checks/phone_check.py android --modes fast > /tmp/fast.txt; code=$?; cat /tmp/fast.txt; test $code -eq 3 && grep -q "terms are not accepted" /tmp/fast.txt
 
       - uses: actions/upload-artifact@v4
         if: always()
