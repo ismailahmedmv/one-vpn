@@ -424,6 +424,7 @@ fun SplitTunnelScreen(
             onDismissRequest = ::closeAppPicker,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         ) {
+            NoLongScreenshots()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

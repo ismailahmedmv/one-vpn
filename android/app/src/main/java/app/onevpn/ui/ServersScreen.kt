@@ -605,6 +605,7 @@ private fun ImportProfileModalSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
     ) {
+        NoLongScreenshots()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
