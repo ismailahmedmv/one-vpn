@@ -43,6 +43,7 @@ import app.onevpn.model.AppTheme
 import app.onevpn.model.MasterStop
 import app.onevpn.model.RoutingProfile
 import app.onevpn.model.TunnelMode
+import app.onevpn.ui.NoLongScreenshots
 import app.onevpn.ui.OneVpnRoot
 import app.onevpn.ui.theme.OnePalette
 import app.onevpn.vpn.OneVpnService
@@ -82,6 +83,7 @@ class MainActivity : FragmentActivity() {
             val settings by app.appSettings.state.collectAsStateWithLifecycle()
             val isDark = settings.theme == AppTheme.DARK
             val savedState = rememberSaveableStateHolder()
+            NoLongScreenshots()
 
             LaunchedEffect(isDark) {
                 enableEdgeToEdge(

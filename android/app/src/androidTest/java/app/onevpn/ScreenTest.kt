@@ -5,6 +5,10 @@ import android.graphics.Point
 import android.graphics.Rect
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.view.ScrollCaptureTarget
+import android.view.View
+import android.view.ViewGroup
+import android.view.inspector.WindowInspector
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -185,6 +189,7 @@ class ScreenTest {
                 mode(MasterStop.FULL_SPEED).click()
                 find(By.text("Cloudflare's terms"))
                 problems += check("terms-${theme.name.lowercase()}-font$fontScale")
+                assertTrue("The terms offer long screenshots", longScreenshotTargets() == 0)
                 find(By.text("Not now")).click()
                 find(By.text("Not protected"))
                 scenario?.close()
@@ -214,6 +219,32 @@ class ScreenTest {
         OneVpnService.stop(app)
         find(By.text("Not protected"), 30_000)
         settings.setSelectedRouteId("auto-stealth-cn")
+    }
+
+    /** Compose closes the app when the screen changes while Android takes a long screenshot. */
+    @Test
+    fun noScreenOffersLongScreenshots() {
+        openApp()
+        openTab("Settings")
+        assertTrue("The app offers long screenshots", longScreenshotTargets() == 0)
+
+        openTab("Apps")
+        expand("Advanced")
+        scrollTo(By.textStartsWith("Add App")).click()
+        find(By.text("Done"))
+        assertTrue("The app picker offers long screenshots", longScreenshotTargets() == 0)
+        find(By.text("Done")).click()
+
+        openTab("Servers")
+        find(By.desc("Import config")).click()
+        find(By.textStartsWith("Paste text instead"))
+        settle()
+        assertTrue("The import sheet offers long screenshots", longScreenshotTargets() == 0)
+        device.pressBack()
+        device.wait(Until.gone(By.text("Import server config")), WAIT)
+
+        openTab("Settings")
+        assertTrue("This test would not notice long screenshots", longScreenshotTargets(allow = true) > 0)
     }
 
     @Test
@@ -425,6 +456,26 @@ class ScreenTest {
     /** Buttons that can't be used yet are meant to look faint, which WCAG allows. */
     private fun isDisabled(element: ViewHierarchyElement?): Boolean =
         generateSequence(element) { it.parentView }.any { !it.isEnabled }
+
+    /** Asks every open window, as Android does, what could be scrolled for a long screenshot. */
+    private fun longScreenshotTargets(allow: Boolean = false): Int {
+        val targets = mutableListOf<ScrollCaptureTarget>()
+        instrumentation.runOnMainSync {
+            for (window in WindowInspector.getGlobalWindowViews()) {
+                if (allow) allowLongScreenshots(window)
+                val visible = Rect()
+                if (window.getLocalVisibleRect(visible)) {
+                    window.dispatchScrollCaptureSearch(visible, Point()) { targets += it }
+                }
+            }
+        }
+        return targets.size
+    }
+
+    private fun allowLongScreenshots(view: View) {
+        view.scrollCaptureHint = View.SCROLL_CAPTURE_HINT_AUTO
+        if (view is ViewGroup) for (i in 0 until view.childCount) allowLongScreenshots(view.getChildAt(i))
+    }
 
     private fun publish(state: ConnectionState, stop: MasterStop) =
         instrumentation.runOnMainSync { OneVpnRuntime.publish(state, stop) }

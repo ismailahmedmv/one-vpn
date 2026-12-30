@@ -399,6 +399,7 @@ fun SettingsScreen(
                             expanded = protocolMenuExpanded,
                             onDismissRequest = { protocolMenuExpanded = false },
                         ) {
+                            NoLongScreenshots()
                             VPNProtocol.entries.forEach { proto ->
                                 DropdownMenuItem(
                                     text = { Text(proto.displayName) },

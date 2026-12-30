@@ -22,6 +22,7 @@ fun CloudflareTermsDialog(onAccept: () -> Unit, onDecline: () -> Unit) {
         onDismissRequest = onDecline,
         title = { Text("Cloudflare's terms") },
         text = {
+            NoLongScreenshots()
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     "This connection uses Cloudflare's network. When you agree, One VPN registers " +
