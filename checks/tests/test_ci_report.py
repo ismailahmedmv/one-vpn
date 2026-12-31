@@ -98,6 +98,18 @@ class DroppedJobs(unittest.TestCase):
         self.assertEqual((code, posts), (1, []))
 
 
+    def test_the_release_gate_does_not_hide_a_dropped_job(self):
+        gate = job("All tests passed", "failure")
+        failure = {"conclusion": "failure"}
+        code, _, posts = report([*self.dropped, gate], failure, rerun=True, annotation=DROPPED)
+        self.assertEqual((code, posts), (3, ["actions/runs/1/rerun-failed-jobs"]))
+        code, _, posts = report([*self.dropped, gate, job("Android", "failure")], failure,
+                                rerun=True, annotation=DROPPED)
+        self.assertEqual((code, posts), (1, []))
+        code, _, posts = report([job("iPhone"), gate], failure, rerun=True, annotation=DROPPED)
+        self.assertEqual((code, posts), (1, []))
+
+
 class TellingLines(unittest.TestCase):
     """Logs shortened from real failed runs."""
 
