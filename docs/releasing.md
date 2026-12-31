@@ -15,7 +15,7 @@ One button takes a release from a version number to the testers. Everything runs
 4. iPhone and iPad go to TestFlight, and so does the Mac app once it is set up (below). Android goes to Google Play Internal testing.
 5. The Android, Windows, Linux and browser files go into a **draft** GitHub Release, which only maintainers can see.
 
-If a step fails for a passing reason, or a Mac test never gets a machine because GitHub is busy, use **Re-run failed jobs** on the same run. If the problem is in the code, fix it and start a new release.
+If a Mac job never gets a machine because GitHub is busy, `release-retry.yml` starts it again by itself. If a step fails for another passing reason, use **Re-run failed jobs** on the same run. If the problem is in the code, fix it and start a new release.
 
 `--only ios`, `--only mac`, `--only android` and `--only desktop` limit a release to some platforms. `desktop` means Windows, Linux and the browser extension.
 
