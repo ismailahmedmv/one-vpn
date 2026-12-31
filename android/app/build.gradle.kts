@@ -12,10 +12,10 @@ android {
         applicationId = "app.onevpn"
         minSdk = 26
         targetSdk = 36
-        versionCode = 15
-        versionName = "1.2.2"
+        versionCode = 16
+        versionName = "1.2.3"
         // Shown to people, and starts at 1 for each version. versionCode can only go up.
-        buildConfigField("int", "BUILD_NUMBER", "15")
+        buildConfigField("int", "BUILD_NUMBER", "1")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
