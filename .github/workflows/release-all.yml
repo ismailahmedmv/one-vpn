@@ -140,21 +140,23 @@ jobs:
 
   # The other systems start once the phones are done, as in builds.yml: GitHub has few Mac machines.
   # "!cancelled()" lets them run when the phones failed or were not chosen.
+  # "abandoned" means that GitHub never gave the iPhone test a machine. Then nothing can be released
+  # yet, so they wait, and release-retry.yml starts the iPhone test again at once.
   tor:
     needs: [plan, test-ios, test-android]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.platforms != 'desktop' }}
+    if: ${{ !cancelled() && needs.test-ios.result != 'abandoned' && needs.plan.result == 'success' && inputs.platforms != 'desktop' }}
     uses: ./.github/workflows/tor-core.yml
 
   test-macos:
     needs: [plan, test-ios, test-android]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && (inputs.platforms == 'all' || inputs.platforms == 'mac') }}
+    if: ${{ !cancelled() && needs.test-ios.result != 'abandoned' && needs.plan.result == 'success' && (inputs.platforms == 'all' || inputs.platforms == 'mac') }}
     uses: ./.github/workflows/macos.yml
     with:
       os: xcode-27
 
   desktop:
     needs: [plan, test-ios, test-android]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && (inputs.platforms == 'all' || inputs.platforms == 'desktop') }}
+    if: ${{ !cancelled() && needs.test-ios.result != 'abandoned' && needs.plan.result == 'success' && (inputs.platforms == 'all' || inputs.platforms == 'desktop') }}
     uses: ./.github/workflows/desktop-core.yml
     with:
       version: ${{ needs.plan.outputs.version }}
@@ -162,14 +164,14 @@ jobs:
 
   desktop-engine:
     needs: [plan, test-ios, test-android]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && (inputs.platforms == 'all' || inputs.platforms == 'desktop') }}
+    if: ${{ !cancelled() && needs.test-ios.result != 'abandoned' && needs.plan.result == 'success' && (inputs.platforms == 'all' || inputs.platforms == 'desktop') }}
     uses: ./.github/workflows/build-engines.yml
     with:
       usque_ref: ${{ needs.plan.outputs.usque_ref }}
 
   browser:
     needs: [plan, test-ios, test-android]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && (inputs.platforms == 'all' || inputs.platforms == 'desktop') }}
+    if: ${{ !cancelled() && needs.test-ios.result != 'abandoned' && needs.plan.result == 'success' && (inputs.platforms == 'all' || inputs.platforms == 'desktop') }}
     uses: ./.github/workflows/browser-ext.yml
     with:
       version: ${{ needs.plan.outputs.version }}
@@ -177,7 +179,7 @@ jobs:
 
   test-web-screens:
     needs: [plan, test-ios, test-android]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && (inputs.platforms == 'all' || inputs.platforms == 'desktop') }}
+    if: ${{ !cancelled() && needs.test-ios.result != 'abandoned' && needs.plan.result == 'success' && (inputs.platforms == 'all' || inputs.platforms == 'desktop') }}
     uses: ./.github/workflows/web-screens.yml
 
   gate:
