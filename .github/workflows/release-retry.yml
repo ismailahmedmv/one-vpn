@@ -1,0 +1,37 @@
+name: Release retry
+
+# GitHub drops a Mac job that waits too long for a machine, sometimes after 15 minutes. This starts
+# the dropped jobs of a release or rehearsal again, so nobody has to watch it. It does nothing when a
+# test or an upload really failed, or when someone cancelled the run.
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  retry:
+    # The limit stops an endless loop when GitHub has no machines for a day.
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 20
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      checks: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Start the dropped jobs again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          code=0
+          python3 checks/ci_report.py --run "$RUN_ID" --rerun-dropped || code=$?
+          # 1 means that something really failed, which the release run itself already shows.
+          if [ "$code" = "2" ]; then exit 1; fi

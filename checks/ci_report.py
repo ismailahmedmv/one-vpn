@@ -21,6 +21,8 @@ import subprocess
 import sys
 
 REPO = "repos/ismailahmedmv/one-vpn"
+# Only repeats the result of the other jobs, so it fails whenever one of them was dropped.
+GATE = "All tests passed"
 MAX_LINES = 12
 MAX_WIDTH = 300
 
@@ -170,6 +172,7 @@ def report(runs: list[dict], rerun_dropped: bool) -> int:
         jobs = gh_list(f"actions/runs/{run['id']}/jobs", "jobs")
         failures_before = len(failed)
         run_dropped = False
+        gate_failures: list[str] = []
         for job in jobs:
             name = f"{run['name']}: {job['name']}"
             if job["status"] != "completed":
@@ -191,6 +194,10 @@ def report(runs: list[dict], rerun_dropped: bool) -> int:
                         text.append("    The log can't be read.")
                 text.append(f"    {job['html_url']}")
                 failed.append("\n".join(text))
+                if job["name"] == GATE and job["conclusion"] == "failure":
+                    gate_failures.append(failed[-1])
+        if run_dropped and failed[failures_before:] == gate_failures:
+            del failed[failures_before:]
         if run["status"] != "completed":
             if not any(job["status"] != "completed" for job in jobs):
                 waiting.append(f"{run['name']} (more jobs to come)")
